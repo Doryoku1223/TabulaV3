@@ -196,6 +196,18 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
 
 ---
 
+## 🔴 待修（r909 Step 0 发现，已确认是真 bug）
+
+| # | 问题 | 证据 | 严重度 |
+|---|---|---|---|
+| 1 | **`quarantineNasDirect` 三写不同步** | 它改 `state`/`stickyBacklog` 并调 `cache.removeNasOnly`，**但不碰 `proposed`** ⇒ 隔离完后 `currentBacklog` 仍从 `proposed` 读到那一项，**NAS 独有清单里它还在**（点进去必然报"找不到"） | 中（要走到这个分支才现，但现了就是脏清单） |
+| 2 | **`applyPartialClean` 只摘 `proposed`** | 取消批量时它从 `proposed` 里移除已搬走的，但 **`stickyBacklog` 没同步** ⇒ 图库四瓦片计数与实际不符（r524/r527 就修过这一类，这里还漏一条） | 中 |
+
+**共同点**：两处都是"只写了三件套里的一两件"。Step 0 只是把它们**标出来**，没修（纯重构不混行为改动）。
+修的时候要连测试一起补：`updateBacklog` 之后 `currentBacklog` 必须等于入参（这条 Step 0 的护栏里已有雏形）。
+
+---
+
 ## P2 · 记下来，别现在动
 
 | 项 | 说明 |
@@ -212,7 +224,7 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
 
 | 锁竖屏 | `screenOrientation="portrait"`，折叠屏/平板会难看 |
 | 自研桌面在 6/7 页**吃触摸**（r906 实测） | 桌面 52 个图标（5 页），第 3/4/5 页图标点不动：拖拽容器重排逻辑只给第 1/3/5 页绑了 touch，第 2/4 页是"重排网格"但仍吃触摸。**不是两清 App 的 bug**，是自研启动器的问题。记下来别混进本 App 的排查 |
-| 🔴 **720dp 牌堆底部切换器 a11y 塌陷 —— r908 确认为真缺陷** | 现象：320dp 有 `[~1877-2178]` 的 `卡片/图库` 节点，**720dp 完全没有**，且整个页面无任何 `ModeToggle` 行。<br>**不是 dump 抖动**（连续两次都无）、**不是划走**（冷启固定坐标点击能切换）。<br>**根因指向 `DeckScreen.kt:1772`**：`AnimatedVisibility` 在舞台高度 ≤200dp（720dp 竖屏只剩 1–2dp）时直接 `return@Reaper4` **整条不 compose** —— 底部两枚胶囊的隐藏逻辑因此没有替代路径；与它配套的 `navigationBarsPadding()`（L2155）在底部把宿主高度扩出 0.15–0.4%，正好让空舞台吃到那 1–2dp，`AnimatedVisibility` 判定"有空间"。<br>**修法方向**：窄高平台期改淡出透明度，别让 `AnimatedVisibility` 整条不 compose；或 a11y 改走 `extraDimensions` 上报。<br>原记录：待验，不是事实 |
+| ✅ **720dp 牌堆底部切换器 a11y 塌陷 —— r909 已修** | 现象：320dp 有 `[~1877-2178]` 的 `卡片/图库` 节点，**720dp 完全没有**，且整个页面无任何 `ModeToggle` 行。<br>**不是 dump 抖动**（连续两次都无）、**不是划走**（冷启固定坐标点击能切换）。<br>**根因指向 `DeckScreen.kt:1772`**：`AnimatedVisibility` 在舞台高度 ≤200dp（720dp 竖屏只剩 1–2dp）时直接 `return@Reaper4` **整条不 compose** —— 底部两枚胶囊的隐藏逻辑因此没有替代路径；与它配套的 `navigationBarsPadding()`（L2155）在底部把宿主高度扩出 0.15–0.4%，正好让空舞台吃到那 1–2dp，`AnimatedVisibility` 判定"有空间"。<br>**r909 修法（真因和最初判断不同）**：根因**不是** `AnimatedVisibility`——是 **a11y 根节点高度取 `appBounds` 高度、但位置从 0 起算，漏掉状态栏偏移**（实测 `mAppBounds [0,116][1080,2229]` vs a11y 根 `[0,0][1080,2113]`，差正好 116px；**系统「设置」也一样** ⇒ 是这台机器 edge-to-edge + 改 density 的 a11y 报数缺陷）。<br>修法：宽屏档把胶囊抬出被裁带（`max(24dp, 状态栏高 + 8dp)`），手机档恒 24dp。实测 720dp `卡片 [462,2081][499,2110]`、320dp 与改前逐字一致。<br>原记录：待验，不是事实 |
  320dp 有 `[60,2186][180,2222]`，720dp 没有。两套 `ModeToggle` 均为 `minimumInteractiveComponentSize + clickable`（≥80×80dp）。可能是 Grid 最后一行被裁、它在滚动区外或 dump 超时。**待验，不是事实**，没跑全量 uiautomator 快照 |
 | 无 instrumentation 测试 | `app/src/androidTest` 不存在 ⇒ 牌堆手势、删除端到端、NAS 鉴权**只能靠人眼**，这是"未验清单清不完"的根因 |
 | 静态护栏占比 28% | 264 个测试文件里 73 个读源码文本做 `contains`。r799/r857/r858 都栽过 ⇒ 新护栏优先钉"行为契约"（纯函数/状态机），文件级 `contains` 逐步换掉 |

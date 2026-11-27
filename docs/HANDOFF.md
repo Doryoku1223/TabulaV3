@@ -306,7 +306,7 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（以 `git log -1` 为准），版本 **724 / 0.62.36-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **HEAD**（以 `git log -1` 为准），版本 **725 / 0.62.37-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包** = `两清-r876-牌堆文案与无障碍进资源-0.62.2.apk`（133,806,144 B / md5 `6ccd2ffa8cfa988602f0ba19449ea66e`）；
   dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 690**，更早全部作废。
 - **GATE** = `testDebugUnitTest` **1558 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
@@ -2486,6 +2486,68 @@ val gapText = ...`），要么整个函数重写
    解法：共用预启动的 server（`ADB_SERVER_SOCKET=tcp:127.0.0.1:5041`），别指望 `-P`。
 
 **门禁**：tests 1581 / 0 / 8 + detekt 0 + lint 0 Error。出货 **724 / 0.62.36**。
+
+### r909（2026-11-27 15:4x）—— a11y 真缺陷闭环 + 三写收敛（出货 725）
+
+## 一、720dp a11y：我判断错了，实测把它推翻了
+
+现象：720dp 下牌堆底部「卡片/图库」的 a11y bounds 全塌成 `[0,0][0,0]`。
+
+**我最初的判断**是 `AnimatedVisibility` 在舞台高度 ≤200dp 时整条不 compose。**错了。**
+
+真因：**a11y 根节点的高度取的是 `appBounds` 高度，但位置从 0 起算，漏掉了状态栏那 116px**。
+证据是两条对齐的：
+
+| 来源 | 值 |
+|---|---|
+| `dumpsys window` 的 `mAppBounds` | `[0,116][1080,2229]` |
+| `uiautomator dump` 的根节点 | `[0,0][1080,2113]` |
+
+2229 − 116 = 2113，**差值正好是状态栏高度**。而且**系统「设置」也是如此** ⇒
+这是这台机器 edge-to-edge + 改 density 时的 a11y 报数缺陷，不是本 App 的布局 bug。
+
+修法是"绕"而不是"治"：宽屏档把胶囊抬出被裁带（`max(24dp, 状态栏高 + 8dp)`），手机档恒 24dp。
+实测 720dp `卡片 [462,2081][499,2110]`、320dp 与改前**逐字一致**。
+
+**方法论**：`uiautomator dump` 的 bounds 要拿 `dumpsys window` 的 `mAppBounds` 对一遍。
+两者不等，说明是**坐标系/裁剪**问题，不是布局问题——查布局永远查不出来。
+
+## 二、Step 0 三写收敛：从 66 个写点收到 3 个函数
+
+上轮估的是 31 个写点，**实际 66 个**。分四类：
+
+| 类 | 数量 | 处理 |
+|---|---|---|
+| A 只改 `state`（状态机流转） | 24 处 | 走 `updateState` |
+| B 三写同变（新清单落地） | 10 组 | 走 `updateBacklog` |
+| C 只改中间态 | 10 处 | **保留原样**（硬塞进 `updateBacklog` 会逼着写多余的值） |
+| D 四写 | 6 组 | 走 `updateBacklog` + count |
+
+**C 类是陷阱**：收敛不是"把所有赋值塞进一个函数"，是"把**语义相同**的赋值塞进同一个函数"。
+
+## 三、顺手查出两处真 bug（未修）
+
+| 位置 | 问题 |
+|---|---|
+| `quarantineNasDirect` | 改 `state`/`stickyBacklog` 并 `cache.removeNasOnly`，**但不碰 `proposed`** ⇒ 隔离完后 NAS 独有清单里那一项还在 |
+| `applyPartialClean` | 只摘 `proposed`，**`stickyBacklog` 没同步** ⇒ 图库四瓦片计数与实际不符 |
+
+共同点：**只写了三件套里的一两件**。Step 0 只标出来没修（纯重构不混行为改动），已进 TODO 待修清单。
+
+## 四、示例日期：预览不是 WYSIWYG
+
+个性化页示例写的是 `Jan 2026`（月在前），真实顶栏是 `2026 Nov`（年在前后）——**词序相反**。
+改成调 `LqDateFormat.monthYear(PREVIEW_MILLIS)`，固定时间戳取 **2026-01-15 12:00 UTC**
+（跨 UTC-12 到 UTC+14 全域都还在 1 月，示例不能今天 `Nov` 明天 `Dec`）。
+设置页 `日期 (Jan 2026)` 同款，一并改成 `%1$s` 参数。
+
+## 五、detekt baseline 的又一次印证
+
+`NasDeckScreen.kt` 里唯一的类是 `NasDeckClassifyArgs` 而文件名是 `NasDeckScreen`，
+`MatchingDeclarationName` 一直被 baseline 压着。本轮改行号 → 翻出来报错。
+按规则**真修**（把 data class 挪成独立文件，全限定名同包不变），**不重建 baseline**。
+
+**门禁**：tests 1581 / 0 / 8 + detekt 0 + lint 0 Error + **0 warning**。出货 **725 / 0.62.37**。
 
 ## 🗂 历史与明细
 
