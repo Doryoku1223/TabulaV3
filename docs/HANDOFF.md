@@ -306,7 +306,7 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（以 `git log -1` 为准），版本 **725 / 0.62.37-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **HEAD**（以 `git log -1` 为准），版本 **726 / 0.62.38-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包** = `两清-r876-牌堆文案与无障碍进资源-0.62.2.apk`（133,806,144 B / md5 `6ccd2ffa8cfa988602f0ba19449ea66e`）；
   dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 690**，更早全部作废。
 - **GATE** = `testDebugUnitTest` **1558 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
@@ -2548,6 +2548,65 @@ val gapText = ...`），要么整个函数重写
 按规则**真修**（把 data class 挪成独立文件，全限定名同包不变），**不重建 baseline**。
 
 **门禁**：tests 1581 / 0 / 8 + detekt 0 + lint 0 Error + **0 warning**。出货 **725 / 0.62.37**。
+
+### r910（2026-11-27 16:2x）—— 两处真 bug + 一条死路 + 三条口径纠正（出货 726）
+
+## 一、修的两处三写不同步
+
+| 位置 | 病因 | 后果 |
+|---|---|---|
+| `quarantineNasDirect` | 收尾时没从 `proposed` 摘 | `currentBacklog` 第一优先级读 `proposed` ⇒ **NAS 独有清单里那一项还在**，点进去必然报"找不到"。重启后缓存已删又消失 ⇒ 表现为"时好时坏" |
+| `applyPartialClean` | 只摘 `proposed` | **`stickyBacklog` 没同步** ⇒ 图库四瓦片计数停在取消前 |
+
+**共同点**：都是"只写了三件套里的一两件"。**Step 0 的价值就在这**——它没修 bug，但它把"该同步哪些载体"变成了一条可检查的规则，于是这两个漏写才浮出来。
+
+## 二、小组件指引是条死路（用户走不通）
+
+指引文案让用户「搜索或滚动找到 **Tabula**」，但 `AndroidManifest.xml:89` 是
+`android:label="@string/widget_name"` = **「两清 待整理」/「Cull — To Sort」**。
+
+⇒ **中英文用户按指引都搜不到自己的小组件。**
+
+改法：8 条文案改 `%1$s` + 调用点传 `R.string.widget_name`。**以后改名也不会再漂**——
+这类"文案里写死另一个资源的值"的写法本身就是隐患。
+
+## 三、三条口径纠正（这轮挖到的信息比改动值钱）
+
+### 1. 「i18n 剩 392 处」是错的口径 —— 真债只有 89 处
+
+按性质分五类：
+
+| 类 | 处数 | 是什么 |
+|---|---|---|
+| **D 不该迁** | **198** | `contains`/`startsWith` 判据、NAS 服务端路径 |
+| **E 开发者消息** | **105** | `error()` / `require()` / `Log.w` |
+| A/B 可迁 | **89** | 真 UI 文案 |
+
+**把 392 当待迁量，会让每一轮都为 303 处不存在的债做计划。**
+建议审计脚本加 `docs/i18n-locked.txt` 白名单，输出「可迁余量 = 89」。
+
+**D 类三个定时炸弹**（迁了必静默出错）：`SystemTrashCheck` 的 `"照片"/"视频"` 兼作分支判据、
+`NasReceiptPolicy` 的 `startsWith("已撤销")`、`NasPreferences` 的 NAS 服务端路径。
+
+### 2. 品牌名是**三个**并存，不是两个
+
+`Cull` 22 处 / `Tabula` 16 处 / `LiangQing` 2 处，中文侧还有 **13 处 Tabula**。
+搜索、应用商店、桌面图标三个地方读到的可能都不一样。
+
+### 3. cleartext 提示 r905 已经做了（复核确认，销项）
+
+## 四、720dp a11y 同类模式普查（只出方案，未实施）
+
+5 处 `FilterDock` 确实是同一模式，720dp 会整块塌（离屏底 64dp < 状态栏 77dp）。
+
+**但有个更麻烦的发现**：4/5 的浮层处在**已经 `statusBarsPadding()` 的子树里** ⇒
+`WindowInsets.statusBars` 已被 consume 成 0 ⇒ **现有那个 API 在这些页面上会静默失效**。
+方案得换成 CompositionLocal 一次性注入。**更危险的还有 3 类**（`BatchActionBar` /
+`SwipeableViewerOverlay` / `DuplicateListScreen`），比已知的 5 处更贴屏底。
+
+已写 `tools/lq_a11y_dock_audit.py` 供下次普查。
+
+**门禁**：tests **1591** / 0 / 8 + detekt 0 + lint 0 Error。出货 **726 / 0.62.38**。
 
 ## 🗂 历史与明细
 
