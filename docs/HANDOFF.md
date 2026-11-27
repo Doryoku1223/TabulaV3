@@ -1,31 +1,33 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r915 快照 · 2026-11-27 21:15）
+## 🚨 换手第一屏（r919 快照 · 2026-11-27 22:4x）
 
-> **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近三轮记账（r912–r914）在 `## r896` 之前；
+> **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近记账（r912–r918）在 `## r896` 之前；
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
 ### 0. 一句话现状
 
-- **HEAD** = `3f23fee6`（`r915: 视频控制条跟着动作区让位（零增量）`，2026-11-27 21:15），
-  版本 **733 / 0.62.45-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包**（`ls -t *.apk | head -3`）：
-  `两清-r915-视频控制条让位-0.62.43.apk`（134,860,904 B）/ `两清-r914-撤销条批量条-查看器底栏-0.62.42.apk` /
-  `两清-r913-Step2-首启a11y-死代码-0.62.41.apk`。出货口径仍是 debug（`lq_ship.py` 未改，
-  release 换口径仍在「待拍板」）；dex 红线由 `lq_ship.py` 出货时校验，本轮未重跑。
-- **GATE** = `testDebugUnitTest` **1625 tests / 0 失败 / 0 error / 8 skipped**（即 1617 通过；
-  按 271 个 `app/build/test-results/testDebugUnitTest/*.xml` 汇总），+ detekt 0 + lint **0 Error**（后两项按 r914 记录）。
+- **HEAD** 以 `git log -1` 为准（r918 之后），版本 **733 / 0.62.45-liangqing**（`app/build.gradle.kts:34`），
+  **未 push**（用户没让推）。
+- **出货包**：`两清-r917-通知单测-死代码-i18n25-0.62.45.apk`（134,862,332 B）。
+  出货口径**仍是 debug**（`lq_ship.py:27` 未改，release 换口径在「待拍板」第 1 条）。
+- **GATE** = `testDebugUnitTest` **1640 / 0 失败 / 8 skipped**（按 `app/build/test-results/testDebugUnitTest/*.xml` 汇总）
+  + detekt **0** + lint **0 Error** + `assembleDebug` 成功。
   ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
-- **P1-02 大文件拆分已基本完成**：`SettingsScreen.kt` 3427 → **560**（六组行构造 → `SettingsRowEnv.kt` 731，
-  三个选项底栏 → `ThemeModeSheet.kt` 142）；`CardStack.kt` 3560 → **1713**（`DeckCardView.kt` 176 / `DrawModeParams.kt` 1823 已分出）。
-  剩 `SwipeableCardStackContent` 一块 **1441 行** —— **必须真机滑一轮验手感（甩卡/回弹/下滑归类/上滑删除），不要盲切**。
-- **P1-7 `NasSyncViewModel` 三轮减重（r912–r914）**：**2691 → 1961 行（-730 / -27%）**，已抽出
-  `NasDuplicateActions.kt`（466）/ `NasBacklogConvergenceActions.kt`（433）/ `NasQuarantineRecoveryActions.kt`（406）。
-  剩余最大块 `cleanBacklog` 全家约 **221 行**（本体 199 + `cancelClean`/`retryClean`/`applyPartialClean` 22），
-  25+ 依赖，且被 `NasCleanCancelStateTest` 钉函数体；拆分方案与待办见 `docs/TODO.md` P1-7。
+- **P1-02 大文件拆分已基本完成**：`SettingsScreen.kt` 3427 → **560**（→ `SettingsRowEnv.kt` / `ThemeModeSheet.kt`）；
+  `CardStack.kt` 3560 → **1713**（→ `DeckCardView.kt` / `DrawModeParams.kt`）。
+  剩 `SwipeableCardStackContent` **1441 行** —— **必须真机滑一轮验手感，不要盲切**。
+- **P1-7 拆分现状（`docs/TODO.md` P1-7 是唯一明细）**：`NasSyncViewModel` **2588 → 2004**
+  （r912–r914 抽走 730 行，r916 为「三写收口」加回 43 行）；
+  `MainActivity` **2661**（r917 删掉从初始提交起零引用的 `performDelete` 43 行）；
+  **`MainActivity` 已定案「拆不动」** —— `TabulaApp` 一个 `@Composable` 占 79%（2134 行），
+  26 个 content lambda 里低耦合的全是 3–7 行导航行、高行数的耦合 19–58，**不存在「中等大小 + 低耦合」的块**。
 - **未完成队列 = `docs/TODO.md`（唯一入口，P0/P1/P2 + 已完成 + 已否决）**；证据与过程在 `docs/archive/`。
 - **仍未验**：① 隔离区「提交」永久删除（不可恢复，按约定不做）；② 大小不同页**有数据**的情况（当前 0 项熔断）；
-  ③ P1-04 相似照片算法**准确率**（只验了「相似推荐」能出卡）；④ ~~r871 大文件页入口~~ ⇒ 曾是**死入口**（永不渲染），r889 已接通并备机实测。
+  ③ 相似照片算法**准确率**（只验了「相似推荐」能出卡）；④ **release 下的通知与 OCR 推理**（要装 release 包）；
+  ⑤ **ColorOS/realme/一加 的胶囊**（r916 拆掉 `mediaPlayback` 前台类型后，最坏退化成普通媒体卡；S10e 是三星，测不出来）。
+- ✅ **r915/r916 三处「改完没看过」已于 r918 真机验完**：通知能弹能点能撤、720dp 视频页控制条距动作行 89dp、
+  撤销胶囊距批量条 7dp。详见 `## r918`。
 - ⚠️ **备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令）⇒ 真机目视随时可能整轮不可用。
   判据：`dumpsys trust` 的 `deviceLocked` + `dumpsys window` 的 `mDreamingLockscreen`；**`screencap` 0 字节不是充分证据**（熄屏也是 0）。
 - ⚠️ 下面 **§1–§3 是 r765 时代的历史快照**（那 5 点验单、r765 改动表），绝大多数已销账。**不要当现状读**；

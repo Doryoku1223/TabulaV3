@@ -53,7 +53,6 @@ class FluidCloudServiceTest {
         resetPreferencesSingleton()
         AppPreferences.getInstance(app).apply {
             fluidCloudEnabled = true
-            pendingBatchRemaining = 0
         }
 
         // sdk 34 上 canNotify() 走 POST_NOTIFICATIONS 运行时权限，Robolectric 默认拒绝；
@@ -209,16 +208,6 @@ class FluidCloudServiceTest {
         assertEquals(0, shadowOf(manager).size())
     }
 
-    /** 用例 #4：状态别残留 —— 否则下一次 show 之前读到的是上一批的数字。 */
-    @Test
-    fun `show 记录剩余张数，hide 归零`() {
-        FluidCloudService.show(app, 11)
-        assertEquals(11, prefs().pendingBatchRemaining)
-
-        FluidCloudService.hide(app)
-        assertEquals("状态残留会让下次显示错误的数字", 0, prefs().pendingBatchRemaining)
-    }
-
     // -------------------------------------------------------------- 边界
 
     /** 用例 #5：remaining=0 直接不发（不是发一条「还剩 0 张」）。 */
@@ -231,15 +220,15 @@ class FluidCloudServiceTest {
         assertNull("提前返回，不该白建渠道", channel())
     }
 
-    /** 开关默认关；关着就一个字都不写、一条都不发。 */
+    /** 开关默认关；关着就一条都不发。 */
     @Test
-    fun `开关关闭时不发通知、不写状态`() {
+    fun `开关关闭时不发通知`() {
         prefs().fluidCloudEnabled = false
 
         FluidCloudService.show(app, 5)
 
         assertNull(posted())
-        assertEquals(0, prefs().pendingBatchRemaining)
+        assertNull("关着也不该白建渠道", channel())
     }
 
     /** Android 13+ 没授权时 notify() 会被系统静默丢掉，这里不该假装发成功了。 */

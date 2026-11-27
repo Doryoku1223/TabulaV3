@@ -78,8 +78,6 @@ object FluidCloudService {
             return
         }
 
-        preferences.pendingBatchRemaining = remainingCount
-
         // Android 13+ 没授权 POST_NOTIFICATIONS 时 notify() 会被系统静默丢掉；
         // 旧前台服务在没有该权限时也不会出现在通知栏（只在任务管理器里），表现一致。
         if (!canNotify(app)) {
@@ -100,7 +98,6 @@ object FluidCloudService {
     /** 撤掉提醒（回到应用时调用）。 */
     fun hide(context: Context) {
         val app = context.applicationContext
-        AppPreferences.getInstance(app).pendingBatchRemaining = 0
         NotificationManagerCompat.from(app).cancel(NOTIFICATION_ID)
         mediaSession?.release()
         mediaSession = null

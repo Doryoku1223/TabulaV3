@@ -130,10 +130,14 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
 
 ### ⬜ P1-7 大文件 —— **行数已于 r916 重测；拆分方案已出，Step 1–3 已落三刀**
 
-**实测行数（r916 重测）**：`MainActivity 2715` / `NasSyncViewModel 1961` / `DeckScreen 2463` /
-`AlbumViewScreen 1749` / `CategorizedAlbumsView 1741` / `SwipeableViewerOverlay 2073`。
+**实测行数（r919 重测）**：`MainActivity 2661` / `NasSyncViewModel 2004` / `DeckScreen 2463` /
+`AlbumViewScreen 1749` / `CategorizedAlbumsView 1741`（在 `ui/components/`，不在 `ui/screens/`）/
+`SwipeableViewerOverlay 2073`。
 
-**`NasSyncViewModel` 已从 2588 减到 1961 行（r912–r914 三轮 -730 / -27%）**，已抽出：
+**`NasSyncViewModel` 2588 → 2004（-584）**。注意这不是单调下降：
+r912–r914 三轮抽走 **730 行**（-27%），r916 为把「三写」收成唯一写口又**加回 43 行**
+（`NasCarrierTriple` 纯函数核 + `pruneNasCarriers`）。
+**这个取舍是对的** —— 宁可行数多一点，也不要「两个写点各自手写三份赋值」。已抽出：
 `NasDuplicateActions.kt`（466）/ `NasBacklogConvergenceActions.kt`（433）/ `NasQuarantineRecoveryActions.kt`（406）。
 剩余最大块是 `cleanBacklog` 全家约 **221 行**（本体 199 + `cancelClean`/`retryClean`/`applyPartialClean` 22），
 **25+ 依赖，且被 `NasCleanCancelStateTest` 钉函数体**，继续下沉前要先处理测试耦合。
@@ -148,7 +152,7 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
    最后只把 ⑥ 和 ④ 拆成独立 VM。**用 16% 的 UI 改动量拿到 69% 的体量削减**。
    直接按职责拆 6 个 VM（方案 A）要改 **216 处调用点**、且必须把三写不变式拆成跨 VM 契约 —— 历史证明那条链极脆。
 
-### 🟡 P1-8 i18n —— ⚠️ **"392 处"是错的口径，真债只有 89 处**（r909 盘点）
+### 🟡 P1-8 i18n —— **真债 89 → 25**（r909 盘点 89，r913–r919 迁到 25）
 
 **重新盘点的结论（r909）**：392 处按性质分五类，**其中 303 处（77%）根本不该进 resources**。
 
@@ -263,7 +267,7 @@ sticky 由 `markSynced()` 从 proposed 同步），**不是第三条漏网**。
 | 项 | 说明 |
 |---|---|
 | ~~前台服务 5 秒窗口~~ → **✅ r916 已改普通通知** | `FluidCloudService` 从 `Service` 改成 `object`，不再 `startForeground`，崩溃路径消除。**新风险两条**：① ColorOS/realme/一加 的胶囊失去 `mediaPlayback` 前台类型兜底，最坏退化成普通 MediaStyle 通知；② 进程被杀后通知会留在通知栏（旧 FGS 通知随进程消失），点它开 App 即撤。**两条都未真机验证** |
-| 🟡 `pendingBatchRemaining` 只写不读 | r916 去掉 Service 后这个 pref 字段彻底没有读者（全仓仅 `FluidCloudService.show/hide` 两个写点 + 3 条测试断言）。**建议删字段连同 `KEY_PENDING_BATCH_REMAINING`**，但这是删持久化状态，要拍板。顺带：`show(ctx, 0)` 早返时不清零它，与 `hide()` 语义不一致（因无读者，暂无可见影响） |
+| ~~`pendingBatchRemaining` 只写不读~~ → **✅ r919 已删** | 属性 + `KEY_PENDING_BATCH_REMAINING` + `show`/`hide` 两个写点全删（用户设备上残留的孤儿 int 无害）。测试同步：删掉「show 记录剩余张数，hide 归零」整条（被测对象没了），`开关关闭时不发通知、不写状态` 去掉 pending 断言并改名 `开关关闭时不发通知`，并补一条「关着不该白建渠道」。**顺带销掉一个隐患**：`show(ctx, 0)` 早返不清零与 `hide()` 语义不一致的问题随字段一起消失 |
 | 🟡 `FluidCloudService` 的单例锁 | 它是 `object` + 内部状态 ⇒ 多线程同时 `show/hide` 有 gotcha。实测低锁争用，**不引入 `ServiceController` 抽象**（为未复现的问题加抽象不值得） |
 | 🟡 底部胶囊压内容（r891 已加余量，**原缺陷未复现**） | r891 把 `CategorizedAlbumsView` 的 `contentPadding.bottom` 从写死 100dp 改成 `100.dp + (fontScale-1)*24dp`（1.0 时逐字仍是 100dp）。**但备机 320dp + 字号 2.0 实测：706 与 707 在“图库滚到底”这个状态下，最后一行都完整可见**（dump 实测最后一行文字底 y=1571px、胶囊顶 y=1961px，空 390px）⇒ **原缺陷没复现出来，这处改动只能算预防性余量，不算“修好”**。当初记的“改前被压”是我把**滚动中**的状态误当证据。**要复现请给出当时的路径**：哪一页（图库/NAS/清单）、什么数据量、是否多选态、字号与密度。**r893 追加证据（防止再误判）**：release 冒烟时图库页「NAS 清单」三瓦片的文字行（dump 实测 y≈2091–2113）确实落在胶囊（y≈2042–2107）范围内，但那是**滚到中段**的常态 —— 胶囊是浮层，任何被它盖住的内容都"看起来被压"，与"滚到底最后一行被压"不是一件事，**不算复现** |
 | ✅ 玻璃强度行换行（r906 已修） | 2.0 下值那侧**差 2px 就换行**（值单行需 514px、文字框 512px），

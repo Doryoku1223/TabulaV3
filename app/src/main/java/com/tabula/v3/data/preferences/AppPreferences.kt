@@ -268,13 +268,6 @@ class AppPreferences(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_FLUID_CLOUD_ENABLED, value).apply()
 
     /**
-     * 未完成的批次剩余数量（用于整理进度提醒）
-     */
-    var pendingBatchRemaining: Int
-        get() = prefs.getInt(KEY_PENDING_BATCH_REMAINING, 0)
-        set(value) = prefs.edit().putInt(KEY_PENDING_BATCH_REMAINING, value).apply()
-
-    /**
      * 卡片样式模式（固定 / 自适应）
      */
     var cardStyleMode: CardStyleMode
@@ -1252,7 +1245,6 @@ class AppPreferences(context: Context) {
         private const val KEY_SWEEP_DONE = "sweep_done"
         private const val KEY_LAST_KNOWN_IMAGE_COUNT = "last_known_image_count"
         private const val KEY_FLUID_CLOUD_ENABLED = "fluid_cloud_enabled"
-        private const val KEY_PENDING_BATCH_REMAINING = "pending_batch_remaining"
         private const val KEY_CARD_STYLE_MODE = "card_style_mode"
         private const val KEY_SWIPE_STYLE = "swipe_style"
         private const val KEY_LIQUID_GLASS_LAB_ENABLED = "liquid_glass_lab_enabled"
