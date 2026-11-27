@@ -1,10 +1,13 @@
 package com.liangqing.photos.ui
 
 // task: classification-collectionpages-i18n —— 本文件剩余中文字面量经核查均不可迁（非遗漏）：
-// 「撤销」/「扫描与预览」/「失效条目核对」被测试源文本 pin（改文案要同步改护栏 pin）；
-// 「已撤销，文件已放回原位。」是 `NasReceiptPolicy.startsWith("已撤销")` 的判据来源（D 类）；
-// folderTail「根目录」是非 @Composable 纯函数、无 Context，且兼作分组标签。
+// folderTail「根目录」是非 @Composable 纯函数、无 Context，且兼作分组键
+//（`CollectionEntry.folderGroupLabel()` 与 GalleryGrouping 都读它，且有单测钉住中文）。
 // task: i18n-batch2 —— 三句熔断长文案已迁 cp_blocked_*（blockedListNoticeRes 只给资源键）。
+// task: i18n-18 —— 「撤销」复用 common_undo；「已撤销，文件已放回原位。」复用
+// nas_receipt_undone_restore（与 NasDeckScreen 同词，且本页回执不喂 NasReceiptPolicy）；
+// 「扫描与预览」「失效条目核对」迁 i18n_collection_*。⚠️ 后者使 GlassContrastGuardrailTest
+// 的两条源文本 pin 需要同步成 `Text(stringResource(R.string.i18n_collection_…)`。
 
 import android.app.Activity
 import com.tabula.v3.ui.components.UndoSnackbarBottom
@@ -292,7 +295,10 @@ fun NasOnlyCollectionScreen(
                         pathCountText = if (item.paths.size > 1) {
                             context.getString(R.string.cp_nas_path_count, item.paths.size)
                         } else null,
-                        stampText = formatStamp(item.lastModifiedMillis)
+                        stampText = formatStamp(
+                            item.lastModifiedMillis,
+                            context.getString(R.string.i18n_collection_time_unknown)
+                        )
                     ),
                     isVideo = isVideoName(name),
                     sizeBytes = item.sizeBytes,
@@ -448,7 +454,7 @@ fun NasOnlyCollectionScreen(
         UndoSnackbarBottom(
             visible = nasViewerReceipt != null,
             message = nasViewerReceipt.orEmpty(),
-            undoText = if (receiptUndoable) "撤销" else "",
+            undoText = if (receiptUndoable) context.getString(R.string.common_undo) else "",
             // r780（真机实测）：隔离回执原来只活 3 秒 —— 而隔离本身要走一次网络 MOVE，
             // 回执落下时往往已经过了一两秒，用户根本来不及点「撤销」（我自己连点五次都点空）。
             // 可撤销的一律给 6 秒，与 NAS 牌堆同款；纯回执仍 3 秒。
@@ -463,7 +469,7 @@ fun NasOnlyCollectionScreen(
                     if (ok) {
                         // 放回列表：把这几项从「已摘除」里拿掉，宫格与查看器都会重新出现。
                         viewerRemovedKeys = viewerRemovedKeys - receiptKeys
-                        nasViewerReceipt = "已撤销，文件已放回原位。"
+                        nasViewerReceipt = context.getString(R.string.nas_receipt_undone_restore)
                     } else {
                         nasViewerReceipt = context.getString(R.string.cp_undo_failed)
                     }
@@ -575,7 +581,7 @@ fun PhoneOnlyCollectionScreen(
             // 人话语气；删除链路说明压缩但两段事实（先进 App 回收站 / 清空才进系统）都保留。
             else -> stringResource(R.string.cp_phone_only_subtitle, items.size)
         },
-        entries = remember(items, featureLookup, nasLive) {
+        entries = remember(items, featureLookup, nasLive, context) {
             items.map { item ->
                 val name = item.identity.key.substringBeforeLast('@')
                 // 手机上有副本 → 本机深扫结论优先（那份认归属应用，更准）；查不到再按命名判。
@@ -591,7 +597,10 @@ fun PhoneOnlyCollectionScreen(
                         folder = item.relativePaths.filter { it.isNotBlank() }
                             .joinToString(" · ") { folderTail(it) },
                         sizeText = LqSizeFormat.of(com.liangqing.photos.sync.Identities.sizeBytesOf(item.identity) ?: 0L),
-                        stampText = formatStamp(item.takenAtMillis)
+                        stampText = formatStamp(
+                            item.takenAtMillis,
+                            context.getString(R.string.i18n_collection_time_unknown)
+                        )
                     ),
                     isVideo = item.mediaType == MediaType.VIDEO,
                     sizeBytes = size,
@@ -945,7 +954,10 @@ fun SizeMismatchCollectionScreen(
                         R.string.cp_entry_nas_phone_size,
                         LqSizeFormat.of(item.nasSizeBytes ?: 0L),
                         LqSizeFormat.of(item.phoneSizeBytes ?: 0L)
-                    ) + " · " + formatStamp(item.timeMillis),
+                    ) + " · " + formatStamp(
+                        item.timeMillis,
+                        context.getString(R.string.i18n_collection_time_unknown)
+                    ),
                     isVideo = item.isVideo,
                     sizeBytes = item.nasSizeBytes,
                     timeMillis = item.timeMillis,
@@ -1058,13 +1070,13 @@ fun SizeMismatchCollectionScreen(
         UndoSnackbarBottom(
             visible = smViewerReceipt != null,
             message = smViewerReceipt.orEmpty(),
-            undoText = if (smReceiptUndoable) "撤销" else "",
+            undoText = if (smReceiptUndoable) context.getString(R.string.common_undo) else "",
             onUndo = {
                 scope.launch {
                     val ok = vm.undoNasQuarantine()
                     if (ok) {
                         viewerRemovedKeys = viewerRemovedKeys - smReceiptKeys
-                        smViewerReceipt = "已撤销，文件已放回原位。"
+                        smViewerReceipt = context.getString(R.string.nas_receipt_undone_restore)
                     } else {
                         smViewerReceipt = context.getString(R.string.cp_undo_failed)
                     }
@@ -1143,9 +1155,14 @@ internal fun collectionSubtitle(
     stampText?.takeIf { it.isNotBlank() }
 ).joinToString(" · ")
 
-/** 时间未知就明说 —— 用空白或今天的日期顶替，会让"按新旧"这件事变得不可信。 */
-internal fun formatStamp(millis: Long?): String =
-    com.tabula.v3.ui.util.LqDateFormat.isoDayOrUnknown(millis)
+/**
+ * 时间未知就明说 —— 用空白或今天的日期顶替，会让"按新旧"这件事变得不可信。
+ *
+ * task: i18n-18 —— [unknownText] 由调用方在 Composable 层取
+ * `R.string.i18n_collection_time_unknown` 传进来（本函数是纯函数，不依赖 Context）。
+ */
+internal fun formatStamp(millis: Long?, unknownText: String): String =
+    com.tabula.v3.ui.util.LqDateFormat.isoDayOrUnknown(millis, unknownText)
 
 /**
  * 清单还没有扫描结论时空态里的"重新扫描"直达按钮 —— 以前得回「NAS 同步」页按一次，现在就地可扫。
@@ -1249,7 +1266,7 @@ internal fun NasAutoMaintenanceNotice(vm: NasSyncViewModel, hasBacklog: Boolean)
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("•", color = if (scanning) LqColor.AccentBlue else LqColor.secondaryText(), fontSize = LqFont.Caption)
-            Text("扫描与预览", fontSize = LqFont.Caption, color = labelColor, modifier = Modifier.padding(start = 6.dp))
+            Text(stringResource(R.string.i18n_collection_scan_preview), fontSize = LqFont.Caption, color = labelColor, modifier = Modifier.padding(start = 6.dp))
             Box(Modifier.weight(1f))
             Text(
                 scanStatus,
@@ -1278,7 +1295,7 @@ internal fun NasAutoMaintenanceNotice(vm: NasSyncViewModel, hasBacklog: Boolean)
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("•", color = if (prune.running) LqColor.AccentBlue else LqColor.secondaryText(), fontSize = LqFont.Caption)
-            Text("失效条目核对", fontSize = LqFont.Caption, color = labelColor, modifier = Modifier.padding(start = 6.dp))
+            Text(stringResource(R.string.i18n_collection_prune_check), fontSize = LqFont.Caption, color = labelColor, modifier = Modifier.padding(start = 6.dp))
             Box(Modifier.weight(1f))
             Text(
                 when {
@@ -1323,12 +1340,22 @@ internal fun blockedListNoticeRes(block: BacklogBlock?): Int? = when (block) {
  * @return 目录的最后两段；文件直接躺在根目录时返回「根目录」（否则会显示成空串）；
  *   路径为空返回空串，由调用方决定「（无路径）」文案。
  */
+/**
+ * 「根目录」是**分组键 / 排序键**，不是可翻译文案。
+ *
+ * `folderTail` 被 6 个文件、含 `GalleryGrouping` 这类无 Context 的纯函数调用，
+ * 返回值还会被 `groupBy` / `sortedBy` 消费。r921 试过参数化（`rootLabel` 由调用方传），
+ * 编译直接炸出 5 个文件 7 处调用点，且这些地方多数拿不到 Context ⇒ **判定为键，不迁**。
+ * 已在 `docs/i18n-locked.txt` D 类登记。
+ */
+private const val FOLDER_ROOT_KEY = "根目录"
+
 internal fun folderTail(path: String?, isFilePath: Boolean = false): String {
     if (path.isNullOrBlank()) return ""
     var trimmed = path.trim().trimEnd('/')
     if (isFilePath) trimmed = trimmed.substringBeforeLast('/', "")
     val segments = trimmed.split('/').filter { it.isNotEmpty() }
-    return if (segments.isEmpty()) "根目录" else segments.takeLast(2).joinToString("/")
+    return if (segments.isEmpty()) FOLDER_ROOT_KEY else segments.takeLast(2).joinToString("/")
 }
 
 /**

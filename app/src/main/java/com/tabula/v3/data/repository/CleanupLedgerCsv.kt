@@ -1,9 +1,11 @@
 package com.tabula.v3.data.repository
 
+import android.content.res.Resources
+import com.tabula.v3.R
 import com.tabula.v3.ui.util.LqSizeFormat
 
 /**
- * P3-06（r868）：按日账本 → CSV 文本（纯函数，可单测，不碰 IO/UI）。
+ * P3-06（r868）：按日账本 → CSV 文本（纯拼接，不碰 IO；表头取自 [Resources]，故单测需 Robolectric）。
  *
  * 为什么 CSV 不 JSON：账本是「一天一行、给用户看进度」的量级（≤400 行），用户拿到它的用途是
  * 丢进 Excel 看一眼或贴到别处；JSON 对非技术用户没有出口。
@@ -19,18 +21,27 @@ object CleanupLedgerCsv {
     /** UTF-8 BOM。Excel 靠它判断编码，缺了中文表头就是乱码。 */
     const val BOM = "\uFEFF"
 
-    val HEADER = listOf("日期", "张数", "字节", "可读大小")
+    // task: i18n-18 —— 表头进资源。CSV 是文件产物，按**导出那一刻**的语言生成；
+    // 之后用户切语言不会回写旧文件，这是预期行为（不是 bug）。
+    // 列顺序钉在这里：调用方只传 Resources，不自己拼表头，避免顺序在中英两侧走偏。
+    private val HEADER_RES = intArrayOf(
+        R.string.cleanup_ledger_csv_col_date,
+        R.string.cleanup_ledger_csv_col_count,
+        R.string.cleanup_ledger_csv_col_bytes,
+        R.string.cleanup_ledger_csv_col_readable
+    )
 
     /**
      * 渲染成 CSV 文本。
      *
+     * - `resources` 必传：表头随界面语言走（见 [HEADER_RES]）。
      * - 按 `dayKey` 升序（输入顺序不可信：账本存的是 `;` 拼接，读写顺序可能被打乱）。
      * - 空账本返回**只有表头**的字符串（不返回 null、不抛异常）—— 导出空文件也比崩溃好，
      *   而且用户取消时根本不会调到导出，能到这里说明确实有账。
      */
-    fun render(days: List<CleanupLedger.Day>): String {
+    fun render(days: List<CleanupLedger.Day>, resources: Resources): String {
         val rows = ArrayList<List<String>>(days.size + 1)
-        rows.add(HEADER)
+        rows.add(HEADER_RES.map { resources.getString(it) })
         days.sortedBy { it.dayKey }.forEach { day ->
             rows.add(
                 listOf(

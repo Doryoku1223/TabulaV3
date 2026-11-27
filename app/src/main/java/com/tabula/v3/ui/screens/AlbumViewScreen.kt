@@ -1262,7 +1262,9 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    "${com.tabula.v3.ui.util.LqSizeFormat.of(image.size)} · ${formatStamp(image.dateModified)}",
+                                    // task: i18n-18 —— 未知时间文案按当前语言取
+                                    "${com.tabula.v3.ui.util.LqSizeFormat.of(image.size)} · " +
+                                        formatStamp(image.dateModified, stringResource(R.string.i18n_collection_time_unknown)),
                                     fontSize = LqFont.Caption,
                                     color = p.secondaryTextColor,
                                     maxLines = 1,

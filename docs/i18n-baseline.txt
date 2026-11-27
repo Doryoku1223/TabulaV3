@@ -4,7 +4,7 @@
 
 com/liangqing/photos/app/CrashLog.kt 4
 com/liangqing/photos/app/NasPreferences.kt 2
-com/liangqing/photos/app/NasSyncViewModel.kt 4
+com/liangqing/photos/app/NasSyncViewModel.kt 1
 com/liangqing/photos/nas/MultiStatusParser.kt 1
 com/liangqing/photos/nas/NasConnectivityProbe.kt 2
 com/liangqing/photos/nas/NasScanner.kt 2
@@ -14,8 +14,8 @@ com/liangqing/photos/nas/WebDavNasClient.kt 2
 com/liangqing/photos/ocr/OcrIndexer.kt 3
 com/liangqing/photos/sync/SyncExecutor.kt 2
 com/liangqing/photos/trash/SystemTrashCheck.kt 20
-com/liangqing/photos/ui/CollectionPages.kt 7
-com/liangqing/photos/ui/CollectionScreen.kt 2
+com/liangqing/photos/ui/CollectionPages.kt 1
+com/liangqing/photos/ui/CollectionScreen.kt 1
 com/liangqing/photos/ui/CollectionViewInfo.kt 2
 com/liangqing/photos/ui/NasReceiptPolicy.kt 4
 com/liangqing/photos/vision/VisionIndexer.kt 3
@@ -27,7 +27,6 @@ com/tabula/v3/data/model/TimePeriod.kt 1
 com/tabula/v3/data/preferences/AppPreferences.kt 5
 com/tabula/v3/data/repository/AlbumManager.kt 2
 com/tabula/v3/data/repository/CardPlaceResolver.kt 34
-com/tabula/v3/data/repository/CleanupLedgerCsv.kt 4
 com/tabula/v3/data/repository/FileOperationManager.kt 6
 com/tabula/v3/data/repository/RecycleBinManager.kt 2
 com/tabula/v3/data/repository/StorageStatsManager.kt 1
@@ -43,4 +42,3 @@ com/tabula/v3/ui/screens/RecycleGrouping.kt 1
 com/tabula/v3/ui/screens/SettingsRowEnv.kt 117
 com/tabula/v3/ui/screens/StatisticsScreen.kt 1
 com/tabula/v3/ui/screens/WidgetGuideBottomSheet.kt 14
-com/tabula/v3/ui/util/LqDateFormat.kt 1

@@ -76,9 +76,18 @@ object LqDateFormat {
         .withZone(zone)
         .format(Instant.ofEpochMilli(millis))
 
-    /** 时间未知就写「时间未知」；保留四清单原来的口径。 */
-    fun isoDayOrUnknown(millis: Long?, zone: ZoneId = ZoneId.systemDefault()): String {
-        if (millis == null) return "时间未知"
+    /**
+     * 时间未知就写调用方给的文案；保留四清单原来的口径。
+     *
+     * task: i18n-18 —— 未知文案由调用方按当前语言从资源取（
+     * `R.string.i18n_collection_time_unknown`），本层不依赖 `Context`，也不再内置中文兜底。
+     */
+    fun isoDayOrUnknown(
+        millis: Long?,
+        unknownText: String,
+        zone: ZoneId = ZoneId.systemDefault()
+    ): String {
+        if (millis == null) return unknownText
         return DateTimeFormatter.ISO_LOCAL_DATE
             .withZone(zone)
             .format(Instant.ofEpochMilli(millis))

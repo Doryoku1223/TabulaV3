@@ -157,8 +157,17 @@ data class CleanProgress(val done: Int, val total: Int)
  *
  * **按来源分派**（见 DeckDisposal）：NAS 独有/大小不同 → 把 NAS 那份移进隔离区；
  * 手机独有 → 移入系统回收站；隔离区 → **放回原位**（永不做永久删除）。
+ *
+ * @param quarantined task: i18n-18 —— 这条成功回执是「NAS 那份已移入隔离区」。
+ *   为什么要显式标：回执类型过去靠文案里的「移入隔离区」四个字反推（NasReceiptPolicy.fromLegacyText），
+ *   文案进了资源后英文里没有这四个字，就会退化成 OTHER —— 6s 停留和「撤销」入口一起消失。
+ *   带默认值，既有构造点一字不用改。
  */
-data class DeckDisposeOutcome(val ok: Boolean, val message: String)
+data class DeckDisposeOutcome(
+    val ok: Boolean,
+    val message: String,
+    val quarantined: Boolean = false
+)
 
 /** r487：失效条目核对进度（按父目录 PROPFIND，不是逐文件请求）。 */
 data class PruneProgress(val running: Boolean = false, val done: Int = 0, val total: Int = 0)

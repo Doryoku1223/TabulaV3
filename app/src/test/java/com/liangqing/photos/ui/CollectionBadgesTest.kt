@@ -11,8 +11,15 @@ import org.junit.Test
  *
  * r542：实况不再出文字方签（与手机图集宫格统一成右下角同心圆），
  * 且两类标注都要跟随「设置 → 标识显示 → 显示 Live 照片」开关。
+ *
+ * r921：`badgeLabels` / `entryBadges` 起收一个 `recordingLabel`（生产侧走
+ * `R.string.cs_recording_badge`，由 `CollectionDerived.build(resources)` 传入）。
+ * 这里用中文当 fixture，继续钉住「角标文案就是它」的契约。
  */
 class CollectionBadgesTest {
+
+    private val REC = "录屏"
+
 
     private fun entry(id: String, live: Boolean?, recording: Boolean?) =
         CollectionEntry(id, "t", "s", false, 1L, 1L, isLive = live, isScreenRecording = recording)
@@ -21,24 +28,24 @@ class CollectionBadgesTest {
     @Test
     fun liveGoesToCircleBadgeNotText() {
         val live = entry("a", true, null)
-        assertEquals(emptyList<String>(), live.badgeLabels())
-        assertTrue(live.entryBadges(true).isLive)
+        assertEquals(emptyList<String>(), live.badgeLabels(REC))
+        assertTrue(live.entryBadges(true, REC).isLive)
     }
 
     @Test
     fun screenRecordingKeepsTextBadge() {
-        assertEquals(listOf("录屏"), entry("b", null, true).badgeLabels())
+        assertEquals(listOf("录屏"), entry("b", null, true).badgeLabels(REC))
     }
 
     /** 开关关掉 ⇒ 文字签与实况位一起消失（NAS 侧以前常显，是用户报障点）。 */
     @Test
     fun switchOffHidesBothKinds() {
         val both = entry("a", true, true)
-        val off = both.entryBadges(false)
+        val off = both.entryBadges(false, REC)
         assertEquals(emptyList<String>(), off.texts)
         assertFalse(off.isLive)
 
-        val on = both.entryBadges(true)
+        val on = both.entryBadges(true, REC)
         assertEquals(listOf("录屏"), on.texts)
         assertTrue(on.isLive)
     }
@@ -47,8 +54,8 @@ class CollectionBadgesTest {
     @Test
     fun unknownAndFalseBothDrawNothing() {
         listOf(entry("a", null, null), entry("b", false, false), entry("c", false, null)).forEach {
-            assertEquals(emptyList<String>(), it.badgeLabels())
-            assertFalse(it.entryBadges(true).isLive)
+            assertEquals(emptyList<String>(), it.badgeLabels(REC))
+            assertFalse(it.entryBadges(true, REC).isLive)
         }
     }
 
@@ -63,11 +70,11 @@ class CollectionBadgesTest {
         )
         assertEquals(
             listOf("hit-rec"),
-            mixed.filter { it.badgeLabels().isNotEmpty() }.map { it.id }
+            mixed.filter { it.badgeLabels(REC).isNotEmpty() }.map { it.id }
         )
         assertEquals(
             listOf("hit-live"),
-            mixed.filter { it.entryBadges(true).isLive }.map { it.id }
+            mixed.filter { it.entryBadges(true, REC).isLive }.map { it.id }
         )
     }
 }

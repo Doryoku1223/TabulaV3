@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- task: i18n-18 —— remaining user-visible copy in the collection pages / quarantine / album list -->
+<resources>
+    <!-- Unknown time (subtitles and timeline; callers resolve it per locale and pass it into LqDateFormat) -->
+    <string name="i18n_collection_time_unknown">Unknown time</string>
+
+    <!-- NAS-only "auto maintenance" card labels -->
+    <string name="i18n_collection_scan_preview">Scan and preview</string>
+    <string name="i18n_collection_prune_check">Stale entry check</string>
+    <string name="cp_root_folder">Root folder</string>
+    <string name="cs_recording_badge">Rec</string>
+</resources>

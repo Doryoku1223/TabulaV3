@@ -53,8 +53,13 @@ class LqDateFormatTest {
 
     @Test
     fun `unknown day stays explicit`() {
-        assertEquals("时间未知", LqDateFormat.isoDayOrUnknown(null))
-        assertEquals("2026-11-01", LqDateFormat.isoDayOrUnknown(millis, ZoneId.of("UTC")))
+        // task: i18n-18 —— 未知文案改由调用方传入（生产取 R.string.i18n_collection_time_unknown）。
+        // 断言的仍是同一句中文，只是作为入参显式给到；格式输出口径未变。
+        assertEquals("时间未知", LqDateFormat.isoDayOrUnknown(null, "时间未知"))
+        assertEquals(
+            "2026-11-01",
+            LqDateFormat.isoDayOrUnknown(millis, "时间未知", ZoneId.of("UTC"))
+        )
     }
 
     @Test

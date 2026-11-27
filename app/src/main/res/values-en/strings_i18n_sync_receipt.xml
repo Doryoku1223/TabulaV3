@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- task: i18n-18 —— NAS deck disposal receipts.
+     Key order matches values/strings_i18n_sync_receipt.xml. -->
+<resources>
+
+    <string name="nasx_deck_quarantined_ok">The NAS copy has been moved into quarantine. You can restore it from quarantine.</string>
+
+</resources>

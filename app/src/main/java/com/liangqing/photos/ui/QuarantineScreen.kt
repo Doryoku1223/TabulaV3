@@ -203,7 +203,11 @@ fun QuarantineScreen(
                         folder.takeIf { it.isNotBlank() },
                         item.month.takeIf { it.isNotBlank() && !folder.contains(it) },
                         LqSizeFormat.of(item.sizeBytes ?: 0L),
-                        formatStamp(item.lastModifiedMillis)
+                        formatStamp(
+                            item.lastModifiedMillis,
+                            // task: i18n-18 —— 未知时间文案按当前语言取
+                            context.getString(com.tabula.v3.R.string.i18n_collection_time_unknown)
+                        )
                     ).joinToString(" · "),
                     isVideo = isVideoName(item.displayName),
                     sizeBytes = item.sizeBytes,

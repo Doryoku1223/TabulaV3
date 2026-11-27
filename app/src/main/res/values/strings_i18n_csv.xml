@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 清理账本 CSV 导出（CleanupLedgerCsv）表头文案。task: i18n-18 -->
+<!-- 表头会写进用户导出、脱离 App 存在的 .csv 文件，按导出那一刻的界面语言定稿，之后切语言不回写旧文件。 -->
+<resources>
+    <string name="cleanup_ledger_csv_col_date">日期</string>
+    <string name="cleanup_ledger_csv_col_count">张数</string>
+    <string name="cleanup_ledger_csv_col_bytes">字节</string>
+    <string name="cleanup_ledger_csv_col_readable">可读大小</string>
+</resources>

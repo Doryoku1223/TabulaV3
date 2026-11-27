@@ -170,10 +170,10 @@ data class HdrProbe(val id: Long, val uri: String)
  * 文案沿用牌堆 / 相册详情 / 系统相册 / 回收站四处宫格的既有写法（实况 = "Live"）；
  * 「屏幕录制」全 App 此前没有角标先例，取筛选标签「屏幕录制」的短形"录屏"。
  */
-fun CollectionEntry.badgeLabels(): List<String> = buildList {
+fun CollectionEntry.badgeLabels(recordingLabel: String): List<String> = buildList {
     // r542：实况不再走文字方签 —— 与手机图集宫格统一成右下角同心圆小徽标
     // （见 [entryBadges] / MediaBrowser 的 isLive 位），这里只剩「录屏」。
-    if (isScreenRecording == true) add("录屏")
+    if (isScreenRecording == true) add(recordingLabel)
 }
 
 /**
@@ -185,11 +185,11 @@ fun CollectionEntry.badgeLabels(): List<String> = buildList {
  */
 internal data class EntryBadges(val texts: List<String>, val isLive: Boolean)
 
-internal fun CollectionEntry.entryBadges(showMotionBadges: Boolean): EntryBadges =
+internal fun CollectionEntry.entryBadges(showMotionBadges: Boolean, recordingLabel: String): EntryBadges =
     if (!showMotionBadges) {
         EntryBadges(emptyList(), false)
     } else {
-        EntryBadges(badgeLabels(), isLive == true)
+        EntryBadges(badgeLabels(recordingLabel), isLive == true)
     }
 
 /**
@@ -199,9 +199,19 @@ internal fun CollectionEntry.entryBadges(showMotionBadges: Boolean): EntryBadges
  * 没给就回退 [CollectionEntry.relativePath] —— 手机侧 `RELATIVE_PATH` 本身就是目录。
  * 两者都拿不到时归入「（无路径）」，不拿文件名凑一个假目录。
  */
+/**
+ * 「按文件夹」的**分组键 / 排序键**，不是给人看的可翻译文案。
+ *
+ * 为什么停在中文：`folderGroupLabel()` 的返回值同时被 `groupBy`、`sortedBy` 和组头显示消费
+ * （见 `CollectionDerived` 三处），且 `CollectionPagesHelpersTest` 直接钉住中文。
+ * 迁成资源会让键随语言变化 —— 同一份数据在切换语言后分组对不上。
+ * **本地化要留在渲染处另开资源，不要动这两个常量**（`docs/i18n-locked.txt` D 类已登记）。
+ */
+private const val NO_PATH_KEY = "（无路径）"
+
 internal fun CollectionEntry.folderGroupLabel(): String {
     folderLabel?.takeIf { it.isNotBlank() }?.let { return it }
-    return com.liangqing.photos.ui.folderTail(relativePath).ifBlank { "（无路径）" }
+    return com.liangqing.photos.ui.folderTail(relativePath).ifBlank { NO_PATH_KEY }
 }
 
 // task: collection-shell-i18n

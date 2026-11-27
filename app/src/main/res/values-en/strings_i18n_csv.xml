@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cleanup ledger CSV export (CleanupLedgerCsv) headers. task: i18n-18 -->
+<!-- The header is baked into an exported .csv that outlives the app: it follows the UI language at export time. -->
+<resources>
+    <string name="cleanup_ledger_csv_col_date">Date</string>
+    <string name="cleanup_ledger_csv_col_count">Photos</string>
+    <string name="cleanup_ledger_csv_col_bytes">Bytes</string>
+    <string name="cleanup_ledger_csv_col_readable">Readable size</string>
+</resources>

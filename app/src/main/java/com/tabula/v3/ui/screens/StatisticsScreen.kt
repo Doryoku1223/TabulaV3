@@ -167,7 +167,8 @@ fun StatisticsScreen(
     ) { uri ->
         // 用户取消时 uri 为 null —— 直接忽略，绝不 `!!`。
         if (uri != null) {
-            val csv = com.tabula.v3.data.repository.CleanupLedgerCsv.render(ledgerDays)
+            // task: i18n-18 —— 表头随当前界面语言生成（CSV 是文件产物，导出后语言变更不回写）。
+            val csv = com.tabula.v3.data.repository.CleanupLedgerCsv.render(ledgerDays, context.resources)
             // 写文件放 IO 线程：400 行虽然很快，但主线程碰 ContentResolver 是 lint 与习惯都不允许的。
             scope.launch {
                 // r885（P2-13 真机）：以前这里写完就静默收工，用户只看到选择器关掉，

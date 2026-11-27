@@ -385,8 +385,8 @@ fun NasDeckScreen(
                                         val outcome = vm.disposeFromDeck(media)
                                         busy = false
                                         message = outcome.message
-                                        // 兜底：DeckDisposeOutcome 只带文本；VM 后续应直接带 kind（否则英文退化成 OTHER）。
-                                        receiptKind = NasReceiptPolicy.fromLegacyText(outcome.message)
+                                        // task: i18n-18：类型由 VM 显式给（quarantined），不再从文案措辞反推 —— 英文文案里没有「移入隔离区」。
+                                        receiptKind = if (outcome.quarantined) NasReceiptKind.QUARANTINED else NasReceiptPolicy.fromLegacyText(outcome.message)
                                         if (outcome.ok) {
                                             lastNasDisposed = media to restoreIndex
                                             onNasDispose(item)
@@ -459,8 +459,8 @@ fun NasDeckScreen(
                                 val outcome = vm.restoreFromDeckQuarantine(media)
                                 busy = false
                                 message = outcome.message
-                                // 兜底：DeckDisposeOutcome 只带文本；VM 后续应直接带 kind（否则英文退化成 OTHER）。
-                                receiptKind = NasReceiptPolicy.fromLegacyText(outcome.message)
+                                // task: i18n-18：类型由 VM 显式给（quarantined），不再从文案措辞反推 —— 英文文案里没有「移入隔离区」。
+                                receiptKind = if (outcome.quarantined) NasReceiptKind.QUARANTINED else NasReceiptPolicy.fromLegacyText(outcome.message)
                                 if (outcome.ok) lastNasDisposed = media to restoreIndex
                                 else onRestoreNasItem(media, restoreIndex)
                             }
@@ -583,8 +583,8 @@ fun NasDeckScreen(
                     val outcome = vm.disposeFromDeck(media)
                     busy = false
                     message = outcome.message
-                    // 兜底：DeckDisposeOutcome 只带文本；VM 后续应直接带 kind（否则英文退化成 OTHER）。
-                    receiptKind = NasReceiptPolicy.fromLegacyText(outcome.message)
+                    // task: i18n-18：类型由 VM 显式给（quarantined），不再从文案措辞反推 —— 英文文案里没有「移入隔离区」。
+                    receiptKind = if (outcome.quarantined) NasReceiptKind.QUARANTINED else NasReceiptPolicy.fromLegacyText(outcome.message)
                     if (outcome.ok) lastNasDisposed = media to restoreIndex
                     else onRestoreNasItem(media, restoreIndex)
                 }
@@ -701,8 +701,8 @@ fun NasDeckScreen(
                                 val outcome = vm.disposeFromDeck(media)
                                 busy = false
                                 message = outcome.message
-                                // 兜底：DeckDisposeOutcome 只带文本；VM 后续应直接带 kind（否则英文退化成 OTHER）。
-                                receiptKind = NasReceiptPolicy.fromLegacyText(outcome.message)
+                                // task: i18n-18：类型由 VM 显式给（quarantined），不再从文案措辞反推 —— 英文文案里没有「移入隔离区」。
+                                receiptKind = if (outcome.quarantined) NasReceiptKind.QUARANTINED else NasReceiptPolicy.fromLegacyText(outcome.message)
                                 if (outcome.ok) lastNasDisposed = media to restoreIndex
                                 else onRestoreNasItem(media, restoreIndex)
                             }

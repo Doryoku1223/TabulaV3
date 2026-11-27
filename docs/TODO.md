@@ -152,7 +152,37 @@ r912–r914 三轮抽走 **730 行**（-27%），r916 为把「三写」收成�
    最后只把 ⑥ 和 ④ 拆成独立 VM。**用 16% 的 UI 改动量拿到 69% 的体量削减**。
    直接按职责拆 6 个 VM（方案 A）要改 **216 处调用点**、且必须把三写不变式拆成跨 VM 契约 —— 历史证明那条链极脆。
 
-### 🟡 P1-8 i18n —— **真债 89 → 25**（r909 盘点 89，r913–r919 迁到 25）
+### ✅ P1-8 i18n —— **真债归零**（r909 盘点 89 → r921 迁到 **0**）
+
+**`python tools/lq_i18n_baseline.py` 现在报 `migratable=0`。**
+
+- **资源侧**：中英 **43/43 文件成对**，占位符不一致 **0**，英文侧仅 1 条 CJK（贡献者名单，应保留），
+  9 条中英同形（`A→Z` / `NAS` / `RAW` / `ISO` / `1–10 MB`，本来就该一样）。
+- **源码侧**：r913–r921 把可迁的 89 处全部迁完；剩余 325 处全部是 **D 判据耦合 214 / E 开发者消息 94 / F 日期格式串 17**，
+  登记在 `docs/i18n-locked.txt`，**不该迁**。
+
+**r921 补锁的 9 处（之前被误算进 migratable，是虚高）：**
+
+| 文件 | 处 | 为什么不能迁 |
+|---|---|---|
+| `RecycleGrouping.kt` | 1 | `const val UNGROUPED = "未分类"` 是**分组键** |
+| `StorageStatsManager.kt` | 1 | `groupBy { … ?: "未知" }` 是**数据 key** |
+| `PhotoSearchRanking.kt` | 1 | `groupBy { … ?: "其他" }` 既是键又被当组名显示 |
+| `CollectionPages.kt` | 1 | `FOLDER_ROOT_KEY`，`folderTail` 被 6 文件调、含无 Context 的纯函数 |
+| `CollectionScreen.kt` | 1 | `NO_PATH_KEY`，`folderGroupLabel()` 是**分组+排序键** |
+| `AlbumManager.kt` | 2 | `@Deprecated("不再使用…")` 编译器警告消息 |
+| `MainActivity.kt` | 2 | `viaLabel` 只进 `SystemTrashCheck.lastAttempt` 供 CrashLog 诊断导出 |
+| `NasSyncViewModel.kt` | 1 | `Log.w("LqLedger","记账失败：…")` 记账告警，用户看不到 |
+
+> ⚠️ **`migratable` 是虚高过一次的教训**：那 9 处里有 4 处是**分组/排序键**，
+> 迁进资源不会报错，而是让回收站 / 按文件夹分组在**运行时静默错乱**，且没有任何测试会红。
+> **以后看到「还剩 N 处」，先逐条确认它不是键。**
+>
+> 另有一条横向陷阱（r921 撞到）：`NasReceiptPolicy.fromLegacyText` 靠 `startsWith("已撤销")` /
+> `contains("移入隔离区")` **从文案反推回执类型**（决定撤销胶囊 3 秒还是 6 秒、有没有撤销按钮）。
+> 迁这些文案必须**先让类型显式化**（`DeckDisposeOutcome.quarantined`），否则英文环境撤销入口静默消失。
+
+
 
 **重新盘点的结论（r909）**：392 处按性质分五类，**其中 303 处（77%）根本不该进 resources**。
 

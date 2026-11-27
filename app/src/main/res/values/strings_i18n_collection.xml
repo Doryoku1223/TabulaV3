@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- task: i18n-18 —— 四清单 / 隔离区 / 相册列表里剩余的用户可见文案 -->
+<resources>
+    <!-- 时间未知（副标题与时间轴；调用方按当前语言取词后传给 LqDateFormat） -->
+    <string name="i18n_collection_time_unknown">时间未知</string>
+
+    <!-- NAS 独有的「自动维护」状态卡两行标签 -->
+    <string name="i18n_collection_scan_preview">扫描与预览</string>
+    <string name="i18n_collection_prune_check">失效条目核对</string>
+    <string name="cp_root_folder">根目录</string>
+    <string name="cs_recording_badge">录屏</string>
+</resources>

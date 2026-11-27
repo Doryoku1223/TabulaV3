@@ -73,7 +73,7 @@ internal class CollectionDerived(
             }
             val byId = entries.associateBy { it.id }
 
-            val browserItems = shown.map { it.toBrowserItem(showMotionBadges) }
+            val browserItems = shown.map { it.toBrowserItem(showMotionBadges, resources) }
             val browserItemsById = browserItems.associateBy { it.id }
 
             // r537：FOLDER 模式先按文件夹排序 —— groupByTime 按「连续同标签」切组，
@@ -95,7 +95,7 @@ internal class CollectionDerived(
                     .flatMap { g ->
                         listOf(headerItem(g.label, g.count, resources)) +
                             g.items.map { entry ->
-                                browserItemsById[entry.id] ?: entry.toBrowserItem(showMotionBadges)
+                                browserItemsById[entry.id] ?: entry.toBrowserItem(showMotionBadges, resources)
                             }
                     }
             }
@@ -147,9 +147,9 @@ internal class CollectionDerived(
             isHeader = true
         )
 
-        private fun CollectionEntry.toBrowserItem(showMotionBadges: Boolean): BrowserItem {
+        private fun CollectionEntry.toBrowserItem(showMotionBadges: Boolean, resources: Resources): BrowserItem {
             // 只算一次 badge（两次调用会各建一遍列表）。
-            val badges = entryBadges(showMotionBadges)
+            val badges = entryBadges(showMotionBadges, resources.getString(R.string.cs_recording_badge))
             return BrowserItem(
                 id = id,
                 title = title,

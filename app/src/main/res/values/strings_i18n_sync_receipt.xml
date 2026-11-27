@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- task: i18n-18 —— NAS 牌堆处置回执。
+     原来这 3 处是 ViewModel 里硬编码的同一句中文（NasSyncViewModel.disposeFromDeck），
+     现收成一个键复用。键序与 values-en/strings_i18n_sync_receipt.xml 一致。 -->
+<resources>
+
+    <string name="nasx_deck_quarantined_ok">已把 NAS 那份移入隔离区，可在隔离区里还原。</string>
+
+</resources>

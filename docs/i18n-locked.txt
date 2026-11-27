@@ -17,7 +17,11 @@
 #     检测失去意义（迁掉一条可迁的也会误报白名单过期）。
 #  2. 「锁定」= 不通过迁 strings.xml 清零，不是「永远不许动」：
 #     D 类要等产品决定（英文搜索别名 / 品牌名），F 类要换成 locale 格式器。
-#  3. 某文件实际处数 ≠ 登记处数 ⇒ 脚本报「白名单过期」并退出 1。代码变了就来改这里，
+#  3. **r919 补充**：第 1 条的「混合内容不锁」只适用于**文件里真的还有该迁的用户文案**时。
+#     一批文件早年的用户文案已经迁走、现在只剩判据/开发者消息（AlbumManager 只剩 2 条 @Deprecated、
+#     RecycleGrouping 只剩 1 个分组 key、MainActivity 只剩 2 条诊断 viaLabel…），
+#     这时整文件锁**不违反**第 1 条 —— 混合内容的前提已经不存在。锁了才不会让 migratable 永久虚高。
+#  4. 某文件实际处数 ≠ 登记处数 ⇒ 脚本报「白名单过期」并退出 1。代码变了就来改这里，
 #     不要去改基线（docs/i18n-baseline.txt 是「只减不增」的护栏，锁定清单是它的口径补充）。
 
 # @@ D 判据耦合/NAS路径
@@ -28,11 +32,17 @@ com/liangqing/photos/ui/NasReceiptPolicy.kt:4  # startsWith("已撤销")/contain
 com/tabula/v3/data/model/MediaClassification.kt:3  # 截图/全景的路径提示词（"截屏"/"截图"/"全景"），contains 判据
 com/tabula/v3/data/media/MediaFeatureScanner.kt:2  # 录屏路径提示词（"屏幕录制"/"录屏"），contains 判据
 com/liangqing/photos/app/NasPreferences.kt:2  # NAS 默认目录名，要真去服务端找的路径；翻译 = 去找一个不存在的目录
+com/liangqing/photos/ui/CollectionScreen.kt:1  # `FOLDER_ROOT_KEY`/`NO_PATH_KEY` —— 「按文件夹」的**分组键兼排序键**（folderGroupLabel 的返回值同时被 groupBy、sortedBy 和组头显示消费），且有单测钉住中文；迁成资源会让键随语言变化
+com/liangqing/photos/ui/CollectionPages.kt:1  # `FOLDER_ROOT_KEY = "根目录"` —— folderTail 的兜底键；该函数被 6 个文件调、含 GalleryGrouping 这类无 Context 的纯函数，返回值还被 groupBy/sortedBy 消费。r921 试过参数化 rootLabel，编译炸出 5 文件 7 处 ⇒ 判定为键
+com/tabula/v3/ui/screens/RecycleGrouping.kt:1  # `const val UNGROUPED = "未分类"` 是**分组 key**（albumOf 返回它，再被当键去分组）；迁成资源会让键随语言变化，跨语言切换后已存状态对不上
+com/tabula/v3/data/repository/StorageStatsManager.kt:1  # `groupBy { it.bucketDisplayName ?: "未知" }` 的兜底桶名 —— **数据 key**，不是文案；迁了分组会错乱
+com/tabula/v3/ui/screens/PhotoSearchRanking.kt:1  # `groupBy { … ?: "其他" }` —— 既是分组 key 又被当组名显示；**本地化要留在渲染处另开资源，不能改这个键**
 
 # @@ E 开发者消息
 com/tabula/v3/data/repository/CardPlaceResolver.kt:34  # 「为什么没有地点」的诊断面板正文（EXIF 各阶段），只进信息面板/崩溃导出；其中 4 处净噪声来自 KDoc 里的引号被扫描器误计（状态机对 ${...} 内嵌套引号的已知误差）
 com/tabula/v3/ui/screens/WidgetGuideBottomSheet.kt:14  # 14 条 Log.d/w/e（桌面小组件 pin 流程）
 com/tabula/v3/data/preferences/AppPreferences.kt:5  # 5 条 Log.w：偏好读取失败回默认
+com/liangqing/photos/app/NasSyncViewModel.kt:1  # `Log.w("LqLedger", "记账失败：…")` —— 记账写失败的告警，用户看不到；迁了会变成"永远只有一个语言"的死键（E）
 com/liangqing/photos/app/CrashLog.kt:4  # 看门狗去重标记 + 崩溃日志正文
 com/liangqing/photos/vision/VisionIndexer.kt:3  # 3 条 Log.i/w（标签清理/失败）
 com/liangqing/photos/ocr/OcrIndexer.kt:3  # 3 条 Log.i/w（OCR 索引清理/失败）
@@ -45,6 +55,8 @@ com/liangqing/photos/nas/MultiStatusParser.kt:1  # IllegalStateException 诊断�
 com/tabula/v3/ui/screens/RecycleClearSummary.kt:1  # require() 断言（maxLines 至少为 1）
 com/tabula/v3/ui/screens/StatisticsScreen.kt:1  # error() 断言（openOutputStream 返回 null）
 com/tabula/v3/data/repository/FileOperationManager.kt:6  # 6 条 DeleteResult.Error 只进 MainActivity 的 Log.e，从不显示（E）
+com/tabula/v3/data/repository/AlbumManager.kt:2  # 2 条 `@Deprecated("不再使用…")` —— 编译器警告消息，只给开发者看（原本同文件还有 6 条用户文案，已迁走，混合内容前提已消失 ⇒ 现在可以整文件锁）
+com/tabula/v3/MainActivity.kt:2  # `viaLabel = "移入系统最近删除"/"直接删除"` —— 写进 SystemTrashCheck.lastAttempt，只供 CrashLog「诊断信息」导出，从不显示（E）
 com/liangqing/photos/nas/NasConnectivityProbe.kt:2  # 探针诊断串（404 / 失败：…），无 Context；同 NasScanner 先例（E）
 com/liangqing/photos/nas/WebDavNasClient.kt:2  # HTTP 层诊断串（空响应体 / 401 说明），无 Context（E）
 com/liangqing/photos/nas/QuarantineRepository.kt:2  # 隔离区畸形路径的核对报文，无 Context（E）

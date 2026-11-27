@@ -82,7 +82,7 @@ class ViewerReceiptAndAspectTest {
         )
         assertTrue(
             "隔离回执要带撤销按钮（与手机牌堆一致）",
-            page.contains("undoText = if (receiptUndoable) \"撤销\" else \"\"") &&
+            page.contains("undoText = if (receiptUndoable) context.getString(R.string.common_undo) else \"\"") &&
                 page.contains("vm.undoNasQuarantine()")
         )
         assertTrue(
@@ -101,7 +101,7 @@ class ViewerReceiptAndAspectTest {
         assertFalse("同样不能挂回底部槽", page.contains("bottomOverlay = {"))
         assertTrue(
             "同样带撤销",
-            page.contains("undoText = if (smReceiptUndoable) \"撤销\" else \"\"")
+            page.contains("undoText = if (smReceiptUndoable) context.getString(R.string.common_undo) else \"\"")
         )
     }
 }

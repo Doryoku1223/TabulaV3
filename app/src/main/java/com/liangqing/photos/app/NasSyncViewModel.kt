@@ -1582,10 +1582,10 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             }
         }
 
-    // task: nas-sync-i18n —— 本函数里三处「已把 NAS 那份移入隔离区，可在隔离区里还原。」**有意不迁**：
-    // 这句含「移入隔离区」，NasDeckScreen 会把它交给 NasReceiptPolicy.fromLegacyText 判成
-    // QUARANTINED（6s + 撤销按钮）；改英文会退化成 OTHER，撤销入口消失。
-    // 要迁必须先让 DeckDisposeOutcome 显式带 kind（NasDeckScreen/回执策略，不在本 lane 白名单）。
+    // task: i18n-18 —— 三处成功回执已收成 R.string.nasx_deck_quarantined_ok（同一句，一个键复用三处）。
+    // 注意：这句含「移入隔离区」，以前 NasDeckScreen 靠 NasReceiptPolicy.fromLegacyText 从文案里猜出
+    // QUARANTINED（6s + 撤销按钮）；文案进资源后英文里没有这四个字会退化成 OTHER，所以
+    // DeckDisposeOutcome 新增 quarantined 显式带上类型，界面据此判类型、不再依赖文案措辞。
     suspend fun disposeFromDeck(item: com.liangqing.photos.deck.DeckMedia): DeckDisposeOutcome =
         withContext(Dispatchers.IO) {
             when (com.liangqing.photos.deck.DeckDisposal.actionFor(item.source)) {
@@ -1609,7 +1609,8 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                         return@withContext if (failure == null) {
                             DeckDisposeOutcome(
                                 ok = true,
-                                message = "已把 NAS 那份移入隔离区，可在隔离区里还原。"
+                                message = ui(R.string.nasx_deck_quarantined_ok),
+                                quarantined = true
                             )
                         } else {
                             DeckDisposeOutcome(ok = false, message = ui(R.string.nasx_dispose_isolate_failed, failure))
@@ -1629,7 +1630,8 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                         return@withContext if (failure == null) {
                             DeckDisposeOutcome(
                                 ok = true,
-                                message = "已把 NAS 那份移入隔离区，可在隔离区里还原。"
+                                message = ui(R.string.nasx_deck_quarantined_ok),
+                                quarantined = true
                             )
                         } else {
                             DeckDisposeOutcome(ok = false, message = ui(R.string.nasx_dispose_isolate_failed, failure))
@@ -1638,7 +1640,8 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                     cleanBacklog(setOf(item.key))
                     DeckDisposeOutcome(
                         ok = true,
-                        message = "已把 NAS 那份移入隔离区，可在隔离区里还原。"
+                        message = ui(R.string.nasx_deck_quarantined_ok),
+                        quarantined = true
                     )
                 }
                 com.liangqing.photos.deck.DisposalAction.TRASH_PHONE -> {
