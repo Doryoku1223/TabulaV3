@@ -1,5 +1,6 @@
 package com.tabula.v3.permission
 
+import com.tabula.v3.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -15,10 +16,11 @@ class NotificationPermissionPolicyTest {
         assertTrue(NotificationPermissionPolicy.entryVisible(36))
     }
 
+    /** task: i18n-batch —— 文案迁 strings_i18n_tail4.xml，纯策略只回资源键。 */
     @Test
     fun statusTextTellsGrantedFromDenied() {
-        assertEquals("已开启", NotificationPermissionPolicy.statusText(granted = true))
-        assertEquals("未开启", NotificationPermissionPolicy.statusText(granted = false))
+        assertEquals(R.string.notif_perm_granted, NotificationPermissionPolicy.statusTextRes(granted = true))
+        assertEquals(R.string.notif_perm_denied, NotificationPermissionPolicy.statusTextRes(granted = false))
     }
 
     /** 一次都没问过：只能走系统授权弹框，去设置页反而绕远。 */

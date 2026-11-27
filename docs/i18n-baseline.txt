@@ -9,7 +9,6 @@ com/liangqing/photos/app/NasSyncViewModel.kt 4
 com/liangqing/photos/app/QuarantineViewModel.kt 1
 com/liangqing/photos/app/SyncPreview.kt 7
 com/liangqing/photos/deck/DeckBulkGate.kt 2
-com/liangqing/photos/index/LocalIndexRunner.kt 3
 com/liangqing/photos/nas/MultiStatusParser.kt 1
 com/liangqing/photos/nas/NasConnectivityProbe.kt 2
 com/liangqing/photos/nas/NasScanner.kt 2
@@ -32,7 +31,6 @@ com/liangqing/photos/vision/VisionIndexer.kt 3
 com/liangqing/photos/vision/VisionQueryMap.kt 61
 com/tabula/v3/MainActivity.kt 2
 com/tabula/v3/data/media/MediaFeatureScanner.kt 2
-com/tabula/v3/data/model/CleanupScope.kt 5
 com/tabula/v3/data/model/MediaClassification.kt 3
 com/tabula/v3/data/model/TimePeriod.kt 1
 com/tabula/v3/data/preferences/AppPreferences.kt 5
@@ -44,7 +42,6 @@ com/tabula/v3/data/repository/FileOperationManager.kt 6
 com/tabula/v3/data/repository/RecycleBinManager.kt 2
 com/tabula/v3/data/repository/StorageStatsManager.kt 1
 com/tabula/v3/di/PreloadingManager.kt 2
-com/tabula/v3/permission/NotificationPermissionPolicy.kt 2
 com/tabula/v3/ui/components/MonthTimelinePolicy.kt 2
 com/tabula/v3/ui/components/MotionPhotoPlayer.kt 1
 com/tabula/v3/ui/screens/GalleryGrouping.kt 8
@@ -56,5 +53,5 @@ com/tabula/v3/ui/screens/RecycleGrouping.kt 1
 com/tabula/v3/ui/screens/SettingsRowEnv.kt 117
 com/tabula/v3/ui/screens/StatisticsScreen.kt 1
 com/tabula/v3/ui/screens/WidgetGuideBottomSheet.kt 14
-com/tabula/v3/ui/util/AlbumCountLabel.kt 6
+com/tabula/v3/ui/util/AlbumCountLabel.kt 2
 com/tabula/v3/ui/util/LqDateFormat.kt 1

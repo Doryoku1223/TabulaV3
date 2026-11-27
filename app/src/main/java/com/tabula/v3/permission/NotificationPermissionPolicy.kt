@@ -1,5 +1,8 @@
 package com.tabula.v3.permission
 
+import androidx.annotation.StringRes
+import com.tabula.v3.R
+
 /**
  * 通知权限常驻入口的判定（r343，销 r243 遗留）。
  *
@@ -14,7 +17,13 @@ object NotificationPermissionPolicy {
     /** Android 13 以下通知默认开着，没有运行时权限这回事。 */
     fun entryVisible(sdkInt: Int): Boolean = sdkInt >= 33
 
-    fun statusText(granted: Boolean): String = if (granted) "已开启" else "未开启"
+    /**
+     * task: i18n-batch —— 纯策略对象拿不到 Context，所以只回资源键（设置行有 `env.context`，
+     * 就地 `getString` 解析）。中文「已开启 / 未开启」对应英文「On / Off」。
+     */
+    @StringRes
+    fun statusTextRes(granted: Boolean): Int =
+        if (granted) R.string.notif_perm_granted else R.string.notif_perm_denied
 
     /**
      * 已授权时弹框不会出现，要关只能去系统设置；

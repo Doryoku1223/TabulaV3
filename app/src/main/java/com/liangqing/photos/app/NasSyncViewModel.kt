@@ -328,369 +328,88 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     /** 上一次真正执行过同步动作的时刻（与「上次扫描」分开记，0 = 从没执行过）。 */
     var lastSyncAtMillis: Long by mutableStateOf(preferences.lastSyncAtMillis)
         private set
+    // ===== r252 / r638 / r644 / r668：NAS 内重复组 —— 盘点 / 整组保留 / 隔离 / 内容校验 =====
+    // task: step1-dup —— 这一整块（状态 + 动作）搬进 NasDuplicateActions：普通类、不持有 ViewModel，
+    // 单测可直接构造。这里只留同名读写口，UI 调用点与 `vm.xxx` 的 Compose 读法一字未改
+    // （getter 读到的是 dupActions 里的 mutableStateOf，快照读法照旧生效）。
+    // detekt SpreadOperator：这里必须用 `*args`，因为 `ui()` 是 vararg 而
+    // NasDuplicateActions 回传的是 Array —— 改成逐个数传就要在两边都写死参数上限，
+    // 而资源里的占位符数量是随文案变的。展开的开销是"每次复制一个 0~2 元素的数组"，
+    // 相对一次 SharedPreferences 读或一次 MOVE 请求可以忽略。
+    @Suppress("SpreadOperator")
+    private val dupActions = NasDuplicateActions(
+        scope = viewModelScope,
+        verdicts = StoreBackedDupVerdicts(dupVerdictStore),
+        strings = { id, args -> ui(id, *args) },
+        loadSnapshotDirs = { scanSnapshots.load(cacheScopeKey()) },
+        isEnabled = { nasEnabled },
+        isConfigured = { isConnectionConfigured },
+        photosRoot = { activeRoot ?: preferences.configuredPhotosRoot() },
+        configuredQuarantineRoot = { preferences.configuredQuarantineRoot() },
+        runWithClient = { block -> withClient(block) },
+        currentState = { state },
+        onStateChanged = { next -> updateState(next) },
+        invalidateSnapshots = { paths -> invalidateSnapshots(paths) },
+        onQuarantineCountDelta = { delta -> updateQuarantineCount(delta) },
+        urlFor = { path -> urlFor(path) },
+        authHeader = { authHeader() }
+    )
+
     // r252：NAS 内重复文件（只读报告）。数据源=上次扫描的全树快照（B′ 副产物，零额外请求）。
     // 快照是时点数据：本轮新上传的要等下一轮才进报告——如实展示「上次扫描时点」。
-    var nasDuplicateGroups by mutableStateOf<List<com.tabula.v3.data.repository.NasDuplicatePolicy.Group>>(emptyList())
-        private set
-    var nasDupLoading by mutableStateOf(false)
-        private set
-    var nasDupLoadedAt by mutableStateOf<Long?>(null)
-        private set
+    val nasDuplicateGroups: List<com.tabula.v3.data.repository.NasDuplicatePolicy.Group>
+        get() = dupActions.uiState.groups
+    val nasDupLoading: Boolean get() = dupActions.uiState.loading
+    val nasDupLoadedAt: Long? get() = dupActions.uiState.loadedAtMillis
 
     /** r668：已「整组保留」的组数（清单里不再出现；可在页面撤销）。 */
-    var dupKeptCount by mutableIntStateOf(0)
-        private set
-    private var dupKeptSignatures: Set<String> = emptySet()
+    val dupKeptCount: Int get() = dupActions.uiState.keptCount
 
-    /**
-     * r668（用户报障：选中同组所有照片后「整组保留」不起作用）：
-     * 保留 = 一个决定，组要从清单里消失，并持久化（重启/重盘都不回来）；可整体撤销。
-     * 非破坏性动作，不需要二次确认。
-     */
-    fun keepDuplicateGroups(groups: List<com.tabula.v3.data.repository.NasDuplicatePolicy.Group>) {
-        if (groups.isEmpty()) return
-        groups.forEach {
-            dupVerdictStore.putKeptGroup(com.tabula.v3.data.repository.DupVerdictSignature.of(it))
-        }
-        dupKeptSignatures = dupVerdictStore.loadKeptGroups()
-        dupKeptCount = dupKeptSignatures.size
-        val removedSizes = groups.map { it.sizeBytes }.toSet()
-        nasDuplicateGroups = nasDuplicateGroups.filterNot { it.sizeBytes in removedSizes }
-        dupActionMessage = ui(R.string.nasx_dup_kept_groups, groups.size)
-    }
-
-    /** 撤销全部「整组保留」：重新按快照分组。 */
-    fun clearKeptDuplicateGroups() {
-        dupVerdictStore.clearKeptGroups()
-        dupKeptSignatures = emptySet()
-        dupKeptCount = 0
-        loadNasDuplicates(force = true)
-        // task: nas-sync-i18n —— 这一句只是页面内回执（NasDuplicateGroupsScreen 的提示条），
-        // 不走 NasReceiptPolicy.fromLegacyText，改英文不会让回执类型退化。
-        dupActionMessage = ui(R.string.nasx_dup_undo_all)
-    }
-
-    /** r642：本进程内是否已经盘点过（默认只盘一次，避免每次进图库都读全树快照）。 */
-    private var nasDupLoadedOnce = false
-
-    /**
-     * r272：报告行的展开状态提到 ViewModel。C3 验收实测旧版把 `expanded` 放在 Composable 的
-     * 局部 `remember` 里，首次点击触发异步盘点后状态丢失，导致「点了没反应、要点两次」；
-     * 放在这里就不会被重组丢掉，配合 [NasDuplicateUiPolicy] 决定何时盘点与显示什么。
-     */
-    var nasDupExpanded by mutableStateOf(false)
-        private set
-
-    fun toggleNasDupExpanded() {
-        val wasExpanded = nasDupExpanded
-        nasDupExpanded = !nasDupExpanded
-        if (NasDuplicateUiPolicy.shouldLoadAfterToggle(
-                wasExpanded = wasExpanded,
-                groupsEmpty = nasDuplicateGroups.isEmpty(),
-                loading = nasDupLoading
-            )
-        ) {
-            loadNasDuplicates()
-        }
-    }
-
-    // ===== r638（用户拍板）：NAS 重复文件处置动作 —— 冗余副本一键移入隔离区 =====
+    /** r272：报告行的展开状态（放在 Composable 局部 remember 会被异步盘点丢掉）。 */
+    val nasDupExpanded: Boolean get() = dupActions.uiState.expanded
 
     /** 组级隔离进度（正在搬第 x / y 个副本）；null = 没在跑。 */
-    var dupQuarantineProgress: Pair<Int, Int>? by mutableStateOf(null)
-        private set
+    val dupQuarantineProgress: Pair<Int, Int>? get() = dupActions.uiState.quarantineProgress
 
     /** 组级隔离回执（写进报告展开区，离开页面不清）；null = 无。 */
-    var dupActionMessage by mutableStateOf<String?>(null)
-        private set
+    val dupActionMessage: String? get() = dupActions.uiState.actionMessage
 
-    private var dupQuarantineRunning = false
-
-    /**
-     * 把一组重复的**冗余副本**移入 NAS 隔离区。留哪份：按路径排序后的第一份（字节完全相同，
-     * 留哪份无内容差异；路径序稳定可预期，UI 写明）。其余副本逐个 MOVE 到
-     * `隔离区根/动作年月/原相对路径`（与 [SyncExecutor] 隔离路径规则同源——保留原相对路径
-     * 以便在隔离区放回原位）。
-     *
-     * 红线保持：只 MOVE 不删除（彻底删除要你自己在 NAS 厂商的 App / 网页里做）；失败不摘项（r486 口径），
-     * 逐项成功才从快照摘行；报告是快照时点数据，文件已被人为移走时该副本记失败留在原地。
-     */
-    fun quarantineDuplicateGroup(group: com.tabula.v3.data.repository.NasDuplicatePolicy.Group) {
-        val sorted = group.members.map { it.path }.filter { it.isNotBlank() }.distinct().sorted()
-        if (sorted.size < 2) {
-            dupActionMessage = ui(R.string.nasx_dup_single_member)
-            return
-        }
-        quarantineDuplicateVictims(sorted.drop(1), keepHint = sorted.first())
-    }
-
-    /**
-     * r642：「图库 → NAS 清单 → NAS 重复」页的批量隔离。
-     *
-     * 清单里每一条都是**冗余副本**（每组被保留的那份不在列表里），所以按路径隔离
-     * 也不会把一组的最后一份搬走 —— 与 [quarantineDuplicateGroup] 同一条红线。
-     */
-    fun quarantineDuplicatePaths(paths: Collection<String>) {
-        val victims = paths.filter { it.isNotBlank() }.distinct()
-        if (victims.isEmpty()) return
-        quarantineDuplicateVictims(victims, keepHint = null)
-    }
-
-    /**
-     * r651（用户要求「考虑到整组照片都不要的情况」）：整组都不要 —— 这一组的每一份都进隔离区，
-     * **一份不留**。与「保留这份、其余移隔离」是两种意图，回执文案必须分开写，
-     * 否则用户看到「每组仍留一份」会以为还留着一张。
-     *
-     * 红线不变：只 MOVE 进隔离区（可放回），不删除。
-     */
-    fun quarantineDuplicateWholeGroup(group: com.tabula.v3.data.repository.NasDuplicatePolicy.Group) {
-        val paths = group.members.map { it.path }.filter { it.isNotBlank() }.distinct()
-        if (paths.isEmpty()) {
-            dupActionMessage = ui(R.string.nasx_dup_group_no_victim)
-            return
-        }
-        quarantineDuplicateVictims(paths, keepHint = null, receiptNote = ui(R.string.nasx_dup_note_none_kept))
-    }
-
-    /** r651：批量「整组都不要」——多选若干组，全部副本一起进隔离区。 */
-    fun quarantineDuplicateWholeGroups(groups: List<com.tabula.v3.data.repository.NasDuplicatePolicy.Group>) {
-        val paths = com.liangqing.photos.deck.NasDuplicateBatchPlan.allOf(groups)
-        if (paths.isEmpty()) return
-        quarantineDuplicateVictims(paths, keepHint = null, receiptNote = ui(R.string.nasx_dup_note_none_kept))
-    }
-
-    private fun quarantineDuplicateVictims(
-        victims: List<String>,
-        keepHint: String?,
-        receiptNote: String? = null
-    ) {
-        if (dupQuarantineRunning) return
-        if (!nasEnabled || !isConnectionConfigured) {
-            dupActionMessage = ui(R.string.nasx_err_not_configured_isolate)
-            return
-        }
-        val root = activeRoot ?: preferences.configuredPhotosRoot() ?: run {
-            dupActionMessage = ui(R.string.nasx_err_root_missing)
-            return
-        }
-        val quarantineRoot = preferences.configuredQuarantineRoot()
-            ?: root.child(NasPreferences.LEGACY_QUARANTINE_DIR_NAME)
-        dupQuarantineRunning = true
-        val stateBefore = state
-        viewModelScope.launch {
-            val month = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM")
-                .format(java.time.LocalDate.now())
-            val moved = mutableListOf<String>()
-            val failures = mutableListOf<String>()
-            try {
-                withClient { client ->
-                    withContext(Dispatchers.IO) {
-                        victims.forEachIndexed { idx, path ->
-                            dupQuarantineProgress = Pair(idx + 1, victims.size)
-                            val destination = com.tabula.v3.data.repository
-                                .NasDuplicatePolicy.quarantinePathFor(quarantineRoot, month, root, path)
-                            val ensure = client.ensureCollection(destination.parent())
-                            if (ensure is com.liangqing.photos.nas.NasOutcome.Failed) {
-                                failures += ui(R.string.nasx_dup_fail_mkdir, path, ensure.lastError)
-                                return@forEachIndexed
-                            }
-                            when (val outcome = client.move(NasPath.of(path), destination)) {
-                                is com.liangqing.photos.nas.NasOutcome.Success -> moved += path
-                                is com.liangqing.photos.nas.NasOutcome.Failed ->
-                                    failures += ui(R.string.nasx_dup_fail_reason, path, outcome.lastError)
-                            }
-                        }
-                    }
-                }
-            } finally {
-                // withClient 会把异常吞成 Failed state；报告页不该被换成错误页。
-                if (state is SyncUiState.Failed && stateBefore !is SyncUiState.Failed) {
-                    updateState(stateBefore)
-                }
-                dupQuarantineRunning = false
-                dupQuarantineProgress = null
-            }
-            if (moved.isNotEmpty()) {
-                withContext(Dispatchers.IO) {
-                    invalidateSnapshots(moved.toSet())
-                }
-                // 隔离区多了 N 个文件：缓存计数与图库四瓦片立刻跟上（markSynced 同源）。
-                QuarantineListCache.invalidate()
-                updateQuarantineCount(moved.size)
-                // 搬走的那批要从重复清单里消失 —— 这里必须重盘，不能走「每进程一次」的防抖。
-                loadNasDuplicates(force = true)
-            }
-            dupActionMessage = when {
-                failures.isEmpty() && moved.isNotEmpty() ->
-                    ui(R.string.nasx_dup_moved_head, moved.size) + when {
-                        receiptNote != null -> ui(R.string.nasx_dup_note_wrap, receiptNote)
-                        keepHint != null -> ui(R.string.nasx_dup_note_keep, keepHint)
-                        else -> ui(R.string.nasx_dup_note_one_each)
-                    } + ui(R.string.nasx_dup_moved_tail)
-                failures.isEmpty() -> ui(R.string.nasx_dup_nothing_moved)
-                else -> ui(R.string.nasx_dup_partial_head, moved.size, failures.size) +
-                    failures.take(3).joinToString("\n") +
-                    if (failures.size > 3) ui(R.string.nasx_dup_partial_more, failures.size) else ""
-            }
-        }
-    }
-
-    /**
-     * r642：盘点重复副本。数据源是本地全树快照，不打网络；
-     * 默认**每个进程只做一次**（图库瓦片与设置页行都会调）—— 用户拉刷新或点「重新盘点」
-     * 传 `force = true`，隔离完也会走一次（那里需要新结果）。
-     */
-    fun loadNasDuplicates(force: Boolean = false) {
-        if (nasDupLoading) return
-        if (!force && nasDupLoadedOnce) return
-        if (!nasEnabled || !isConnectionConfigured) return
-        nasDupLoadedOnce = true
-        viewModelScope.launch {
-            nasDupLoading = true
-            try {
-                val snapshots = scanSnapshots.load(cacheScopeKey())
-                val items = snapshots.values.flatMap { snapshot ->
-                    snapshot.entries.map {
-                        com.tabula.v3.data.repository.NasDuplicatePolicy.Entry(
-                            path = it.path.value,
-                            displayName = it.displayName,
-                            sizeBytes = it.sizeBytes ?: 0L,
-                            modifiedAtMillis = it.lastModified?.let(com.liangqing.photos.nas.NasDates::parseMillis)
-                        )
-                    }
-                }
-                // r668（用户报障：整组保留「不起作用」）：保留过的组永久移出清单（可撤销）。
-                dupKeptSignatures = dupVerdictStore.loadKeptGroups()
-                dupKeptCount = dupKeptSignatures.size
-                nasDuplicateGroups = com.tabula.v3.data.repository.NasDuplicatePolicy.groupBySize(items)
-                    .filterNot {
-                        com.tabula.v3.data.repository.DupVerdictSignature.of(it) in dupKeptSignatures
-                    }
-                // r663：校验结论持久化 —— 按「大小 + 路径 + 修改时间」签名命中，文件没变不重跑。
-                val signatures = nasDuplicateGroups.map { group ->
-                    group.sizeBytes to com.tabula.v3.data.repository.DupVerdictSignature.of(group)
-                }
-                val cached = dupVerdictStore.load()
-                dupGroupVerdicts = signatures.mapNotNull { (size, sig) ->
-                    cached[sig]?.let { size to it }
-                }.toMap()
-                dupVerdictStore.retainOnly(signatures.map { it.second }.toSet())
-                nasDupLoadedAt = System.currentTimeMillis()
-            } catch (_: Exception) {
-                nasDuplicateGroups = emptyList()
-            } finally {
-                nasDupLoading = false
-            }
-        }
-    }
-
-    // ===== r644：重复组的内容校验（首尾各 256 KB 抽样） =====
-
-    var dupVerify by mutableStateOf(DupVerifyState())
-        private set
+    /** r644：内容校验进度与结论计数。 */
+    val dupVerify: DupVerifyState get() = dupActions.uiState.verify
 
     /** 组（按 sizeBytes 键）→ 首尾抽样结论。没校验过的组不在表里（= 只保证大小相同）。 */
-    var dupGroupVerdicts by mutableStateOf<Map<Long, com.tabula.v3.data.repository.NasContentCheck.Verdict>>(
-        emptyMap()
-    )
-        private set
+    val dupGroupVerdicts: Map<Long, com.tabula.v3.data.repository.NasContentCheck.Verdict>
+        get() = dupActions.uiState.groupVerdicts
 
     /** 文件路径 → 解码出的像素尺寸（只对校验过的组有值；非图片/拿不到就没有这一项）。 */
-    var dupImageSizes by mutableStateOf<Map<String, Pair<Int, Int>>>(emptyMap())
-        private set
+    val dupImageSizes: Map<String, Pair<Int, Int>> get() = dupActions.uiState.imageSizes
 
-    /**
-     * 校验重复组的内容：每份文件拉头 256 KB + 尾 256 KB 算 SHA-256，同组摘要全等才算
-     * 「首尾抽样一致」。
-     *
-     * 为什么由用户触发而不是进页就自动跑：一组 N 份就是 2N 次 Range 请求，真机 NAS 上
-     * 上百个副本一次就是几百个请求、几十 MB 流量。页面把按钮和代价一起写出来，用户决定。
-     *
-     * [groupsToCheck] 为空 = 校验当前清单全部组（单组「校验内容」传一条进来）。
-     */
-    fun verifyDuplicateGroups(groupsToCheck: List<com.tabula.v3.data.repository.NasDuplicatePolicy.Group>? = null) {
-        if (dupVerify.running) return
-        if (!nasEnabled || !isConnectionConfigured) {
-            dupVerify = dupVerify.copy(note = ui(R.string.nasx_err_verify_not_configured))
-            return
-        }
-        val targets = (groupsToCheck ?: nasDuplicateGroups)
-            .filter { it.members.size >= 2 }
-            .distinctBy { it.sizeBytes }
-        if (targets.isEmpty()) {
-            dupVerify = DupVerifyState(note = ui(R.string.nasx_verify_nothing))
-            return
-        }
-        dupVerify = DupVerifyState(running = true, total = targets.size)
-        viewModelScope.launch {
-            val verdicts = dupGroupVerdicts.toMutableMap()
-            val sizes = dupImageSizes.toMutableMap()
-            var done = 0
-            var same = 0
-            var differs = 0
-            var unknown = 0
-            try {
-                for (group in targets) {
-                    val samples = com.liangqing.photos.nas.mapLimited(group.members, limit = 3) { member ->
-                        member.path to com.liangqing.photos.nas.NasContentProbe.sample(
-                            url = urlFor(member.path),
-                            authHeader = authHeader(),
-                            sizeBytes = if (member.sizeBytes > 0L) member.sizeBytes else group.sizeBytes
-                        )
-                    }
-                    samples.forEach { (path, sample) ->
-                        if (sample != null && sample.width > 0 && sample.height > 0) {
-                            sizes[path] = sample.width to sample.height
-                        }
-                    }
-                    val verdict = com.tabula.v3.data.repository.NasContentCheck.verdict(
-                        samples.map { it.second?.digest }
-                    )
-                    verdicts[group.sizeBytes] = verdict
-                    dupVerdictStore.put(
-                        com.tabula.v3.data.repository.DupVerdictSignature.of(group),
-                        verdict
-                    )
-                    when (verdict) {
-                        com.tabula.v3.data.repository.NasContentCheck.Verdict.SAME -> same += 1
-                        com.tabula.v3.data.repository.NasContentCheck.Verdict.DIFFERS -> differs += 1
-                        com.tabula.v3.data.repository.NasContentCheck.Verdict.UNKNOWN -> unknown += 1
-                    }
-                    done += 1
-                    dupVerify = DupVerifyState(
-                        running = true, done = done, total = targets.size,
-                        same = same, differs = differs, unknown = unknown
-                    )
-                }
-            } finally {
-                dupGroupVerdicts = verdicts
-                dupImageSizes = sizes
-                dupVerify = DupVerifyState(
-                    running = false, done = done, total = targets.size,
-                    same = same, differs = differs, unknown = unknown,
-                    note = ui(R.string.nasx_verify_done_head, done, same) +
-                        (if (differs > 0) ui(R.string.nasx_verify_differs, differs) else "") +
-                        (if (unknown > 0) ui(R.string.nasx_verify_unknown, unknown) else "") +
-                        ui(R.string.nasx_note_end)
-                )
-            }
-        }
-    }
+    fun keepDuplicateGroups(groups: List<com.tabula.v3.data.repository.NasDuplicatePolicy.Group>) =
+        dupActions.keepDuplicateGroups(groups)
 
-    // ===== r663：进页自动校验（只跑还没有结论的组） =====
+    fun clearKeptDuplicateGroups() = dupActions.clearKeptDuplicateGroups()
 
-    /**
-     * 重复页进入时自动调：只校验**没有结论**的组（内存里没有、持久化缓存里也没有）。
-     * 结论按签名持久化，文件没变时这里直接空转；页面离开不影响，重进会续跑剩下的。
-     */
-    fun autoVerifyUnchecked(allGroups: List<com.tabula.v3.data.repository.NasDuplicatePolicy.Group>) {
-        if (dupVerify.running) return
-        val todo = allGroups.filter {
-            it.members.size >= 2 && dupGroupVerdicts[it.sizeBytes] == null
-        }
-        if (todo.isEmpty()) return
-        verifyDuplicateGroups(todo)
-    }
+    fun toggleNasDupExpanded() = dupActions.toggleNasDupExpanded()
+
+    fun quarantineDuplicateGroup(group: com.tabula.v3.data.repository.NasDuplicatePolicy.Group) =
+        dupActions.quarantineDuplicateGroup(group)
+
+    fun quarantineDuplicatePaths(paths: Collection<String>) = dupActions.quarantineDuplicatePaths(paths)
+
+    fun quarantineDuplicateWholeGroup(group: com.tabula.v3.data.repository.NasDuplicatePolicy.Group) =
+        dupActions.quarantineDuplicateWholeGroup(group)
+
+    fun quarantineDuplicateWholeGroups(groups: List<com.tabula.v3.data.repository.NasDuplicatePolicy.Group>) =
+        dupActions.quarantineDuplicateWholeGroups(groups)
+
+    fun loadNasDuplicates(force: Boolean = false) = dupActions.loadNasDuplicates(force)
+
+    fun verifyDuplicateGroups(
+        groupsToCheck: List<com.tabula.v3.data.repository.NasDuplicatePolicy.Group>? = null
+    ) = dupActions.verifyDuplicateGroups(groupsToCheck)
+
+    fun autoVerifyUnchecked(allGroups: List<com.tabula.v3.data.repository.NasDuplicatePolicy.Group>) =
+        dupActions.autoVerifyUnchecked(allGroups)
 
     // ===== r647（用户拍板）：对齐内容抽查（首尾各 256 KB）—— 只提示，不动作 =====
 
@@ -1397,6 +1116,10 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         if (state is SyncUiState.Scanning) {
             reject(ui(NasIsolationFeedback.SCANNING)); return
         }
+        // task: p1-stale-banner —— 新的一轮开始，上一轮的「N 项失败 + 重试」必须作废：
+        // 否则用户按「重试」重跑的是**上一轮**的勾选，还会以为这次取消造成了 N 项失败。
+        // 放在前置校验之后：被拒的点击（正在扫描）不该抹掉刚弹出来的旧回执。
+        lastCleanFailures = null
         val proposal = proposed
         if (proposal == null) {
             // r491（P1-2 用户拍板 A）：缓存态点了隔离——**记下意图**，扫描完成后自动续做，
@@ -1670,6 +1393,17 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      * 返回 null = 成功；非空 = 失败原因。
      */
     private suspend fun quarantineNasDirect(item: com.liangqing.photos.deck.DeckMedia): String? {
+        // task: p0-gate —— 批量隔离进行中不许再发单张 MOVE。
+        // 并发 MOVE 会覆盖 lastNasQuarantineMoves / quarantinedForUndo ⇒ 批量那批的撤销**永久丢失**
+        // （MOVE 不可逆，撤不回来就是撤不回来）。
+        //
+        // 谓词刻意用 phase == CLEANUP，不是 `state is Scanning`：后者会把「扫描中滑牌」一起禁掉，
+        // 那是行为变更（用户从没报过扫描时不能滑），不属于本 bug 的范围。
+        //
+        // 用户没被拦住：先点「取消」再滑，两张操作都还在（取消保留已完成项）。
+        if ((state as? SyncUiState.Scanning)?.phase == SyncPhase.CLEANUP) {
+            return ui(NasIsolationFeedback.SCANNING)
+        }
         if (!nasEnabled || !isConnectionConfigured) return ui(R.string.nasx_err_not_configured_isolate)
         val root = activeRoot ?: preferences.configuredPhotosRoot()
             ?: return ui(R.string.nasx_err_root_missing)

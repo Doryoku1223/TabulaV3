@@ -374,8 +374,10 @@ class NasDeckAlignmentTest {
         assertTrue("内容不同的组必须走二次确认", page.contains("differsGroupTarget"))
         assertTrue(
             "校验结论必须由 VM 持久化（进页命中缓存不重跑）",
-            source("com/liangqing/photos/app/NasSyncViewModel.kt")
-                .contains("dupVerdictStore.put(")
+            // task: step1-dup —— 盘点/校验整块已搬进 NasDuplicateActions，持久化调用跟着搬，
+            // 断言改钉新类里的同一个落点（不是放宽，是换文件）。
+            source("com/liangqing/photos/app/NasDuplicateActions.kt")
+                .contains("verdicts.put(DupVerdictSignature.of(group), verdict)")
         )
     }
 }

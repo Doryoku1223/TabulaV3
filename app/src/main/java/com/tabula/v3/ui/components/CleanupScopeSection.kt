@@ -96,7 +96,7 @@ internal fun CleanupScopeSection(
                 stringResource(R.string.scope_periods_count, scope.periods.size)
             scope.time == TimePreset.RANGE && rangeLabel != null -> rangeLabel
             scope.time == TimePreset.ALL -> null
-            else -> CleanupScopeFilter.labelOf(scope.time)
+            else -> stringResource(CleanupScopeFilter.labelRes(scope.time))
         }
         val activeTypeLabel =
             if (scope.filter == MediaFilter.ALL) null else stringResource(MediaClassification.labelResOf(scope.filter))
@@ -147,7 +147,7 @@ internal fun CleanupScopeSection(
                 // 范围生效时补一枚可点的激活 chip（点一下清回「全部」），三个 Tab 都看得见、都能取消。
                 TIME_PRESETS.forEach { preset ->
                     ScopeChip(
-                        label = CleanupScopeFilter.labelOf(preset),
+                        label = stringResource(CleanupScopeFilter.labelRes(preset)),
                         selected = scope.time == preset && (!monthMode || scope.periods.isEmpty()),
                         chipBackground = chipBackground,
                         accentColor = accentColor,

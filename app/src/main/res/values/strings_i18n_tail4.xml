@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- task: i18n-batch —— 长尾文件第四批（图集计数 / 整理范围预设 / 通知权限状态 / 本地索引回执）。
+     都是「纯函数返回资源键」的那一类：函数本身拿不到 Context，解析留给调用点。
+     键序与 values-en/strings_i18n_tail4.xml 一致。 -->
+<resources>
+    <!-- AlbumCountLabel：图集页副标题。计数走 plurals —— 中文只有 other，
+         英文靠 one/other 才不会出现「1 photos」。 -->
+    <plurals name="acnt_photos">
+        <item quantity="other">%1$d 张照片</item>
+    </plurals>
+    <plurals name="acnt_videos">
+        <item quantity="other">%1$d 个视频</item>
+    </plurals>
+    <plurals name="acnt_filtered_photo">
+        <item quantity="other">筛出 %1$d / 共 %2$d 张</item>
+    </plurals>
+    <plurals name="acnt_filtered_item">
+        <item quantity="other">筛出 %1$d / 共 %2$d 项</item>
+    </plurals>
+
+    <!-- CleanupScopeFilter.labelRes：整理范围的时间预设（界面与统计页共用） -->
+    <string name="scope_preset_all">全部</string>
+    <string name="scope_preset_today">今天</string>
+    <string name="scope_preset_anniversary">往年今日</string>
+    <string name="scope_preset_random_day">随机一天</string>
+    <string name="scope_preset_range">选日期</string>
+
+    <!-- NotificationPermissionPolicy：设置行右侧的状态值 -->
+    <string name="notif_perm_granted">已开启</string>
+    <string name="notif_perm_denied">未开启</string>
+
+    <!-- LocalIndexRunner：设置页「本地索引」的手动任务回执 -->
+    <string name="lir_added_done">本次新增 %1$d 张，已完成。</string>
+    <string name="lir_stopped">已停止，已完成的部分会保留。</string>
+    <string name="lir_interrupted">中断：%1$s</string>
+    <string name="lir_unknown_error">未知错误</string>
+</resources>

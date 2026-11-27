@@ -202,9 +202,11 @@ AnimatedContent(
                     text = when {
                         scrollInfoActive -> scrollInfoText ?: ""
                         filterActive ->
-                            AlbumCountLabel.filtered(sortedImagesCount, imagesCount, videoCount) +
+                            AlbumCountLabel.filtered(sortedImagesCount, imagesCount, videoCount).resolve() +
                                 stringResource(R.string.gallery_count_tap_to_clear)
                         else -> AlbumCountLabel.summary(photoCount, videoCount)
+                            .map { it.resolve() }
+                            .joinToString(" · ")
                     },
                     color = if (scrollInfoActive || filterActive) LqColor.AccentBlue else secondaryTextColor,
                     fontWeight = if (scrollInfoActive) FontWeight.SemiBold else FontWeight.Normal,

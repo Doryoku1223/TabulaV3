@@ -5,6 +5,7 @@ import com.liangqing.photos.ocr.OcrIndexer
 import com.liangqing.photos.ocr.OcrIndexRepository
 import com.liangqing.photos.vision.VisionIndexer
 import com.liangqing.photos.vision.VisionIndexRepository
+import com.tabula.v3.R
 import com.tabula.v3.data.model.ImageFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -110,11 +111,19 @@ object LocalIndexRunner {
                     }
                 }
             }
+            // task: i18n-batch —— 回执是用户可见文案，就地用 applicationContext 解析
+            // （这里已经拿到 app，不必改 State 的结构；lastResult 仍是 String）。
             val hint = result.fold(
-                onSuccess = { n -> "本次新增 $n 张，已完成。" },
+                onSuccess = { n -> app.getString(R.string.lir_added_done, n) },
                 onFailure = { e ->
-                    if (e is kotlinx.coroutines.CancellationException) "已停止，已完成的部分会保留。"
-                    else "中断：${e.message ?: "未知错误"}"
+                    if (e is kotlinx.coroutines.CancellationException) {
+                        app.getString(R.string.lir_stopped)
+                    } else {
+                        app.getString(
+                            R.string.lir_interrupted,
+                            e.message ?: app.getString(R.string.lir_unknown_error)
+                        )
+                    }
                 }
             )
             _state.value = State(running = false, lastResult = hint, lastResultKind = kind)

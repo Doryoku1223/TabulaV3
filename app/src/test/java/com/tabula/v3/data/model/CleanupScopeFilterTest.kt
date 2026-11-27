@@ -1,6 +1,7 @@
 package com.tabula.v3.data.model
 
 import android.net.Uri
+import com.tabula.v3.R
 import com.tabula.v3.data.model.CleanupScope
 import com.tabula.v3.data.model.CleanupScopeFilter
 import com.tabula.v3.data.model.MediaFilter
@@ -175,8 +176,9 @@ class CleanupScopeFilterTest {
 
     @Test
     fun labelsAreSharedWithTheUi() {
-        assertEquals("往年今日", CleanupScopeFilter.labelOf(TimePreset.ANNIVERSARY))
-        assertEquals("随机一天", CleanupScopeFilter.labelOf(TimePreset.RANDOM_DAY))
+        // task: i18n-batch —— 文案已迁 strings_i18n_tail4.xml，纯函数只回资源键。
+        assertEquals(R.string.scope_preset_anniversary, CleanupScopeFilter.labelRes(TimePreset.ANNIVERSARY))
+        assertEquals(R.string.scope_preset_random_day, CleanupScopeFilter.labelRes(TimePreset.RANDOM_DAY))
     }
 
     @Test

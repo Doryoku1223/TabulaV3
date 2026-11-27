@@ -1,5 +1,7 @@
 package com.tabula.v3.data.model
 
+import androidx.annotation.StringRes
+import com.tabula.v3.R
 import java.util.Calendar
 
 /**
@@ -36,13 +38,19 @@ data class CleanupScope(
 
 object CleanupScopeFilter {
 
-    /** 时间预设的显示名，界面与统计页共用一份，避免两处写法漂移。 */
-    fun labelOf(preset: TimePreset): String = when (preset) {
-        TimePreset.ALL -> "全部"
-        TimePreset.TODAY -> "今天"
-        TimePreset.ANNIVERSARY -> "往年今日"
-        TimePreset.RANDOM_DAY -> "随机一天"
-        TimePreset.RANGE -> "选日期"
+    /**
+     * 时间预设的显示名，界面与统计页共用一份，避免两处写法漂移。
+     *
+     * task: i18n-batch —— 本对象是纯函数、拿不到 Context，所以只回资源键；
+     * 由调用点（Composable 的 `stringResource`）解析，单测也就只断言键。
+     */
+    @StringRes
+    fun labelRes(preset: TimePreset): Int = when (preset) {
+        TimePreset.ALL -> R.string.scope_preset_all
+        TimePreset.TODAY -> R.string.scope_preset_today
+        TimePreset.ANNIVERSARY -> R.string.scope_preset_anniversary
+        TimePreset.RANDOM_DAY -> R.string.scope_preset_random_day
+        TimePreset.RANGE -> R.string.scope_preset_range
     }
 
     fun apply(

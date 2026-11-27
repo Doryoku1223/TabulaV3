@@ -685,7 +685,7 @@ internal fun buildBackupRows(env: SettingsRowEnv, query: String): List<SettingsR
                             icon = Icons.Outlined.NotificationsActive,
                             iconTint = if (notifyGranted) Color(0xFF30D158) else Color(0xFFFF453A),
                             title = env.context.getString(R.string.settings_row_notification_permission),
-                            value = NotificationPermissionPolicy.statusText(notifyGranted),
+                            value = env.context.getString(NotificationPermissionPolicy.statusTextRes(notifyGranted)),
                             textColor = textColor,
                             secondaryTextColor = secondaryTextColor,
                             onClick = {
