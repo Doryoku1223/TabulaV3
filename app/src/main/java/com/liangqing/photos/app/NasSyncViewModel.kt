@@ -22,7 +22,6 @@ import com.liangqing.photos.phone.PhoneMediaSource
 import com.liangqing.photos.sync.AbortReason
 import com.liangqing.photos.sync.BacklogReport
 import com.liangqing.photos.sync.NasIsolationFeedback
-import com.liangqing.photos.sync.NasStaleEntries
 import com.liangqing.photos.sync.PhoneDeletion
 import com.liangqing.photos.sync.SyncExecutor
 import com.liangqing.photos.sync.SyncPolicy
@@ -1081,240 +1080,74 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    // ===== task: clean-backlog —— 批量隔离（进度 / 取消 / 部分摘除）=====
+    // 这一整块（cleanBacklog + 进度与批次状态 + cancelClean / retryClean + applyPartialClean）
+    // 原位搬进 NasCleanBacklogActions：它们共同回答「清单里勾中的一批 NAS 独有条目怎么一次搬进
+    // 隔离区，中途被取消怎么收尾」。宿主只留同名转调，UI 调用点与 `vm.cleanProgress` /
+    // `vm.lastCleanFailures` 的 Compose 读法一字未改（getter 读到的是那边的 mutableStateOf，
+    // 快照读法照旧生效）。
+    //
+    // 刻意**没**搬走的两样：pruneNasCarriers（整个 VM 的清单写口，单份直搬也在用）、
+    // cancelledCleanTerminalState（纯函数，留在 NasSyncModels 供行为单测直接钉）。
+    // detekt SpreadOperator：`ui()` 是 vararg 而 Action 类回传的是 Array（同 dupActions）。
+    @Suppress("SpreadOperator")
+    private val cleanActions = NasCleanBacklogActions(
+        scope = viewModelScope,
+        host = object : CleanBacklogHost {
+            override val state: SyncUiState get() = this@NasSyncViewModel.state
+            override val proposal: ProposedSync? get() = this@NasSyncViewModel.proposed
+            override val root: NasPath? get() = activeRoot
+            override fun setState(next: SyncUiState) = updateState(next)
+            override fun setProposal(next: ProposedSync?) {
+                proposed = next
+            }
+            override fun pruneCarriers(keys: Set<String>) = pruneNasCarriers(keys)
+            override fun failed(message: String): SyncUiState = failedState(message)
+            override fun markSynced() = this@NasSyncViewModel.markSynced()
+        },
+        bookkeeping = object : CleanBacklogBookkeeping {
+            override fun rememberForUndo(keys: Set<String>) =
+                this@NasSyncViewModel.rememberForUndo(keys)
+
+            override fun recordMoves(moves: List<LastNasQuarantine>) = recovery.recordMoves(moves)
+
+            override suspend fun invalidateSnapshots(paths: Set<String>) =
+                this@NasSyncViewModel.invalidateSnapshots(paths)
+
+            override suspend fun removeNasOnlyFromCache(keys: Set<String>) = cache.removeNasOnly(keys)
+
+            override fun addCleaned(count: Int, bytes: Long) {
+                com.tabula.v3.data.repository.CleanupStatsStore(getApplication())
+                    .addCleaned(count = count, bytes = bytes)
+            }
+        },
+        strings = { id, args -> ui(id, *args) },
+        formatFeedback = { text -> text.format(getApplication<Application>().resources) },
+        onOutcome = { outcome -> lastActionOutcome = outcome },
+        runWithClient = { block -> withClient(block) },
+        runClean = { client, root, proposal, selected, onProgress ->
+            coordinator(client, root).cleanBacklog(proposal, selected, onProgress = onProgress)
+        },
+        queueAutoIsolate = { keys -> convergence.queueAutoIsolate(keys) },
+        takeResumeSkippedNote = { convergence.takeResumeSkippedNote() },
+        rescan = { scanAndPlanInternal(prune = true) }
+    )
+
     /** §4.8.3 第 ③ 步：清单已由界面勾选并二次确认后才会走到这里。闸门拦下时**必须说原因**。 */
-    fun cleanBacklog(selectedNasIdentities: Set<String> = emptySet()) {
-        // 已经在跑就不要再排一次队：搬家是不可逆的，连点两下不该搬两遍。
-        if (state is SyncUiState.Scanning) {
-            reject(ui(NasIsolationFeedback.SCANNING)); return
-        }
-        // task: p1-stale-banner —— 新的一轮开始，上一轮的「N 项失败 + 重试」必须作废：
-        // 否则用户按「重试」重跑的是**上一轮**的勾选，还会以为这次取消造成了 N 项失败。
-        // 放在前置校验之后：被拒的点击（正在扫描）不该抹掉刚弹出来的旧回执。
-        lastCleanFailures = null
-        val proposal = proposed
-        if (proposal == null) {
-            // r491（P1-2 用户拍板 A）：缓存态点了隔离——**记下意图**，扫描完成后自动续做，
-            // 不让用户再点一次。勾中的身份 key（displayName@size）跨扫描稳定，可直接比对。
-            // requireProposal() 会把状态切成 Failed（保留上一份预览），这里补一句用户能看见的原因。
-            //
-            // r594（r486 遗留账收口）：光记意图还不够 —— 用户点完隔离仍要自己找到「重新扫描」
-            // 再点一下，三次交互才做完一件他想一次做完的事。现在**记下意图就立刻补扫**，
-            // 扫完自动续做，一拍到底。
-            // 顺序要紧：先落 Failed 回执，再起扫描（scanAndPlanInternal 会把 state 置 Scanning，
-            // 反过来会把扫描进度盖掉）。
-            if (selectedNasIdentities.isNotEmpty()) {
-                convergence.queueAutoIsolate(selectedNasIdentities)
-                updateState(failedState(ui(NasIsolationFeedback.NO_PROPOSAL)))
-                reject(ui(NasIsolationFeedback.NO_PROPOSAL_QUEUED))
-                scanAndPlanInternal(prune = true)
-                return
-            }
-            updateState(failedState(ui(NasIsolationFeedback.NO_PROPOSAL)))
-            reject(ui(NasIsolationFeedback.NO_PROPOSAL))
-            return
-        }
-        val root = activeRoot ?: run { reject(ui(NasIsolationFeedback.NO_ROOT)); return }
-        if (!proposal.backlog.canCleanUp) {
-            reject(
-                // task: feedback-blocked-i18n —— 文案进资源，这里只落地成当前语言。
-                NasIsolationFeedback.blockedByScan(proposal.backlog.block, proposal.backlog)
-                    ?.format(getApplication<Application>().resources)
-                    ?: ui(NasIsolationFeedback.EMPTY_BACKLOG)
-            )
-            return
-        }
-        // 界面勾了具体项时，只搬勾中的那些；空集合沿用旧行为（搬全部 NAS 独有）。
-        if (selectedNasIdentities.isNotEmpty() &&
-            selectedNasIdentities.none { key -> proposal.backlog.nasOnly.any { it.identity.key == key } }
-        ) {
-            reject(ui(NasIsolationFeedback.NOT_IN_BACKLOG)); return
-        }
-
-        // r310：emptySet 沿用旧行为（搬全部 NAS 独有）；先把这批身份记下来供展示态摘除。
-        val processedKeys = selectedNasIdentities.ifEmpty {
-            proposal.backlog.nasOnly.map { it.identity.key }.toSet()
-        }
-        lastCleanSelection = selectedNasIdentities
-        // task: state-residue —— 取消后要落回「取消前那一页」（保留 Planned/Executed 语义），
-        // 先把这一页记下来；下面 updateState 会把 state 换成 Scanning(CLEANUP)。
-        val stateBeforeClean = state
-        updateState(SyncUiState.Scanning(SyncPhase.CLEANUP))
-        // r524（⑦批量进度+取消）：批量隔离上千项耗时以分钟计——存 Job 供「取消」按钮，
-        // 进度逐条上报（已处理/总数），已兑现身份的 key 由 executor 构造注入的
-        // onActionDone 断点链回收（见 cleanCompletedKeys），取消后只摘已搬走的那部分。
-        cleanCompletedKeys = mutableSetOf()
-        cleanProgress = CleanProgress(0, processedKeys.size)
-        cleanPhase = true
-        cleanJob = viewModelScope.launch {
-            var done = false
-            withClient { client ->
-                val report = try {
-                    coordinator(client, root).cleanBacklog(
-                        proposal, selectedNasIdentities,
-                        onProgress = { d, t -> cleanProgress = CleanProgress(d, t) }
-                    )
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    // 用户点了「取消」：已完成的动作已由断点链逐条兑现，剩余保持原位。
-                    // r527（ocr 规则审查发现 #3）：协程已取消，suspend 调用必须包
-                    // NonCancellable 才能真正执行（否则摘除静默失败 → 幽灵条目）。
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
-                        lastActionOutcome = NasActionOutcome.Done(
-                            message = ui(R.string.nasx_clean_cancelled_done, cleanCompletedKeys.size),
-                            keys = cleanCompletedKeys.toSet()
-                        )
-                        cleanProgress = null
-                        cleanJob = null
-                        cleanPhase = false
-                        if (cleanCompletedKeys.isNotEmpty()) {
-                            applyPartialClean(proposal, cleanCompletedKeys.toSet())
-                            // task: state-residue —— 以前只清进度三件套、state 仍停在
-                            // Scanning(CLEANUP)：再点「批量隔离」会被「正在扫描」拒掉，
-                            // awaitScanSettled() 也会一直等。这里落回取消前那一页，
-                            // 清单已由 applyPartialClean 收敛到真实剩量。
-                            val moved = cleanCompletedKeys.toSet()
-                            updateState(
-                                cancelledCleanTerminalState(
-                                    previous = stateBeforeClean,
-                                    remaining = proposed?.backlog
-                                        ?: proposal.backlog.hidingQuarantinedNas(moved),
-                                    cancelMessage = ui(
-                                        R.string.nasx_clean_cancelled_done,
-                                        moved.size
-                                    )
-                                )
-                            )
-                        } else {
-                            updateState(failedState(ui(R.string.nasx_clean_cancelled_none)))
-                        }
-                    }
-                    throw e
-                }
-                updateState(SyncUiState.BacklogCleaned(report))
-                // r760（用户报障「上滑隔离后撤销失败」）：把这一轮真实搬走的去向落下来，
-                // 回执上的「撤销」才能反向搬回。以前只有「单份直搬」那条路记，查看器走的批量路一个都没记。
-                if (report.nasMoves.isNotEmpty()) {
-                    recovery.recordMoves(report.nasMoves.map {
-                        LastNasQuarantine(originPath = it.originPath, quarantinePath = it.quarantinePath)
-                    })
-                    // r763：隔离成功后共享的隔离区清单缓存（图库四瓦片 / 牌堆）还停在旧的，
-                    // 30 秒内进隔离区看到的还是上一份——直接作废，跟单份直搬路径同一口径。
-                    QuarantineListCache.invalidate()
-                }
-                // r310（与 r304 applyIgnored 同源）：currentBacklog 首读 proposed?.backlog，
-                // 以前只改 state ⇒ 隔离完清单纹丝不动，必须重扫才更新。
-                // 只在 NAS 侧零失败时摘除；有失败就无法知道哪些真搬走了，宁可留着让用户重扫确认。
-                if (report.nasFailures.isEmpty()) {
-                    // r762：摘之前先留一份，撤销时把它并回清单。
-                    rememberForUndo(processedKeys)
-                    // task: nas-step0 C 类（有意保留）：这里只摘 proposed。state 已是本轮
-                    // BacklogCleaned（结果页），stickyBacklog 在收尾的 markSynced 里一并同步 ——
-                    // 换成 updateBacklog 会把结果页顶回预览，语义就变了。
-                    val current = proposed
-                    if (current != null) {
-                        proposed = current.copy(
-                            backlog = current.backlog.hidingQuarantinedNas(processedKeys)
-                        )
-                    }
-                    // r487：搬走的文件必须从目录快照摘掉 + 目录 mtime 置 0，否则下轮扫描
-                    // 按 mtime 剪枝继续用旧文件列表 ⇒ 清单里永远留着「缩略图 404、隔离也 404」的幽灵条目。
-                    // 同时删缓存行，避免重启 App 又把它们摆出来；NAS 上一个文件都不动。
-                    val movedPaths = NasStaleEntries.pathsOf(proposal.backlog.nasOnly, processedKeys)
-                    invalidateSnapshots(movedPaths)
-                    cache.removeNasOnly(processedKeys)
-                }
-                // r486：只有零失败才把 keys 交给界面摘除 —— 以前查看器无条件乐观摘除，
-                // 搬失败时照片会从清单里消失（文件其实还在 NAS 上），用户下次扫描又看到它。
-                // 失败原因写进 logcat：真机上「某些项搬不走」是常态（文件已在 NAS 上被移走/改名），
-                // 只给用户一句结论、把细节留给排查，两边都不丢。
-                if (report.nasFailures.isNotEmpty()) {
-                    android.util.Log.i(
-                        "LqQuarantine",
-                        "cleanBacklog failures=${report.nasFailures.size} " +
-                            report.nasFailures.take(3).joinToString(" | ")
-                    )
-                    // r525（⑧失败重试）：失败项数亮在页顶（pinnedNotice），点「重试」原样重跑。
-                    lastCleanFailures = report.nasFailures.size
-                } else {
-                    lastCleanFailures = null
-                }
-                lastActionOutcome = NasActionOutcome.Done(
-                    // task: feedback-blocked-i18n —— 同理，结论句按当前语言落地后再拼续做说明。
-                    message = NasIsolationFeedback.result(
-                        quarantined = report.identitiesQuarantinedOnNas,
-                        movedPaths = report.nasPathsMoved,
-                        failures = report.nasFailures.size
-                    ).format(getApplication<Application>().resources) +
-                        // r594：跳过说明只属于这一次续做，取走即清掉，别串到下一次隔离。
-                        (convergence.takeResumeSkippedNote()?.let { " $it" } ?: ""),
-                    keys = if (report.nasFailures.isEmpty()) processedKeys else emptySet()
-                )
-                // r594（用户拍板 B）：NAS 隔离也进「累计整理」账本 —— 此前只有手机侧软删计入，
-                // 隔离了上千项统计页却一字不提。张数取真正搬成功的身份数；
-                // 字节只在**零失败**时记（有失败就不知道哪几项搬走了，宁可少记也不虚报）。
-                runCatching {
-                    val bytes = if (report.nasFailures.isEmpty()) {
-                        val keys = processedKeys
-                        proposal.backlog.nasOnly
-                            .filter { it.identity.key in keys }
-                            .sumOf { it.sizeBytes ?: 0L }
-                    } else {
-                        0L
-                    }
-                    com.tabula.v3.data.repository.CleanupStatsStore(getApplication())
-                        .addCleaned(count = report.identitiesQuarantinedOnNas, bytes = bytes)
-                }.onFailure {
-                    android.util.Log.w("LqLedger", "记账失败：${it.message}")
-                }
-                done = true
-                markSynced()
-            }
-            cleanPhase = false
-            cleanProgress = null
-            cleanJob = null
-            // withClient 会吞异常并把原因写进 state；这里补一条回执，别让界面空等。
-            if (!done) {
-                val reason = (state as? SyncUiState.Failed)?.message
-                lastActionOutcome = NasActionOutcome.Rejected(
-                    reason?.takeIf { it.isNotBlank() }?.let { ui(R.string.nasx_clean_failed_with_reason, it) }
-                        ?: ui(NasIsolationFeedback.FAILED_GENERIC)
-                )
-            }
-        }
-    }
-
-    // ==================== r524（⑦批量进度+取消） ====================
+    fun cleanBacklog(selectedNasIdentities: Set<String> = emptySet()): Unit =
+        cleanActions.cleanBacklog(selectedNasIdentities)
 
     /** 批量隔离进行中的进度（已处理/总数）；null = 没在跑。界面据此显示进度条+取消按钮。 */
-    var cleanProgress: CleanProgress? by mutableStateOf(null)
-        private set
-
-    /** 批量隔离的协程句柄；null = 没在跑。取消走 [cancelClean]。 */
-    private var cleanJob: kotlinx.coroutines.Job? = null
-
-    /** CLEANUP 期间为 true：executor 的 onActionDone 断点回调同时回填 [cleanCompletedKeys]。 */
-    private var cleanPhase = false
-
-    /** 本轮批量隔离已真正搬走的身份 key（逐条由断点回调回填）。
-     *  r527（ocr 规则审查发现 #2）：断点回调在 Default 线程、UI 读主线程——并发集合。 */
-    private var cleanCompletedKeys: MutableSet<String> =
-        java.util.concurrent.ConcurrentHashMap.newKeySet()
+    val cleanProgress: CleanProgress? get() = cleanActions.cleanProgress
 
     /** r525（⑧失败重试）：上一轮隔离失败的项数；null=没有待重试的失败。 */
-    var lastCleanFailures: Int? by mutableStateOf(null)
-        private set
-
-    /** 上一轮隔离的勾选集合（重试时原样重传；空集合=当时的「全部 NAS 独有」）。 */
-    private var lastCleanSelection: Set<String> = emptySet()
+    val lastCleanFailures: Int? get() = cleanActions.lastCleanFailures
 
     /** 取消正在跑的批量隔离：已完成项保留在隔离区，剩余仍留在清单里。 */
-    fun cancelClean() {
-        cleanJob?.cancel()
-    }
+    fun cancelClean() = cleanActions.cancelClean()
 
     /** r525（⑧）：原样重跑上一轮失败的批量隔离（同一批勾选）。 */
-    fun retryClean() {
-        cleanBacklog(lastCleanSelection)
-    }
+    fun retryClean() = cleanActions.retryClean()
 
     /**
      * task: tri-write —— 搬走文件后**唯一**的清单收敛口：同一批身份从三份载体一次摘掉。
@@ -1334,33 +1167,12 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         stickyBacklog = pruned.sticky
     }
 
-    /**
-     * 取消后的部分摘除：只摘已兑现（真搬进隔离区）的身份——清单缩到真实剩量、
-     * 目录快照摘掉已搬走路径（防幽灵 404），NAS 零改动。与正常完成路径的
-     * 「零失败摘全部」同源，只是 key 集换成 cleanCompletedKeys。
-     */
-    private suspend fun applyPartialClean(proposal: ProposedSync, keys: Set<String>) {
-        rememberForUndo(keys)
-        // task: tri-write —— 取消路径走不到 cleanBacklog 收尾的 markSynced()（异常直接 rethrow），
-        // 三份载体必须在这里一起摘：
-        // - 只摘 proposed ⇒ 图库四瓦片（读 stickyBacklog）的计数停在取消前（r524/r527 同源的漏网）；
-        // - 漏掉 proposed ⇒ 清单页（currentBacklog 首读它）还留着已搬走的条目。
-        pruneNasCarriers(keys)
-        val movedPaths = NasStaleEntries.pathsOf(proposal.backlog.nasOnly, keys)
-        invalidateSnapshots(movedPaths)
-        cache.removeNasOnly(keys)
-    }
-
     /** 最近一次隔离的回执。界面消费后必须调 [consumeActionOutcome] 清空，避免重复弹提示。 */
     var lastActionOutcome: NasActionOutcome? by mutableStateOf(null)
         private set
 
     fun consumeActionOutcome() {
         lastActionOutcome = null
-    }
-
-    private fun reject(message: String) {
-        lastActionOutcome = NasActionOutcome.Rejected(message)
     }
 
     /**
@@ -1942,7 +1754,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 quarantineRoot = quarantineRoot,
                 onActionDone = { key ->
                     // r524（⑦）：隔离批次进行中逐条回填已兑现身份——取消后只摘这一部分。
-                    if (cleanPhase) cleanCompletedKeys.add(key)
+                    cleanActions.recordCompleted(key)
                     // 只有 confirmAndExecute 这条批量执行路径记账；其它执行入口不产生断点。
                     if (executionTotal > 0) {
                         preferences.markExecutionDone(executionTotal, key)

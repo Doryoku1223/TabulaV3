@@ -103,7 +103,9 @@ class GlassRefractionTest {
 
     @Test
     fun `viewer opt out of geometric refraction`() {
-        val s = source("com/tabula/v3/ui/components/SwipeableViewerOverlay.kt")
+        // task: viewer-split —— 同上：主体（页码条）+ ViewerViewChrome.kt（动作胶囊）求和 == 2。
+        val s = source("com/tabula/v3/ui/components/SwipeableViewerOverlay.kt") +
+            source("com/tabula/v3/ui/components/ViewerViewChrome.kt")
         val off = Regex("refractionBand = 0\\.dp").findAll(s).count()
         assertEquals("查看器两处 clear 玻璃都不做折射", 2, off)
     }

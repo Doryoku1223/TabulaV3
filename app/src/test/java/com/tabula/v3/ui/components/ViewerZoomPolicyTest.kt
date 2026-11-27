@@ -16,6 +16,18 @@ import org.junit.Test
  */
 class ViewerZoomPolicyTest {
 
+    /**
+     * r922 查看器拆成 4 个文件。这两条测试的名字本来就是「both viewer pages」——
+     * 以前两页在同一个文件里，`contains` 只能保证「至少一处调了」，另一页退回本地实现仍会绿。
+     * 拆开后反而能钉得更死：**本地页和远端页各自单独检查**，比求和更强。
+     */
+    private fun viewerSources(): String = listOf(
+        "com/tabula/v3/ui/components/SwipeableViewerOverlay.kt",
+        "com/tabula/v3/ui/components/SwipeableImagePage.kt",
+        "com/tabula/v3/ui/components/RemoteViewerPage.kt",
+        "com/tabula/v3/ui/components/ViewerViewChrome.kt",
+    ).joinToString("\n") { File(sourceRoot(), it).readText() }
+
     private fun assertOffset(actual: Offset, x: Float, y: Float) {
         assertEquals(x, actual.x, 0.0001f)
         assertEquals(y, actual.y, 0.0001f)
@@ -58,7 +70,7 @@ class ViewerZoomPolicyTest {
 
     @Test
     fun `double tap no longer uses a composition snapshot`() {
-        val viewer = File(sourceRoot(), "com/tabula/v3/ui/components/SwipeableViewerOverlay.kt").readText()
+        val viewer = viewerSources()
 
         assertTrue("两页双击都要走共享策略", viewer.contains("ViewerZoomPolicy.nextDoubleTapScale("))
         // task: guardrail —— 本地页与远端页在同一文件里各调一次。文件级 contains 只要一处还在就绿，
@@ -82,7 +94,7 @@ class ViewerZoomPolicyTest {
 
     @Test
     fun `both viewer pages delegate to the shared policy`() {
-        val viewer = File(sourceRoot(), "com/tabula/v3/ui/components/SwipeableViewerOverlay.kt").readText()
+        val viewer = viewerSources()
 
         // task: guardrail —— 这条测试的名字就是「both viewer pages」，但两页的代码在同一文件里，
         // contains 只保证「至少一处调了」。一页退回本地实现仍会绿。改成钉住各自一处（共 2 处）。

@@ -38,8 +38,10 @@ class GlassShapeTokenTest {
             assertTrue("$path 底部胶囊要走 GlassShape.Pill", s.contains("GlassShape.Pill"))
             assertEquals("$path 不许残留 100dp 哨兵", 0, Regex("RoundedCornerShape\\(100").findAll(s).count())
         }
+        // task: viewer-split —— 查看器的胶囊（ViewerActionPill）随刀四进 ViewerViewChrome.kt；
+        // 断言原样（必须走 GlassShape.Pill、不许 22dp 半高哨兵），只换扫哪份文件。
         listOf(
-            "com/tabula/v3/ui/components/SwipeableViewerOverlay.kt",
+            "com/tabula/v3/ui/components/ViewerViewChrome.kt",
             "com/tabula/v3/ui/components/MediaInfoSheet.kt"
         ).forEach { path ->
             val s = source(path)

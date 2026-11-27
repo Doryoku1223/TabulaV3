@@ -1,29 +1,71 @@
 package com.liangqing.photos.app
 
+import com.liangqing.photos.nas.DirListing
+import com.liangqing.photos.nas.NasCapabilities
+import com.liangqing.photos.nas.NasClient
+import com.liangqing.photos.nas.NasOutcome
+import com.liangqing.photos.nas.NasPath
 import com.liangqing.photos.sync.BacklogReport
-import com.liangqing.photos.sync.ExecutionReport
 import com.liangqing.photos.sync.ConfirmationTier
-import com.liangqing.photos.testutil.SourceScan
+import com.liangqing.photos.sync.ExecutionReport
+import com.liangqing.photos.sync.Identities
+import com.liangqing.photos.sync.NasOnlyItem
+import com.liangqing.photos.sync.ObservedState
+import com.liangqing.photos.sync.PlanCounts
+import com.liangqing.photos.sync.ScanRun
+import com.liangqing.photos.sync.SyncBaseline
+import com.liangqing.photos.sync.SyncPlan
+import com.tabula.v3.R
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * task: state-residue —— 批量隔离「取消」后 state 卡在 `Scanning(CLEANUP)` 的回归。
+ * task: state-residue / clean-backlog —— 批量隔离「取消」的终态与收尾。
  *
- * 用户能感知的后果（这条测试钉的就是它）：取消后 `state` 只要还是 `Scanning`，
+ * 用户能感知的后果（这些测试钉的就是它）：取消后 `state` 只要还是 `Scanning`，
  * 1) 再点「批量隔离」会被入口的 `if (state is Scanning) reject(SCANNING)` 拒掉；
  * 2) `awaitScanSettled()` 永远等不到「非扫描」，挂到超时。
  *
- * 为什么终态判断抽成 [cancelledCleanTerminalState] 这个纯函数：`cleanBacklog` 的取消分支
- * 是 private 函数里的一小段，`withClient` 直接 new `WebDavNasClient`、没有可注入的 client 缝
- * （同 `NasQuarantineCarrierSyncTest` 的说明：Robolectric 下真 VM 的 Room 打不开，
- * 收尾链走不完）。把「落哪个 state」抽成纯函数后，行为断言才真正跑得起来；
- * 结构断言只用来保证调用点没被删掉。
+ * 两层：
+ * ① 纯函数层（[cancelledCleanTerminalState]）—— 每一种「取消前载体」都要落出非 Scanning；
+ * ② 行为层 —— 直接把 [NasCleanBacklogActions] 构造起来、让它跑真实的取消分支。
+ *
+ * 为什么现在能行为化：`cleanBacklog` 以前绑在 `AndroidViewModel` 上，`withClient` 直接
+ * new `WebDavNasClient`、没有可注入的 client 缝（Robolectric 下真 VM 的 Room 也打不开，
+ * 收尾链走不完）。搬成 [NasCleanBacklogActions] 之后宿主状态走 [CleanBacklogHost]、
+ * 记账走 [CleanBacklogBookkeeping]，取消路径（`NonCancellable` + `applyPartialClean` +
+ * 终态落点）整条都能在纯 JVM 里跑完 —— 所以这里**不再用「读源码断字符串」**
+ * （`funBodyOf` 那种护栏只能防「某行被删」，防不住「顺序写反」「漏调收尾」，
+ * 而它曾经反过来卡住了这次合理重构）。
  */
 class NasCleanCancelStateTest {
+
+    // ===== 夹具：只造清单与状态，不碰 Android / Room / 网络 =====
+
+    private fun item(name: String, size: Long): NasOnlyItem = NasOnlyItem(
+        identity = Identities.of(name, size),
+        paths = listOf("/photos/$name"),
+        sizeBytes = size
+    )
+
+    private fun backlogOf(vararg items: NasOnlyItem): BacklogReport = BacklogReport(
+        nasOnly = items.toList(),
+        phoneOnlyCount = 0,
+        phoneOnly = emptyList(),
+        sizeMismatch = emptyList(),
+        alignedCount = 0,
+        phoneTotal = 0,
+        nasTotal = items.size,
+        block = null
+    )
 
     private fun backlog(nasTotal: Int): BacklogReport = BacklogReport(
         nasOnly = emptyList(),
@@ -60,6 +102,254 @@ class NasCleanCancelStateTest {
         heldForBulkGate = 0,
         baselineCommitted = false
     )
+
+    /** 只用到 backlog 字段；其余构造参数取最小合法值（同 NasQuarantineCarrierSyncTest）。 */
+    private fun proposal(backlog: BacklogReport): ProposedSync = ProposedSync(
+        scanId = 1L,
+        baseline = SyncBaseline.EMPTY,
+        observed = ObservedState(
+            scanRun = ScanRun(id = 1L, complete = true),
+            nasPathsByIdentity = emptyMap(),
+            phoneByIdentity = emptyMap()
+        ),
+        plan = SyncPlan(
+            actions = emptyList(),
+            counts = PlanCounts(0, 0, 0, 0, 0, 0, 0, 0),
+            tier = ConfirmationTier.NONE,
+            abort = null
+        ),
+        backlog = backlog,
+        nasMediaFiles = 0,
+        phoneEntries = 0,
+        scanProblems = emptyList()
+    )
+
+    private fun strings(id: Int, args: Array<out Any>): String =
+        if (args.isEmpty()) "res:$id" else "res:$id(" + args.joinToString(",") + ")"
+
+    /** 内存版宿主：`pruneCarriers` 与 VM 走同一个纯函数核，摘除口径不会两边分叉。 */
+    private class FakeHost(
+        initialState: SyncUiState,
+        initialProposal: ProposedSync?,
+        override val root: NasPath? = NasPath.of("/photos")
+    ) : CleanBacklogHost {
+        var sticky: BacklogReport? = null
+        var markSyncedCalls = 0
+
+        // 必须用「私有后备字段 + 只读 getter」，不能写成 `override var state`：
+        // `var` 会自动生成 JVM 方法 `setState(SyncUiState)`，与下面显式的 `fun setState` 签名冲突
+        // （Platform declaration clash）。接口里 state 本来就是 val + 独立 setState 方法。
+        private var stateValue: SyncUiState = initialState
+        private var proposalValue: ProposedSync? = initialProposal
+
+        override val state: SyncUiState get() = stateValue
+        override val proposal: ProposedSync? get() = proposalValue
+
+        override fun setState(next: SyncUiState) {
+            stateValue = next
+        }
+
+        override fun setProposal(next: ProposedSync?) {
+            proposalValue = next
+        }
+
+        override fun pruneCarriers(keys: Set<String>) {
+            val pruned = NasCarrierTriple(proposal, state, sticky).withoutNasKeys(keys)
+            proposalValue = pruned.proposal
+            stateValue = pruned.state
+            sticky = pruned.sticky
+        }
+
+        /** 宿主的 `failedState`：错误页仍保住上一份预览（测试里 lastPlanned 就取当前预览页）。 */
+        override fun failed(message: String): SyncUiState =
+            SyncUiState.Failed(message, state as? SyncUiState.Planned)
+
+        override fun markSynced() {
+            markSyncedCalls += 1
+        }
+    }
+
+    private class FakeBookkeeping : CleanBacklogBookkeeping {
+        val undoSets = mutableListOf<Set<String>>()
+        val moves = mutableListOf<List<LastNasQuarantine>>()
+        val invalidated = mutableListOf<Set<String>>()
+        val cacheRemoved = mutableListOf<Set<String>>()
+        val cleaned = mutableListOf<Pair<Int, Long>>()
+
+        override fun rememberForUndo(keys: Set<String>) {
+            undoSets += keys
+        }
+
+        override fun recordMoves(moves: List<LastNasQuarantine>) {
+            this.moves += moves
+        }
+
+        override suspend fun invalidateSnapshots(paths: Set<String>) {
+            invalidated += paths
+        }
+
+        override suspend fun removeNasOnlyFromCache(keys: Set<String>) {
+            cacheRemoved += keys
+        }
+
+        override fun addCleaned(count: Int, bytes: Long) {
+            cleaned += count to bytes
+        }
+    }
+
+    /** 取消路径一个请求都不该发：真发出去就说明收尾链写错了。 */
+    private object NeverClient : NasClient {
+        override suspend fun listDirectory(path: NasPath): DirListing = error("取消路径不该列目录")
+
+        override suspend fun move(source: NasPath, destination: NasPath): NasOutcome =
+            error("取消路径不该 MOVE")
+
+        override suspend fun delete(path: NasPath): NasOutcome = error("取消路径不该 DELETE")
+
+        override suspend fun createCollection(path: NasPath): NasOutcome = error("取消路径不该建目录")
+
+        override suspend fun ensureCollection(path: NasPath): NasOutcome = error("取消路径不该建目录")
+
+        override suspend fun capabilities(probePath: NasPath): NasCapabilities =
+            error("取消路径不该探测能力")
+
+        override fun close() = Unit
+    }
+
+    private class Scenario(
+        val host: FakeHost,
+        val bookkeeping: FakeBookkeeping,
+        val outcomes: List<NasActionOutcome>
+    )
+
+    /**
+     * 跑一遍真实的「批量隔离 → 断点回调兑现 [completed] → 用户点取消 → 收尾跑完」。
+     *
+     * 兑现走 [NasCleanBacklogActions.recordCompleted] —— 生产里这条是 executor 的
+     * `onActionDone` 断点回调（宿主 coordinator 直接转给它），所以这里不是"模拟内部实现"，
+     * 而是走与真机同一条回填路径。
+     */
+    private fun cancelMidway(
+        stateBefore: SyncUiState,
+        report: BacklogReport,
+        selected: Set<String>,
+        completed: Set<String> = emptySet()
+    ): Scenario {
+        val host = FakeHost(stateBefore, proposal(report))
+        val bookkeeping = FakeBookkeeping()
+        val outcomes = mutableListOf<NasActionOutcome>()
+        val started = CompletableDeferred<Unit>()
+        var actions: NasCleanBacklogActions? = null
+
+        runBlocking {
+            val parent = Job()
+            actions = NasCleanBacklogActions(
+                scope = CoroutineScope(Dispatchers.Default + parent),
+                host = host,
+                bookkeeping = bookkeeping,
+                strings = ::strings,
+                formatFeedback = { text -> "fb:${text.resId}" },
+                onOutcome = { outcomes += it },
+                runWithClient = { block -> block(NeverClient) },
+                runClean = { _, _, _, _, _ ->
+                    // 断点链逐条兑现后卡在 MOVE 上，等「取消」把它打断。
+                    completed.forEach { actions!!.recordCompleted(it) }
+                    started.complete(Unit)
+                    awaitCancellation()
+                },
+                queueAutoIsolate = {},
+                takeResumeSkippedNote = { null },
+                rescan = {}
+            )
+            actions!!.cleanBacklog(selected)
+            started.await()
+            val job = parent.children.single()
+            actions!!.cancelClean()
+            job.join()
+        }
+        return Scenario(host, bookkeeping, outcomes)
+    }
+
+    // ===== 行为断言：真的跑取消分支 =====
+
+    /**
+     * 已兑现 1 项、剩余仍留在清单里 —— 这是取消最常见的形态。
+     *
+     * 一条测试同时钉住四件事，任何一件漏了都会红：
+     * ① 终态：必须是取消前那一页（Planned），不能停在 Scanning（漏了 `cancelledCleanTerminalState`）；
+     * ② 载体：`stateBeforeClean` 必须在切 Scanning **之前**捕获，否则落点是 Failed 而不是预览页；
+     * ③ 清单：已搬走的那一项必须从三份载体里摘掉（漏了 `applyPartialClean` / `pruneCarriers`）；
+     * ④ 本地认账：撤销留底、目录快照失效、积压缓存摘除，三件都要做（否则幽灵条目 / 撤不回来）。
+     */
+    @Test
+    fun `取消后落回取消前的预览页，且清单只摘已搬走的那一项`() {
+        val a = item("a.jpg", 100L)
+        val b = item("b.jpg", 200L)
+        val c = item("c.jpg", 300L)
+        val full = backlogOf(a, b, c)
+        val before = SyncUiState.Planned(preview(), nasFiles = 10, phoneFiles = 20, backlog = full)
+
+        val scenario = cancelMidway(
+            stateBefore = before,
+            report = full,
+            selected = setOf(a.identity.key),
+            completed = setOf(a.identity.key)
+        )
+
+        val settled = scenario.host.state as? SyncUiState.Planned
+            ?: throw AssertionError(
+                "取消后应落回取消前的预览页，实际=${scenario.host.state}。" +
+                    "停在 Scanning = 漏了终态落点；落到错误页 = 取消前载体捕获反了"
+            )
+        assertEquals("清单要换成取消后的真实剩量", full.copy(nasOnly = listOf(b, c)), settled.backlog)
+        assertEquals("NAS 文件数不能被顺手改掉", 10, settled.nasFiles)
+        assertEquals("手机文件数不能被顺手改掉", 20, settled.phoneFiles)
+
+        assertEquals("摘之前要先给撤销留底", listOf(setOf(a.identity.key)), scenario.bookkeeping.undoSets)
+        assertEquals(
+            "已搬走的路径要从目录快照摘掉（否则下轮扫描按旧 mtime 剪枝）",
+            listOf(setOf("/photos/a.jpg")),
+            scenario.bookkeeping.invalidated
+        )
+        assertEquals(
+            "已搬走的身份要从积压缓存摘掉（否则重启又摆出来）",
+            listOf(setOf(a.identity.key)),
+            scenario.bookkeeping.cacheRemoved
+        )
+
+        assertEquals("取消也要给一条回执", 1, scenario.outcomes.size)
+        assertEquals("已兑现的 key 要带回界面", setOf(a.identity.key), scenario.outcomes.single().keys)
+        assertEquals(0, scenario.host.markSyncedCalls)
+    }
+
+    /**
+     * 一件都没搬走就取消：清单一条都不能摘（否则文件还在 NAS 上、清单里却没了）。
+     */
+    @Test
+    fun `一件都没搬走就取消时清单原样保留并落到带取消回执的错误页`() {
+        val a = item("a.jpg", 100L)
+        val full = backlogOf(a)
+        val before = SyncUiState.Planned(preview(), nasFiles = 1, phoneFiles = 0, backlog = full)
+
+        val scenario = cancelMidway(
+            stateBefore = before,
+            report = full,
+            selected = setOf(a.identity.key),
+            completed = emptySet()
+        )
+
+        assertEquals(
+            "没有可恢复的载体时给一条明确的取消回执",
+            "res:${R.string.nasx_clean_cancelled_none}",
+            (scenario.host.state as? SyncUiState.Failed)?.message
+        )
+        assertEquals("一项都没搬走，清单不许动", full, scenario.host.proposal?.backlog)
+        assertEquals("一项都没搬走，不用留底", emptyList<Set<String>>(), scenario.bookkeeping.undoSets)
+        assertEquals("一项都没搬走，不摘缓存", emptyList<Set<String>>(), scenario.bookkeeping.cacheRemoved)
+        assertEquals("回执里的 key 必须为空（界面据此不摘列表）", emptySet<String>(), scenario.outcomes.single().keys)
+    }
+
+    // ===== 纯函数断言：终态落点（覆盖每一种取消前载体）=====
 
     /** 取消前可能停在的**每一种**载体都要落出非 Scanning —— 这是本 bug 的核心行为。 */
     @Test
@@ -137,37 +427,5 @@ class NasCleanCancelStateTest {
                     (settled as? SyncUiState.Failed)?.message
                 )
             }
-    }
-
-    /**
-     * 结构护栏：调用点不能把修复悄悄删掉。
-     *
-     * （行为断言已经覆盖「落哪个 state」，这条只防「忘了调」：取消分支里必须 updateState 一次
-     * 终态，并且取消前的载体要在切 Scanning 之前捕获。）
-     */
-    @Test
-    fun `取消分支真的调了终态落点且取消前载体先被捕获`() {
-        // 按**函数体**切片：cleanBacklog 随 VM 拆类随时可能搬走；签名没了 funBodyOf 会直接失败，
-        // 不会像 substringAfter 那样静默退化成整份文件。
-        val cleanBody = SourceScan.funBodyOf("fun cleanBacklog(")
-
-        val catchBlock = cleanBody
-            .substringAfter("catch (e: kotlinx.coroutines.CancellationException)")
-            .substringBefore("throw e")
-        assertTrue("取消分支要先把已搬走的部分摘掉", catchBlock.contains("applyPartialClean("))
-        assertTrue(
-            "取消分支必须 updateState(cancelledCleanTerminalState(...))，" +
-                "否则 state 会卡在 Scanning(CLEANUP)",
-            catchBlock.contains("updateState(") && catchBlock.contains("cancelledCleanTerminalState(")
-        )
-
-        val capturedAt = cleanBody.indexOf("val stateBeforeClean = state")
-        val scanningAt = cleanBody.indexOf("updateState(SyncUiState.Scanning(SyncPhase.CLEANUP))")
-        assertTrue("锚点失效：没找到 stateBeforeClean 的捕获", capturedAt >= 0)
-        assertTrue("锚点失效：没找到切 CLEANUP 的那行", scanningAt >= 0)
-        assertTrue(
-            "取消前的载体必须在切 Scanning(CLEANUP) 之前捕获（反过来记到的永远是 Scanning）",
-            capturedAt < scanningAt
-        )
     }
 }

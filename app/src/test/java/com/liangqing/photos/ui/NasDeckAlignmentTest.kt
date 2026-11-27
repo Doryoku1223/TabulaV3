@@ -233,6 +233,10 @@ class NasDeckAlignmentTest {
     fun `r675 video controls clear the recycle action row`() {
         val sheet = source("com/tabula/v3/ui/components/MediaInfoSheet.kt")
         val overlay = source("com/tabula/v3/ui/components/SwipeableViewerOverlay.kt")
+        // task: viewer-split —— 查看器拆文件后，「高度实测」留在主体（底部动作行的 onGloballyPositioned），
+        // 「传进播放器」随两页进 SwipeableImagePage.kt / RemoteViewerPage.kt ⇒ 两条锚点分别落在原处。
+        val pages = source("com/tabula/v3/ui/components/SwipeableImagePage.kt") +
+            source("com/tabula/v3/ui/components/RemoteViewerPage.kt")
         assertTrue(
             "r675：控制栏浮在画面上并让开底部操作行，画面不再被控制栏高度压小",
             sheet.contains("controlsBottomInset") &&
@@ -242,7 +246,7 @@ class NasDeckAlignmentTest {
         assertTrue(
             "r675：操作行高度实测后传进播放器",
             overlay.contains("bottomActionsHeight = with(density) { it.size.height.toDp() }") &&
-                overlay.contains("controlsBottomInset = videoActionsInset")
+                pages.contains("controlsBottomInset = videoActionsInset")
         )
     }
 

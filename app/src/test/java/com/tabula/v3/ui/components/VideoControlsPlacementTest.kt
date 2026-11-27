@@ -15,6 +15,20 @@ import org.junit.Test
  */
 class VideoControlsPlacementTest {
 
+    /**
+     * r922 查看器拆分后的四个文件。原来是一整个 `SwipeableViewerOverlay.kt`（2073 行），
+     * 现在拆成：主体（~908）+ 本地页（572）+ 远端页（330）+ 顶栏等 chrome（303）。
+     *
+     * 这些护栏钉的是「全仓只许有 N 份」这类**跨文件不变量**，所以必须把所有分片都算进去。
+     * 以后再加分片，只改这一个列表即可。
+     */
+    private val VIEWER_SOURCES = listOf(
+        "com/tabula/v3/ui/components/SwipeableViewerOverlay.kt",
+        "com/tabula/v3/ui/components/SwipeableImagePage.kt",
+        "com/tabula/v3/ui/components/RemoteViewerPage.kt",
+        "com/tabula/v3/ui/components/ViewerViewChrome.kt",
+    )
+
     private fun sourceRoot(): File =
         listOf(File("src/main/java"), File("app/src/main/java"))
             .firstOrNull { it.isDirectory }
@@ -39,7 +53,10 @@ class VideoControlsPlacementTest {
 
     @Test
     fun `video viewer page and close share one top bar`() {
-        val overlay = source("com/tabula/v3/ui/components/SwipeableViewerOverlay.kt")
+        // r922：查看器拆成 4 个文件 —— 顶栏（VideoViewerTopBar）搬到 ViewerViewChrome.kt，
+        // 两个页面各在自己文件里。护栏的意图不变（「关闭」全仓只许有一份），
+        // 所以**跨文件求和**，不能只看单个文件（那样护栏只盖半边，正是这条要防的事）。
+        val overlay = VIEWER_SOURCES.joinToString("\n") { source(it) }
         // r849（用户第二次报障「页码与关闭又错位；白底竖版视频看不清」）：
         // 上次 r763 只是把两个独立布局的高度差值调成 0，改任一边内距就重新错开。
         assertEquals(
@@ -50,7 +67,9 @@ class VideoControlsPlacementTest {
         )
         assertTrue(
             "页码与关闭必须在同一条横条里（唯一实现 VideoViewerTopBar）",
-            overlay.contains("private fun VideoViewerTopBar(")
+            // r922：搬到 ViewerViewChrome.kt 后 private → internal（跨文件调用必需），
+            // 锚点跟着放宽可见性修饰符，但「唯一实现」这个意图不变。
+            overlay.contains("fun VideoViewerTopBar(")
         )
         assertTrue(
             "顶栏要固定 44dp，页码与关闭才共享同一个垂直中心",
@@ -106,7 +125,9 @@ class VideoControlsPlacementTest {
 
     @Test
     fun `local and remote viewers share the same player`() {
-        val overlay = source("com/tabula/v3/ui/components/SwipeableViewerOverlay.kt")
+        // r922：本地页 → SwipeableImagePage.kt、远端页 → RemoteViewerPage.kt。
+        // 「各一处、只改一处会漏另一边」的意图不变 ⇒ 两个文件求和仍须 == 2。
+        val overlay = VIEWER_SOURCES.joinToString("\n") { source(it) }
         assertEquals(
             "本地页与远端页各一处 VideoPlayerSurface —— 只改一处会漏另一边",
             2,

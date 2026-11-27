@@ -63,7 +63,10 @@ class ViewerSwipePolicyTest {
     }
 
     @Test fun `上滑提示胶囊的顶部留白只能用共享常量`() {
-        val viewer = File(sourceRoot(), "com/tabula/v3/ui/components/SwipeableViewerOverlay.kt").readText()
+        val viewer = listOf(
+            "com/tabula/v3/ui/components/SwipeableViewerOverlay.kt",
+            "com/tabula/v3/ui/components/ViewerViewChrome.kt",
+        ).joinToString("\n") { File(sourceRoot(), it).readText() }  // r922：提示胶囊搬到 ViewerViewChrome.kt
         assertTrue(
             "提示胶囊必须用 ViewerSwipePolicy.HINT_TOP_PADDING_DP（牌堆/四清单/隔离区/重复页同一处）",
             viewer.contains(".padding(top = ViewerSwipePolicy.HINT_TOP_PADDING_DP.dp)")

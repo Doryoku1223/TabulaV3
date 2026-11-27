@@ -47,7 +47,10 @@ class GlassPressFeedbackTest {
 
     @Test
     fun `viewer page bar and hint pill opt out of press glow`() {
-        val s = source("com/tabula/v3/ui/components/SwipeableViewerOverlay.kt")
+        // task: viewer-split —— 页码条玻璃留在主体，动作胶囊玻璃随刀四进 ViewerViewChrome.kt。
+        // 「查看器两处」仍是 2：求和跨这两个文件，任一处漏传 0f 都会把总数打到 1。
+        val s = source("com/tabula/v3/ui/components/SwipeableViewerOverlay.kt") +
+            source("com/tabula/v3/ui/components/ViewerViewChrome.kt")
         val off = Regex("pressGlowAlpha = 0f").findAll(s).count()
         assertEquals("查看器两处玻璃（页码条 + 提示胶囊）都必须关闭聚光", 2, off)
         // r886：缩放在查看器里也要关 —— 那里触摸是切图/关闭，缩一下会被读成按钮反馈。

@@ -42,7 +42,7 @@ com/tabula/v3/ui/screens/PhotoSearchRanking.kt:1  # `groupBy { … ?: "其他" }
 com/tabula/v3/data/repository/CardPlaceResolver.kt:34  # 「为什么没有地点」的诊断面板正文（EXIF 各阶段），只进信息面板/崩溃导出；其中 4 处净噪声来自 KDoc 里的引号被扫描器误计（状态机对 ${...} 内嵌套引号的已知误差）
 com/tabula/v3/ui/screens/WidgetGuideBottomSheet.kt:14  # 14 条 Log.d/w/e（桌面小组件 pin 流程）
 com/tabula/v3/data/preferences/AppPreferences.kt:5  # 5 条 Log.w：偏好读取失败回默认
-com/liangqing/photos/app/NasSyncViewModel.kt:1  # `Log.w("LqLedger", "记账失败：…")` —— 记账写失败的告警，用户看不到；迁了会变成"永远只有一个语言"的死键（E）
+com/liangqing/photos/app/NasCleanBacklogActions.kt:1  # `Log.w("LqLedger", "记账失败：…")` —— 记账写失败的告警，用户看不到；迁了会变成"永远只有一个语言"的死键（E）。r922 代码从 NasSyncViewModel 搬来，登记跟着搬
 com/liangqing/photos/app/CrashLog.kt:4  # 看门狗去重标记 + 崩溃日志正文
 com/liangqing/photos/vision/VisionIndexer.kt:3  # 3 条 Log.i/w（标签清理/失败）
 com/liangqing/photos/ocr/OcrIndexer.kt:3  # 3 条 Log.i/w（OCR 索引清理/失败）

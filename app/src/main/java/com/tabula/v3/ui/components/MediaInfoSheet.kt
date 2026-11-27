@@ -22,17 +22,15 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -184,6 +182,17 @@ fun MediaInfoSheet(
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val sheetMaxHeight = maxHeight * 0.82f
+        // task: inset-audit —— 导航栏 inset 本来就吃着（下面那处 padding），缺的是
+        // 同一 overlay 里 OcrTextSheet / 底部动作行那条**宽屏抬升**：edge-to-edge 下 a11y 根节点
+        // 少算一条状态栏（真机 720dp：状态栏 77.3dp，nav 只有 ≈24dp），最后一条「状态栏高」的带子
+        // 会整块落到树外。本抽屉底行（含可复制坐标行，可点）只离屏底 nav+20dp ⇒ 宽屏上被裁。
+        // 口径与 OcrTextSheet 逐字一致：宽屏抬到「状态栏 + 8dp」，手机档 0dp（视觉逐像素不变，
+        // 内容底部仍是下面 scroll 列自己的 20dp）。背景画在 padding 之前 ⇒ 抬升只挪内容、不撕纸面。
+        val sheetBottomPad = if (LqResponsive.widthClass() == LqWidthClass.EXPANDED) {
+            LqResponsive.bottomDockBottomPadding()
+        } else {
+            0.dp
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -222,7 +231,10 @@ fun MediaInfoSheet(
                 }
                 .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
                 .background(Color(0xFF1C1C1E))
-                .windowInsetsPadding(WindowInsets.navigationBars)
+                // task: inset-audit —— 与全仓其余 41 处统一成同一套导航栏 inset 写法
+                // （原先写的是 windowInsetsPadding 包一层 WindowInsets.navigationBars，语义相同、只是多一种拼法）。
+                .navigationBarsPadding()
+                .padding(bottom = sheetBottomPad)
         ) {
             Box(
                 Modifier

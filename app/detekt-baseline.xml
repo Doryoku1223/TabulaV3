@@ -42,7 +42,6 @@
     <ID>ComposableParamOrder:RecycleBinScreen.kt$RecycleBinItem</ID>
     <ID>ComposableParamOrder:SettingsScreen.kt$SettingsScreen</ID>
     <ID>ComposableParamOrder:StatisticsScreen.kt$StorageInfoItem</ID>
-    <ID>ComposableParamOrder:SwipeableViewerOverlay.kt$RemoteViewerPage</ID>
     <ID>ComposableParamOrder:TopBar.kt$TopBar</ID>
     <ID>ComposableParamOrder:UndoSnackbar.kt$UndoSnackbar</ID>
     <ID>CompositionLocalAllowlist:GlassGroupCard.kt$LocalGroupPressSource</ID>
@@ -103,9 +102,6 @@
     <ID>ParameterNaming:MotionPhotoPlayer.kt$onPrepared</ID>
     <ID>ParameterNaming:QuarantineScreen.kt$onLoaded</ID>
     <ID>ParameterNaming:QuickActionButton.kt$onPositionChanged</ID>
-    <ID>ParameterNaming:SwipeableViewerOverlay.kt$onAspectResolved</ID>
-    <ID>ParameterNaming:SwipeableViewerOverlay.kt$onMultiTouchChanged</ID>
-    <ID>ParameterNaming:SwipeableViewerOverlay.kt$onZoomChanged</ID>
     <ID>ParameterNaming:TopBar.kt$onTrashButtonBoundsChanged</ID>
     <ID>ParameterNaming:ViewerOverlay.kt$onPageChanged</ID>
     <ID>ViewModelForwarding:NasDeckScreen.kt$NasDeckCard( item = current, vm = vm, modifier = Modifier.fillMaxWidth(0.85f).aspectRatio(3f / 4f), metadataLines = com.liangqing.photos.deck.DeckMetaText.linesFor(current) )</ID>

@@ -50,6 +50,9 @@ class ViewerReceiptAndAspectTest {
     @Test
     fun `viewer resolves local aspect ratio from the decoded image when size is unknown`() {
         val viewer = source("com/tabula/v3/ui/components/SwipeableViewerOverlay.kt")
+        // task: viewer-split —— 本地页整段（含 onAspectResolved 形参与 resolvedRatio 兜底）
+        // 随刀二搬进 SwipeableImagePage.kt；上层「回报回调」的接线仍留在主体。
+        val page = source("com/tabula/v3/ui/components/SwipeableImagePage.kt")
         assertTrue(
             "组件层要按解码出的比例修正容器尺寸（宽高未知的本机行）",
             viewer.contains("resolvedLocalRatio") && viewer.contains("localRatios")
@@ -57,12 +60,12 @@ class ViewerReceiptAndAspectTest {
         assertTrue(
             "本地页要把真实比例回报给上层",
             viewer.contains("onAspectResolved = { ratio ->") &&
-                viewer.contains("private fun SwipeableImagePage(") &&
-                viewer.contains("onAspectResolved: (Float) -> Unit = {}")
+                page.contains("internal fun SwipeableImagePage(") &&
+                page.contains("onAspectResolved: (Float) -> Unit = {}")
         )
         assertTrue(
             "页面内部也要用解码结果，不能再无条件退 1f",
-            viewer.contains("resolvedRatio ?: 1f")
+            page.contains("resolvedRatio ?: 1f")
         )
     }
 

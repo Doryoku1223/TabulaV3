@@ -3,8 +3,8 @@
 # 迁完一个文件后：python tools/lq_i18n_baseline.py --write --file <相对路径>
 
 com/liangqing/photos/app/CrashLog.kt 4
+com/liangqing/photos/app/NasCleanBacklogActions.kt 1
 com/liangqing/photos/app/NasPreferences.kt 2
-com/liangqing/photos/app/NasSyncViewModel.kt 1
 com/liangqing/photos/nas/MultiStatusParser.kt 1
 com/liangqing/photos/nas/NasConnectivityProbe.kt 2
 com/liangqing/photos/nas/NasScanner.kt 2

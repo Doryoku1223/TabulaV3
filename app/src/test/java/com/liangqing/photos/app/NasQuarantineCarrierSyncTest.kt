@@ -9,7 +9,7 @@ import com.liangqing.photos.sync.PlanCounts
 import com.liangqing.photos.sync.ScanRun
 import com.liangqing.photos.sync.SyncBaseline
 import com.liangqing.photos.sync.SyncPlan
-import java.io.File
+import com.liangqing.photos.testutil.SourceScan
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -199,12 +199,15 @@ class NasQuarantineCarrierSyncTest {
     }
 
     // ===== 结构护栏：写点没被删、收敛口三份都写回 =====
+    //
+    // task: clean-backlog —— cleanBacklog 全家（含 applyPartialClean）搬进 NasCleanBacklogActions 后，
+    // 下面这几条改按**函数体**切片（[SourceScan.funBodyOf] 全 app 定位、按花括号配平）：
+    // 以前 `vm.substringAfter("签名").substringBefore("下一个签名")` 在签名搬走/消失时会**静默退化成
+    // 一整份文件**（后续断言变松、假绿），这正是 SourceScan 里记的那个坑。
 
     @Test
     fun `直搬成功分支走收敛口，且在留底之后`() {
-        val vm = viewModelSource()
-        val body = vm.substringAfter("private suspend fun quarantineNasDirect(")
-            .substringBefore("suspend fun undoNasQuarantine(")
+        val body = SourceScan.funBodyOf("private suspend fun quarantineNasDirect(")
         val success = body.substringAfter("is com.liangqing.photos.nas.NasOutcome.Success ->")
         assertTrue("锚点失效：没找到直搬的成功分支", success.isNotBlank())
 
@@ -222,21 +225,19 @@ class NasQuarantineCarrierSyncTest {
 
     @Test
     fun `取消批量走同一个收敛口`() {
-        val vm = viewModelSource()
-        val block = vm.substringAfter("private suspend fun applyPartialClean(")
-            .substringBefore("private suspend fun quarantineNasDirect(")
+        val block = SourceScan.funBodyOf("private suspend fun applyPartialClean(")
         assertTrue("锚点失效：没找到 applyPartialClean 的摘除段", block.isNotBlank())
+        // 搬出后收敛口通过宿主窄口调用（`host.pruneCarriers(keys)`），语义与原来的
+        // `pruneNasCarriers(keys)` 一致：只摘 proposed 就会漏 stickyBacklog。
         assertTrue(
-            "取消路径必须走 pruneNasCarriers(keys)：只摘 proposed 就会漏 stickyBacklog",
-            block.contains("pruneNasCarriers(keys)")
+            "取消路径必须走三载体收敛口：只摘 proposed 就会漏 stickyBacklog",
+            block.contains("pruneCarriers(keys)")
         )
     }
 
     @Test
     fun `收敛口本体三份载体都写回——漏一份就红`() {
-        val vm = viewModelSource()
-        val body = vm.substringAfter("private fun pruneNasCarriers(keys: Set<String>)")
-            .substringBefore("private suspend fun applyPartialClean(")
+        val body = SourceScan.funBodyOf("private fun pruneNasCarriers(keys: Set<String>)")
         assertTrue("锚点失效：没找到 pruneNasCarriers 本体", body.isNotBlank())
 
         assertTrue("proposed（currentBacklog 首读）", body.contains("proposed = pruned.proposal"))
@@ -253,22 +254,11 @@ class NasQuarantineCarrierSyncTest {
     fun `cancel path actually reaches partial clean before rethrowing`() {
         // 前提（Bug 2 的可达性）：批量隔离被取消时 cleanBacklog 在 catch 里调 applyPartialClean，
         // 然后把 CancellationException 原样抛出 —— 正因如此，收尾的 markSynced() 永远不会执行。
-        val vm = viewModelSource()
-        val catchBlock = vm.substringAfter("catch (e: kotlinx.coroutines.CancellationException)")
+        val body = SourceScan.funBodyOf("fun cleanBacklog(")
+        val catchBlock = body.substringAfter("catch (e: kotlinx.coroutines.CancellationException)")
             .substringBefore("updateState(SyncUiState.BacklogCleaned(report))")
         assertTrue("取消分支要调 applyPartialClean", catchBlock.contains("applyPartialClean("))
         assertTrue("取消必须原样抛出，不能被吞掉", catchBlock.contains("throw e"))
         assertTrue("取消路径不能顺手调 markSynced（它只在成功收尾里）", !catchBlock.contains("markSynced()"))
-    }
-
-    private fun sourceRoot(): File =
-        listOf(File("src/main/java"), File("app/src/main/java"))
-            .firstOrNull { it.isDirectory }
-            ?: throw AssertionError("找不到源码目录，测试需在 app 模块目录下运行")
-
-    private fun viewModelSource(): String {
-        val f = File(sourceRoot(), "com/liangqing/photos/app/NasSyncViewModel.kt")
-        assertTrue("找不到 NasSyncViewModel.kt", f.isFile)
-        return f.readText()
     }
 }

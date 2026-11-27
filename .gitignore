@@ -51,3 +51,4 @@ __pycache__/
 
 # 设备验证临时脚本（各路过路产物，不入库）
 tmp_shots/
+.lqshots/

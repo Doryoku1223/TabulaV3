@@ -69,8 +69,6 @@ import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.data.model.CleanupScope
 import com.tabula.v3.data.model.CleanupScopeFilter
-import com.tabula.v3.data.model.TimePreset
-import com.tabula.v3.data.model.TimePeriod
 import com.tabula.v3.ui.util.resolveAlbumCleanupImages
 import com.tabula.v3.ui.components.quickaction.QuickActionButton
 import com.tabula.v3.ui.components.quickaction.rememberSafeArea
@@ -391,12 +389,9 @@ private fun DeckScreenContent(p: DeckScreenParams) {
      * 所以结果天然一致。
      */
     // r222：月份 Tab 选中的时间段持久化——冷启动从 prefs 恢复（重开 App 还在，决策④）。
+    // task: deck-split：解码逻辑搬到 DeckScreenCalc.kt（纯函数，行为不变）。
     var cleanupScope by remember {
-        val restored = TimePeriod.deserialize(appPreferences.cleanupPeriodsRaw)
-        mutableStateOf(
-            if (restored.isEmpty()) CleanupScope()
-            else CleanupScope(time = TimePreset.RANGE, periods = restored)
-        )
+        mutableStateOf(restoreCleanupScope(appPreferences.cleanupPeriodsRaw))
     }
     val cleanupPool = remember(p.allImagesForCleanup, cleanupScope, p.featureArgs.featureVersion) {
         if (cleanupScope.isDefault) {
@@ -515,31 +510,11 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     ).show()
                 }
             }
-            // r725（用户拍板「手机独有就是手机里的照片，直接用手机牌堆那一套」）：
-            // PHONE_ONLY 条目不再包成 NAS 条目绕远端缩略图管线（图要重新发明、宽高要
-            // 实测回调、撤销要桥接）——直接映射 DeckItem.Local：ImageCard 渲染、宽高列
-            // 自适应、HDR/动图徽章、延迟提交撤销全走手机链。映射失败（图库已变）回退。
-            // r774（用户报障「手机独有牌堆下滑没法归类」）：PHONE_ONLY 必须匹配成 DeckItem.Local
-            // 才能开下滑归类（NasDeckScreen 的 enableDownSwipeClassify 只看 DeckItem.Local）。
-            // 以前只比 `img.key == media.key`（name@size，恒不等）或 `phoneUris == img.key`
-            // （content-uri，authority 一带不同就失配）⇒ 匹配失败退化 DeckItem.Nas ⇒ 下滑归类被关。
-            // 这里补一条「按 MediaStore 数字 id 兜底」：从 URI 末段取 id 比 img.id，跨 authority 也稳。
-            fun mediaStoreIdOf(raw: String): String? =
-                raw.substringAfterLast('/').substringBefore('?')
-                    .takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
-            val allItems = nasItems.map { media ->
-                if (media.source == com.liangqing.photos.deck.DeckSource.PHONE_ONLY) {
-                    val matched = p.allImages.firstOrNull { img ->
-                        img.key == media.key ||
-                            media.phoneUris.any { it == img.key } ||
-                            media.phoneUris.any { mediaStoreIdOf(it) == img.id.toString() }
-                    }
-                    if (matched != null) com.liangqing.photos.deck.DeckItem.Local(matched)
-                    else com.liangqing.photos.deck.DeckItem.Nas(media)
-                } else {
-                    com.liangqing.photos.deck.DeckItem.Nas(media)
-                }
-            }
+            // r725/r774：PHONE_ONLY 必须映射成 DeckItem.Local —— 卡片走本机渲染链、下滑归类
+            // 才开（NasDeckScreen 的 enableDownSwipeClassify 只看 Local）。三段兜底匹配
+            // （key → phoneUris → MediaStore 数字 id）的细节随之搬到 DeckScreenCalc.kt。
+            // task: deck-split：映射逻辑搬到 DeckScreenCalc.kt（纯函数，行为不变）。
+            val allItems = nasBacklogToDeckItems(nasItems, p.allImages)
             val batch = p.batchSize.coerceAtLeast(1)
             local.nasDeckItems = allItems.take(batch)
             local.nasDeckQueue = allItems.drop(batch)
@@ -2023,15 +1998,9 @@ private fun DeckScreenContent(p: DeckScreenParams) {
     if (local.showAlbumSelectionSheet) {
         val currentImage = local.currentBatch.getOrNull(local.currentIndex)
         // U6：当前照片已属图集（目录名 ↔ 图集路径末段），列表行上打勾防重复归类
+        // task: deck-split：判定搬到 DeckScreenCalc.kt（纯函数，行为不变）。
         val sheetAlreadyInAlbumIds = remember(currentImage?.bucketDisplayName, p.albumArgs.albums) {
-            val bucket = currentImage?.bucketDisplayName
-            if (bucket.isNullOrEmpty()) {
-                emptySet()
-            } else {
-                p.albumArgs.albums.filter { it.systemAlbumPath?.trimEnd('/')?.substringAfterLast('/') == bucket }
-                    .map { it.id }
-                    .toSet()
-            }
+            albumsContainingBucket(p.albumArgs.albums, currentImage?.bucketDisplayName)
         }
         AlbumSelectionSheet(
             albums = p.albumArgs.albums.filter { !it.isHidden }.toImmutableList(),
