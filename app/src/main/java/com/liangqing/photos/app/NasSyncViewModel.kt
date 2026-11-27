@@ -31,6 +31,7 @@ import com.liangqing.photos.sync.hidingIgnored
 import com.liangqing.photos.sync.hidingQuarantinedNas
 import com.liangqing.photos.sync.restoringQuarantined
 import com.liangqing.photos.sync.restoringQuarantinedNas
+import com.tabula.v3.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -124,6 +125,15 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     /** r663：重复组内容校验结论的持久化（键 = 大小 + 路径 + 修改时间签名）。 */
     private val dupVerdictStore = com.tabula.v3.data.repository.DupVerdictStore(application)
     private val phoneDeleter = MediaStorePhoneDeleter(application.contentResolver)
+
+    /**
+     * task: nas-sync-i18n —— 取一条资源文案。
+     *
+     * 本类是 `AndroidViewModel`：走已有的 Application 拿资源，不新增构造参数
+     * （新增 Context/Application 参数会牵动创建点，见 MainActivity 的 viewModel 工厂）。
+     */
+    private fun ui(@androidx.annotation.StringRes id: Int, vararg args: Any): String =
+        getApplication<Application>().getString(id, *args)
 
     // ===== r200 ④ 后台周期扫描 / ⑥ 执行断点 =====
 
@@ -430,7 +440,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         dupKeptCount = dupKeptSignatures.size
         val removedSizes = groups.map { it.sizeBytes }.toSet()
         nasDuplicateGroups = nasDuplicateGroups.filterNot { it.sizeBytes in removedSizes }
-        dupActionMessage = "已保留 ${groups.size} 组（不再出现在清单里，可在底部撤销）。"
+        dupActionMessage = ui(R.string.nasx_dup_kept_groups, groups.size)
     }
 
     /** 撤销全部「整组保留」：重新按快照分组。 */
@@ -439,7 +449,9 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         dupKeptSignatures = emptySet()
         dupKeptCount = 0
         loadNasDuplicates(force = true)
-        dupActionMessage = "已撤销全部保留。"
+        // task: nas-sync-i18n —— 这一句只是页面内回执（NasDuplicateGroupsScreen 的提示条），
+        // 不走 NasReceiptPolicy.fromLegacyText，改英文不会让回执类型退化。
+        dupActionMessage = ui(R.string.nasx_dup_undo_all)
     }
 
     /** r642：本进程内是否已经盘点过（默认只盘一次，避免每次进图库都读全树快照）。 */
@@ -490,7 +502,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     fun quarantineDuplicateGroup(group: com.tabula.v3.data.repository.NasDuplicatePolicy.Group) {
         val sorted = group.members.map { it.path }.filter { it.isNotBlank() }.distinct().sorted()
         if (sorted.size < 2) {
-            dupActionMessage = "这一组只有一份，没有冗余可隔离。"
+            dupActionMessage = ui(R.string.nasx_dup_single_member)
             return
         }
         quarantineDuplicateVictims(sorted.drop(1), keepHint = sorted.first())
@@ -518,17 +530,17 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     fun quarantineDuplicateWholeGroup(group: com.tabula.v3.data.repository.NasDuplicatePolicy.Group) {
         val paths = group.members.map { it.path }.filter { it.isNotBlank() }.distinct()
         if (paths.isEmpty()) {
-            dupActionMessage = "这一组没有可隔离的文件。"
+            dupActionMessage = ui(R.string.nasx_dup_group_no_victim)
             return
         }
-        quarantineDuplicateVictims(paths, keepHint = null, receiptNote = "整组都不要，一份未留")
+        quarantineDuplicateVictims(paths, keepHint = null, receiptNote = ui(R.string.nasx_dup_note_none_kept))
     }
 
     /** r651：批量「整组都不要」——多选若干组，全部副本一起进隔离区。 */
     fun quarantineDuplicateWholeGroups(groups: List<com.tabula.v3.data.repository.NasDuplicatePolicy.Group>) {
         val paths = com.liangqing.photos.deck.NasDuplicateBatchPlan.allOf(groups)
         if (paths.isEmpty()) return
-        quarantineDuplicateVictims(paths, keepHint = null, receiptNote = "整组都不要，一份未留")
+        quarantineDuplicateVictims(paths, keepHint = null, receiptNote = ui(R.string.nasx_dup_note_none_kept))
     }
 
     private fun quarantineDuplicateVictims(
@@ -538,11 +550,11 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     ) {
         if (dupQuarantineRunning) return
         if (!nasEnabled || !isConnectionConfigured) {
-            dupActionMessage = "NAS 连接还没配好，没法隔离。"
+            dupActionMessage = ui(R.string.nasx_err_not_configured_isolate)
             return
         }
         val root = activeRoot ?: preferences.configuredPhotosRoot() ?: run {
-            dupActionMessage = "NAS 连接还没配好（共享或备份路径为空）。"
+            dupActionMessage = ui(R.string.nasx_err_root_missing)
             return
         }
         val quarantineRoot = preferences.configuredQuarantineRoot()
@@ -563,13 +575,13 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                                 .NasDuplicatePolicy.quarantinePathFor(quarantineRoot, month, root, path)
                             val ensure = client.ensureCollection(destination.parent())
                             if (ensure is com.liangqing.photos.nas.NasOutcome.Failed) {
-                                failures += "$path（建目录失败：${ensure.lastError}）"
+                                failures += ui(R.string.nasx_dup_fail_mkdir, path, ensure.lastError)
                                 return@forEachIndexed
                             }
                             when (val outcome = client.move(NasPath.of(path), destination)) {
                                 is com.liangqing.photos.nas.NasOutcome.Success -> moved += path
                                 is com.liangqing.photos.nas.NasOutcome.Failed ->
-                                    failures += "$path（${outcome.lastError}）"
+                                    failures += ui(R.string.nasx_dup_fail_reason, path, outcome.lastError)
                             }
                         }
                     }
@@ -595,14 +607,15 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             }
             dupActionMessage = when {
                 failures.isEmpty() && moved.isNotEmpty() ->
-                    "已把 ${moved.size} 个副本移入隔离区" + when {
-                        receiptNote != null -> "（$receiptNote）"
-                        keepHint != null -> "（保留 $keepHint）"
-                        else -> "（每组仍留一份）"
-                    } + "，可在隔离区放回。"
-                failures.isEmpty() -> "没有可移动的副本。"
-                else -> "已移 ${moved.size} 个，${failures.size} 个失败（文件可能已被移走）：\n" +
-                    failures.take(3).joinToString("\n") + if (failures.size > 3) "\n…共 ${failures.size} 个失败" else ""
+                    ui(R.string.nasx_dup_moved_head, moved.size) + when {
+                        receiptNote != null -> ui(R.string.nasx_dup_note_wrap, receiptNote)
+                        keepHint != null -> ui(R.string.nasx_dup_note_keep, keepHint)
+                        else -> ui(R.string.nasx_dup_note_one_each)
+                    } + ui(R.string.nasx_dup_moved_tail)
+                failures.isEmpty() -> ui(R.string.nasx_dup_nothing_moved)
+                else -> ui(R.string.nasx_dup_partial_head, moved.size, failures.size) +
+                    failures.take(3).joinToString("\n") +
+                    if (failures.size > 3) ui(R.string.nasx_dup_partial_more, failures.size) else ""
             }
         }
     }
@@ -694,14 +707,14 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     fun verifyDuplicateGroups(groupsToCheck: List<com.tabula.v3.data.repository.NasDuplicatePolicy.Group>? = null) {
         if (dupVerify.running) return
         if (!nasEnabled || !isConnectionConfigured) {
-            dupVerify = dupVerify.copy(note = "NAS 连接还没配好，没法校验内容。")
+            dupVerify = dupVerify.copy(note = ui(R.string.nasx_err_verify_not_configured))
             return
         }
         val targets = (groupsToCheck ?: nasDuplicateGroups)
             .filter { it.members.size >= 2 }
             .distinctBy { it.sizeBytes }
         if (targets.isEmpty()) {
-            dupVerify = DupVerifyState(note = "没有可校验的重复组。")
+            dupVerify = DupVerifyState(note = ui(R.string.nasx_verify_nothing))
             return
         }
         dupVerify = DupVerifyState(running = true, total = targets.size)
@@ -751,9 +764,10 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 dupVerify = DupVerifyState(
                     running = false, done = done, total = targets.size,
                     same = same, differs = differs, unknown = unknown,
-                    note = "已校验 $done 组：首尾抽样一致 $same 组" +
-                        (if (differs > 0) "，内容不同 $differs 组（不是重复，别隔离）" else "") +
-                        (if (unknown > 0) "，$unknown 组拉不到内容（结论未知）" else "") + "。"
+                    note = ui(R.string.nasx_verify_done_head, done, same) +
+                        (if (differs > 0) ui(R.string.nasx_verify_differs, differs) else "") +
+                        (if (unknown > 0) ui(R.string.nasx_verify_unknown, unknown) else "") +
+                        ui(R.string.nasx_note_end)
                 )
             }
         }
@@ -804,18 +818,18 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     fun auditAlignedContent(max: Int = 10) {
         if (alignmentAudit.running) return
         if (!nasEnabled || !isConnectionConfigured) {
-            alignmentAudit = AlignmentAuditUi(note = "NAS 连接还没配好，没法抽查。")
+            alignmentAudit = AlignmentAuditUi(note = ui(R.string.nasx_err_audit_not_configured))
             return
         }
         val observed = proposed?.observed ?: run {
             alignmentAudit = AlignmentAuditUi(
-                note = "需要本届扫描结果才能对——先点「扫描并预览」，再抽查。"
+                note = ui(R.string.nasx_audit_need_proposal)
             )
             return
         }
         val targets = com.liangqing.photos.sync.AlignmentAudit.targets(observed, max)
         if (targets.isEmpty()) {
-            alignmentAudit = AlignmentAuditUi(note = "没有两侧都有的条目可抽查。")
+            alignmentAudit = AlignmentAuditUi(note = ui(R.string.nasx_audit_nothing))
             return
         }
         alignmentAudit = AlignmentAuditUi(running = true, total = targets.size)
@@ -874,9 +888,10 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                     running = false, done = done, total = targets.size,
                     same = same, differs = differs, unknown = unknown,
                     suspects = suspects.toList(),
-                    note = "已抽查 $done 组：首尾抽样一致 $same 组" +
-                        (if (differs > 0) "，$differs 组疑似不同（同名同大小但不是同一张，已列在下方）" else "") +
-                        (if (unknown > 0) "，$unknown 组拉不到内容（结论未知）" else "") + "。"
+                    note = ui(R.string.nasx_audit_done_head, done, same) +
+                        (if (differs > 0) ui(R.string.nasx_audit_differs, differs) else "") +
+                        (if (unknown > 0) ui(R.string.nasx_verify_unknown, unknown) else "") +
+                        ui(R.string.nasx_note_end)
                 )
             }
         }
@@ -901,7 +916,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      * 以前全是静默 return —— 按钮可点、点了没反应。现在明确告诉用户先扫一次。
      */
     private fun requireProposal(): ProposedSync? = proposed ?: run {
-        state = failedState("现在只有上次的缓存清单，没有本轮扫描结果。请先点「扫描并预览」，再执行。")
+        state = failedState(ui(R.string.nasx_err_need_scan_first))
         null
     }
 
@@ -1065,7 +1080,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             val outcome = withContext(Dispatchers.IO) { phoneDeleter.moveToTrash(uris) }
             when (outcome) {
                 is PhoneDeletion.NeedsUserConsent -> phoneOnlyAwaitingConsent = uris.size
-                is PhoneDeletion.Failed -> state = failedState("移入回收站失败：${outcome.reason}")
+                is PhoneDeletion.Failed -> state = failedState(ui(R.string.nasx_err_trash_failed, outcome.reason))
                 is PhoneDeletion.Done -> phoneOnlyAwaitingConsent = 0
             }
         }
@@ -1281,7 +1296,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 // r594：跳过的项必须说出来。以前只写 logcat（dropped=N），界面看着就是
                 // 「点了隔离，结果数字没变」——用户没法判断是失败还是本来就没了。
                 resumeSkippedNote = if (plan.skipped.isEmpty()) null
-                else "另有 ${plan.skipped.size} 项已不在 NAS 上（多半已被处理过），已跳过。"
+                else ui(R.string.nasx_resume_skipped, plan.skipped.size)
                 android.util.Log.i(
                     "LqAutoResume",
                     "resumed=${plan.run.size} skipped=${plan.skipped.size}"
@@ -1290,7 +1305,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                     cleanBacklog(plan.run)
                 } else {
                     lastActionOutcome = NasActionOutcome.Rejected(
-                        resumeSkippedNote ?: "补扫后这份清单里没有可隔离的项了。"
+                        resumeSkippedNote ?: ui(R.string.nasx_resume_nothing_left)
                     )
                 }
             }
@@ -1422,7 +1437,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     fun cleanBacklog(selectedNasIdentities: Set<String> = emptySet()) {
         // 已经在跑就不要再排一次队：搬家是不可逆的，连点两下不该搬两遍。
         if (state is SyncUiState.Scanning) {
-            reject(NasIsolationFeedback.SCANNING); return
+            reject(ui(NasIsolationFeedback.SCANNING)); return
         }
         val proposal = proposed
         if (proposal == null) {
@@ -1438,20 +1453,20 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             if (selectedNasIdentities.isNotEmpty()) {
                 pendingAutoIsolate = selectedNasIdentities
                 autoIsolateQueued = selectedNasIdentities.size
-                state = failedState(NasIsolationFeedback.NO_PROPOSAL)
-                reject(NasIsolationFeedback.NO_PROPOSAL_QUEUED)
+                state = failedState(ui(NasIsolationFeedback.NO_PROPOSAL))
+                reject(ui(NasIsolationFeedback.NO_PROPOSAL_QUEUED))
                 scanAndPlanInternal(prune = true)
                 return
             }
-            state = failedState(NasIsolationFeedback.NO_PROPOSAL)
-            reject(NasIsolationFeedback.NO_PROPOSAL)
+            state = failedState(ui(NasIsolationFeedback.NO_PROPOSAL))
+            reject(ui(NasIsolationFeedback.NO_PROPOSAL))
             return
         }
-        val root = activeRoot ?: run { reject(NasIsolationFeedback.NO_ROOT); return }
+        val root = activeRoot ?: run { reject(ui(NasIsolationFeedback.NO_ROOT)); return }
         if (!proposal.backlog.canCleanUp) {
             reject(
                 NasIsolationFeedback.blockedByScan(proposal.backlog.block, proposal.backlog)
-                    ?: NasIsolationFeedback.EMPTY_BACKLOG
+                    ?: ui(NasIsolationFeedback.EMPTY_BACKLOG)
             )
             return
         }
@@ -1459,7 +1474,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         if (selectedNasIdentities.isNotEmpty() &&
             selectedNasIdentities.none { key -> proposal.backlog.nasOnly.any { it.identity.key == key } }
         ) {
-            reject(NasIsolationFeedback.NOT_IN_BACKLOG); return
+            reject(ui(NasIsolationFeedback.NOT_IN_BACKLOG)); return
         }
 
         // r310：emptySet 沿用旧行为（搬全部 NAS 独有）；先把这批身份记下来供展示态摘除。
@@ -1488,7 +1503,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                     // NonCancellable 才能真正执行（否则摘除静默失败 → 幽灵条目）。
                     kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
                         lastActionOutcome = NasActionOutcome.Done(
-                            message = "已取消：本次已隔离 ${cleanCompletedKeys.size} 项，剩余仍在清单里。",
+                            message = ui(R.string.nasx_clean_cancelled_done, cleanCompletedKeys.size),
                             keys = cleanCompletedKeys.toSet()
                         )
                         cleanProgress = null
@@ -1497,7 +1512,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                         if (cleanCompletedKeys.isNotEmpty()) {
                             applyPartialClean(proposal, cleanCompletedKeys.toSet())
                         } else {
-                            state = failedState("已取消，本次没有隔离任何项")
+                            state = failedState(ui(R.string.nasx_clean_cancelled_none))
                         }
                     }
                     throw e
@@ -1584,8 +1599,8 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             if (!done) {
                 val reason = (state as? SyncUiState.Failed)?.message
                 lastActionOutcome = NasActionOutcome.Rejected(
-                    reason?.takeIf { it.isNotBlank() }?.let { "隔离没成功：$it" }
-                        ?: NasIsolationFeedback.FAILED_GENERIC
+                    reason?.takeIf { it.isNotBlank() }?.let { ui(R.string.nasx_clean_failed_with_reason, it) }
+                        ?: ui(NasIsolationFeedback.FAILED_GENERIC)
                 )
             }
         }
@@ -1679,12 +1694,12 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      * 返回 null = 成功；非空 = 失败原因。
      */
     private suspend fun quarantineNasDirect(item: com.liangqing.photos.deck.DeckMedia): String? {
-        if (!nasEnabled || !isConnectionConfigured) return "NAS 连接还没配好，没法隔离。"
+        if (!nasEnabled || !isConnectionConfigured) return ui(R.string.nasx_err_not_configured_isolate)
         val root = activeRoot ?: preferences.configuredPhotosRoot()
-            ?: return "NAS 连接还没配好（共享或备份路径为空）。"
+            ?: return ui(R.string.nasx_err_root_missing)
         val quarantineRoot = preferences.configuredQuarantineRoot()
             ?: root.child(NasPreferences.LEGACY_QUARANTINE_DIR_NAME)
-        val path = item.nasPaths.firstOrNull() ?: return "这一项没有 NAS 路径，没法隔离。"
+        val path = item.nasPaths.firstOrNull() ?: return ui(R.string.nasx_err_no_nas_path)
         val stateBefore = state
         var failure: String? = null
         try {
@@ -1696,7 +1711,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                         .NasDuplicatePolicy.quarantinePathFor(quarantineRoot, month, root, path)
                     val ensure = client.ensureCollection(destination.parent())
                     if (ensure is com.liangqing.photos.nas.NasOutcome.Failed) {
-                        failure = "建目录失败：${ensure.lastError}"
+                        failure = ui(R.string.nasx_err_mkdir_failed, ensure.lastError)
                         return@withContext
                     }
                     when (val outcome = client.move(com.liangqing.photos.nas.NasPath.of(path), destination)) {
@@ -2066,8 +2081,8 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      * 返回 null = 成功；非空 = 失败原因。
      */
     private suspend fun deleteQuarantinedNas(item: com.liangqing.photos.deck.DeckMedia): String? {
-        if (!nasEnabled || !isConnectionConfigured) return "NAS 连接还没配好，没法删除。"
-        val path = item.primaryNasPath ?: return "这一项没有隔离区路径。"
+        if (!nasEnabled || !isConnectionConfigured) return ui(R.string.nasx_err_not_configured_delete)
+        val path = item.primaryNasPath ?: return ui(R.string.nasx_err_no_quarantine_path)
         val stateBefore = state
         var failure: String? = null
         try {
@@ -2095,9 +2110,9 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     suspend fun restoreFromDeckQuarantine(item: com.liangqing.photos.deck.DeckMedia): DeckDisposeOutcome =
         withContext(Dispatchers.IO) {
             val restorePath = item.restorePath
-                ?: return@withContext DeckDisposeOutcome(ok = false, message = "这一项不知道原路径，无法放回。")
+                ?: return@withContext DeckDisposeOutcome(ok = false, message = ui(R.string.nasx_err_no_origin_path))
             val photosRoot = preferences.configuredPhotosRoot()
-                ?: return@withContext DeckDisposeOutcome(ok = false, message = "NAS 连接没配好，无法放回。")
+                ?: return@withContext DeckDisposeOutcome(ok = false, message = ui(R.string.nasx_err_not_configured_restore))
             val client = WebDavNasClient(
                 WebDavConfig(preferences.endpoint, preferences.username, preferences.password)
             )
@@ -2106,7 +2121,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                     ?: photosRoot.child(NasPreferences.LEGACY_QUARANTINE_DIR_NAME)
                 val repository = com.liangqing.photos.nas.QuarantineRepository(client, photosRoot, quarantineRoot)
                 val quarantined = com.liangqing.photos.nas.QuarantinedItem(
-                    path = NasPath.of(item.primaryNasPath ?: return@withContext DeckDisposeOutcome(false, "这一项没有隔离区路径。")),
+                    path = NasPath.of(item.primaryNasPath ?: return@withContext DeckDisposeOutcome(false, ui(R.string.nasx_err_no_quarantine_path))),
                     originalPath = NasPath.of(restorePath),
                     month = "",
                     displayName = item.displayName,
@@ -2129,18 +2144,22 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                         val added = mergeRestoredPaths(client, listOf(restorePath))
                         android.util.Log.i("LqQuarantine", "deck restore merge by path: +$added")
                         if (added == 0) repairBacklogFromDisk()
-                        DeckDisposeOutcome(ok = true, message = "已放回原位。")
+                        DeckDisposeOutcome(ok = true, message = ui(R.string.nasx_restore_ok))
                     }
                     is com.liangqing.photos.nas.NasOutcome.Failed ->
-                        DeckDisposeOutcome(ok = false, message = "放回失败：${outcome.lastError}（已放回牌堆，可重试）。")
+                        DeckDisposeOutcome(ok = false, message = ui(R.string.nasx_restore_failed, outcome.lastError))
                 }
             } catch (e: Exception) {
-                DeckDisposeOutcome(ok = false, message = "放回失败：${e.message ?: e.javaClass.simpleName}")
+                DeckDisposeOutcome(ok = false, message = ui(R.string.nasx_restore_failed_plain, e.message ?: e.javaClass.simpleName))
             } finally {
                 runCatching { client.close() }
             }
         }
 
+    // task: nas-sync-i18n —— 本函数里三处「已把 NAS 那份移入隔离区，可在隔离区里还原。」**有意不迁**：
+    // 这句含「移入隔离区」，NasDeckScreen 会把它交给 NasReceiptPolicy.fromLegacyText 判成
+    // QUARANTINED（6s + 撤销按钮）；改英文会退化成 OTHER，撤销入口消失。
+    // 要迁必须先让 DeckDisposeOutcome 显式带 kind（NasDeckScreen/回执策略，不在本 lane 白名单）。
     suspend fun disposeFromDeck(item: com.liangqing.photos.deck.DeckMedia): DeckDisposeOutcome =
         withContext(Dispatchers.IO) {
             when (com.liangqing.photos.deck.DeckDisposal.actionFor(item.source)) {
@@ -2157,7 +2176,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                         if (!inList) {
                             return@withContext DeckDisposeOutcome(
                                 ok = false,
-                                message = "这一项不在当前清单里，可能已经被处理过。"
+                                message = ui(R.string.nasx_err_not_in_backlog_cached)
                             )
                         }
                         val failure = quarantineNasDirect(item)
@@ -2167,7 +2186,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                                 message = "已把 NAS 那份移入隔离区，可在隔离区里还原。"
                             )
                         } else {
-                            DeckDisposeOutcome(ok = false, message = "隔离失败：$failure（已放回牌堆，可重试）。")
+                            DeckDisposeOutcome(ok = false, message = ui(R.string.nasx_dispose_isolate_failed, failure))
                         }
                     }
                     val inConclusion = current.backlog.nasOnly.any { it.identity.key == item.key } ||
@@ -2175,7 +2194,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                     if (!inConclusion) {
                         return@withContext DeckDisposeOutcome(
                             ok = false,
-                            message = "这一项不在本轮清单里，可能已经被处理过。"
+                            message = ui(R.string.nasx_err_not_in_backlog_round)
                         )
                     }
                     // 大小不同组不在 cleanBacklog 的 nasOnly 口径里 —— 走单份直搬。
@@ -2187,7 +2206,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                                 message = "已把 NAS 那份移入隔离区，可在隔离区里还原。"
                             )
                         } else {
-                            DeckDisposeOutcome(ok = false, message = "隔离失败：$failure（已放回牌堆，可重试）。")
+                            DeckDisposeOutcome(ok = false, message = ui(R.string.nasx_dispose_isolate_failed, failure))
                         }
                     }
                     cleanBacklog(setOf(item.key))
@@ -2198,15 +2217,15 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 }
                 com.liangqing.photos.deck.DisposalAction.TRASH_PHONE -> {
                     deletePhoneOnly(item.phoneUris)
-                    DeckDisposeOutcome(ok = true, message = "已提交移入回收站（系统会再确认一次）。")
+                    DeckDisposeOutcome(ok = true, message = ui(R.string.nasx_trash_submitted))
                 }
                 com.liangqing.photos.deck.DisposalAction.DELETE_QUARANTINE -> {
                     // r665：彻底删除（界面已二次确认）；失败放回牌堆可重试。
                     val failure = deleteQuarantinedNas(item)
                     if (failure == null) {
-                        DeckDisposeOutcome(ok = true, message = "已从 NAS 彻底删除，不可恢复。")
+                        DeckDisposeOutcome(ok = true, message = ui(R.string.nasx_delete_permanent_ok))
                     } else {
-                        DeckDisposeOutcome(ok = false, message = "删除失败：$failure（已放回牌堆，可重试）。")
+                        DeckDisposeOutcome(ok = false, message = ui(R.string.nasx_delete_failed, failure.orEmpty()))
                     }
                 }
             }
@@ -2358,12 +2377,12 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     fun pruneMissingNasEntries(silent: Boolean = false) {
         if (pruneProgress.running) return
         val report = currentBacklog ?: run {
-            lastActionOutcome = NasActionOutcome.Rejected("还没有清单可核对，先扫描一次。")
+            lastActionOutcome = NasActionOutcome.Rejected(ui(R.string.nasx_prune_need_backlog))
             return
         }
         val items = report.nasOnly
         if (items.isEmpty()) {
-            lastActionOutcome = NasActionOutcome.Rejected("这份清单里没有 NAS 独有项可核对。")
+            lastActionOutcome = NasActionOutcome.Rejected(ui(R.string.nasx_prune_nothing))
             return
         }
         // r487：核对只需要「配置的备份根」，不需要本轮扫描结论。
@@ -2371,13 +2390,13 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         // 直接拿它会让按钮一按就回「连接没配好」——真机实测踩到。
         val root = activeRoot ?: preferences.configuredPhotosRoot() ?: run {
             lastActionOutcome = NasActionOutcome.Rejected(
-                "NAS 连接还没配好（共享或备份路径为空），没法核对。"
+                ui(R.string.nasx_prune_not_configured)
             )
             return
         }
         val dirs = NasStaleEntries.directoriesOf(items)
         if (dirs.isEmpty()) {
-            lastActionOutcome = NasActionOutcome.Rejected("清单条目缺少可用路径，没法核对。")
+            lastActionOutcome = NasActionOutcome.Rejected(ui(R.string.nasx_prune_no_paths))
             return
         }
         val stateBefore = state
@@ -2521,7 +2540,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         }.shuffled().take(sampleSize)
         if (candidates.isEmpty()) {
             tailProbe = TailProbeState(
-                note = "没有需要测的项：命名规则已经认出全部实况，或没有够大的 jpg/jpeg 可测。"
+                note = ui(R.string.nasx_probe_nothing)
             )
             return
         }
@@ -2562,10 +2581,11 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             )
             tailProbe = tailProbe.copy(
                 running = false,
-                note = "测了 ${done} 项，命中 ${hits} 项" +
-                    (if (failed > 0) "，$failed 项拉不到（不计入结论）" else "") +
-                    "。已入库 $stored 条" +
-                    if (stored < results.size) "（少于本轮测出的 ${results.size} 条：结论没写进去，重启后要重测）" else "。"
+                note = ui(R.string.nasx_probe_head, done, hits) +
+                    (if (failed > 0) ui(R.string.nasx_probe_failed, failed) else "") +
+                    ui(R.string.nasx_probe_stored, stored) +
+                    if (stored < results.size) ui(R.string.nasx_probe_partial, results.size)
+                    else ui(R.string.nasx_note_end)
             )
         }
     }
@@ -2620,7 +2640,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             val touched = endpoint.isNotBlank() || username.isNotBlank() ||
                 password.isNotBlank() || shareName.isNotBlank()
             connectionStatus = if (touched) {
-                ConnectionStatus.Failed("地址、账号、密码、共享名还没填全", null)
+                ConnectionStatus.Failed(ui(R.string.nasx_err_conn_missing_fields), null)
             } else {
                 ConnectionStatus.Unknown
             }
@@ -2638,7 +2658,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             } catch (e: Exception) {
                 connectionStatus = ConnectionStatus.Failed(
                     reason = e.message ?: e.javaClass.simpleName,
-                    hint = "连不上服务端：确认地址和端口（如 http://192.168.x.x:5005）以及手机是否在同一网络。"
+                    hint = ui(R.string.nasx_err_conn_unreachable)
                 )
             } finally {
                 runCatching { client.close() }

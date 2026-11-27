@@ -45,16 +45,17 @@ class TabulaWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
-        // 有趣的提示语列表
-        private val MOTIVATIONAL_MESSAGES = listOf(
-            "给相册做个健美操 💪",
-            "清理一下，心情更好 ✨",
-            "腾出空间，迎接新照片 📸",
-            "整理一下，找照片更快 🔍",
-            "让相册焕然一新 🌟",
-            "来场照片马拉松 🏃",
-            "碎片时间，整理相册 ⏰",
-            "今天也要元气满满 🌈"
+        // 有趣的提示语列表（task: grouping-onboarding-widget-i18n）
+        // 只存资源 id：RemoteViews 的文字在有 Context 的地方取，语言跟随启动器 locale。
+        private val MOTIVATIONAL_MESSAGES = intArrayOf(
+            R.string.widget_motivational_1,
+            R.string.widget_motivational_2,
+            R.string.widget_motivational_3,
+            R.string.widget_motivational_4,
+            R.string.widget_motivational_5,
+            R.string.widget_motivational_6,
+            R.string.widget_motivational_7,
+            R.string.widget_motivational_8
         )
 
         /**
@@ -89,16 +90,20 @@ class TabulaWidgetProvider : AppWidgetProvider() {
                     val (description, cta) = when {
                         hasNewImages -> {
                             val newCount = imageCount - lastKnownCount
-                            "新增 $newCount 张照片" to "快来整理一下 📸"
+                            context.getString(R.string.widget_desc_new, newCount) to
+                                context.getString(R.string.widget_cta_new)
                         }
                         imageCount == 0 -> {
-                            "相册空空如也" to "拍些照片吧 📷"
+                            context.getString(R.string.widget_desc_empty) to
+                                context.getString(R.string.widget_cta_empty)
                         }
                         imageCount < 100 -> {
-                            "张照片" to "相册很整洁 ✨"
+                            context.getString(R.string.widget_desc_photos) to
+                                context.getString(R.string.widget_cta_tidy)
                         }
                         else -> {
-                            "张照片等待整理" to MOTIVATIONAL_MESSAGES.random()
+                            context.getString(R.string.widget_desc_pending) to
+                                context.getString(MOTIVATIONAL_MESSAGES.random())
                         }
                     }
                     

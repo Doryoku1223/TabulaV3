@@ -1,5 +1,7 @@
 package com.tabula.v3.ui.screens
 
+import androidx.annotation.StringRes
+import com.tabula.v3.R
 import com.tabula.v3.data.model.ImageFile
 
 /** 相册宫格里的一格：照片本身，或一个时间分组标题（r179 任务F）。 */
@@ -29,14 +31,25 @@ sealed interface GalleryCell {
  */
 object GalleryGrouping {
 
-    enum class Period(val label: String) {
-        NONE("无"), DAY("按天"), MONTH("按月"), YEAR("按年"),
+    /**
+     * task: grouping-onboarding-widget-i18n —— 分组档位。
+     *
+     * [labelRes] 是界面文案的唯一来源（中英资源见 `strings_misc.xml`）。
+     * [label] 是加法式迁移的过渡字段：它的消费点（`AlbumViewScreen.kt`、`CollectionScreen.kt`）
+     * 都不在本次白名单内，直接删会打断编译，故暂留原字面量；待这两个文件放开后
+     * 把调用点切到 `stringResource(period.labelRes)` 并删掉 [label]。
+     */
+    enum class Period(val label: String, @StringRes val labelRes: Int) {
+        NONE("无", R.string.grouping_none),
+        DAY("按天", R.string.grouping_day),
+        MONTH("按月", R.string.grouping_month),
+        YEAR("按年", R.string.grouping_year),
         // r536（用户勾选）：四清单按文件夹分组——NAS 备份的 relativePath 前两段
         // （folderTail）是文件管理的自然单元，比按月份更贴近「找某文件夹的照片」。
-        FOLDER("按文件夹"),
+        FOLDER("按文件夹", R.string.grouping_folder),
         // r590（用户拍板）：手机图集按地点分组——标签由地点索引外部提供（城市+区县），
         // 只挂在「元数据里显示地点」开关后面；NAS 四清单无 EXIF GPS，不接这一档。
-        PLACE("按地点")
+        PLACE("按地点", R.string.grouping_place)
     }
 
     fun cells(

@@ -1,5 +1,6 @@
 package com.liangqing.photos.ui
 
+import com.tabula.v3.R
 import com.tabula.v3.data.model.MediaFilter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -217,15 +218,15 @@ class CollectionFiltersTest {
 
     /**
      * r239 引入：时长筛的四档必须显示中文 label（当年 FilterChipMenu 的 optionLabel 漏了分支，
-     * 界面出现 ALL / OVER_30S / ... 枚举名）。r292 起 FilterDockSheet 直接读枚举自身的
-     * `label` 属性渲染——分支漏配在结构上不可能了，但 label 本身仍值得钉住：
-     * 谁改枚举名 / 改回英文，这条会红。
+     * 界面出现 ALL / OVER_30S / ... 枚举名）。
+     * task: collection-enum-finalize —— 枚举上的 `label: String` 已删，改钉 labelRes 指向的键：
+     * 谁把某一档接到别的字符串（或漏配成同一键）这里会红；文案本身由 values-en 的翻译对齐保证。
      */
     @Test
     fun durationBucketOptionLabelsAreChinese() {
-        assertEquals("不限", DurationBucket.ALL.label)
-        assertEquals("30 秒以上", DurationBucket.OVER_30S.label)
-        assertEquals("1 分钟以上", DurationBucket.OVER_1MIN.label)
-        assertEquals("5 分钟以上", DurationBucket.OVER_5MIN.label)
+        assertEquals(R.string.cs_filter_any, DurationBucket.ALL.labelRes)
+        assertEquals(R.string.cs_duration_30s, DurationBucket.OVER_30S.labelRes)
+        assertEquals(R.string.cs_duration_1min, DurationBucket.OVER_1MIN.labelRes)
+        assertEquals(R.string.cs_duration_5min, DurationBucket.OVER_5MIN.labelRes)
     }
 }

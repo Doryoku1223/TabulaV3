@@ -200,4 +200,90 @@
     <string name="nas_sync_audit_detail">抽样取每侧首尾各 256 KB 算 SHA-256，只提示、不删不移；一份身份在 NAS 上多副本的优先查。</string>
     <string name="nas_sync_audit_suspect">疑似不同：%1$s（NAS %2$d 份 / 手机 %3$d 份）</string>
     <string name="nas_sync_audit_more_suspects">另有 %1$d 组疑似不同未列出。</string>
+
+    <!-- 隔离闸门（NasIsolationFeedback 常量）。task: nas-sync-i18n -->
+    <string name="nasx_isolation_scanning">正在扫描或处理上一批，等这一轮结束再隔离。</string>
+    <string name="nasx_isolation_no_proposal">现在只有上次的缓存清单，没法隔离。请下拉刷新或点「重新扫描」再执行。</string>
+    <string name="nasx_isolation_no_proposal_queued">这份清单来自缓存，已开始重新对齐；扫完会自动隔离你选的这些项，不用再点一次。</string>
+    <string name="nasx_isolation_no_root">NAS 连接还没配好（共享或备份路径为空），没法隔离。</string>
+    <string name="nasx_isolation_empty_backlog">这份清单里已经没有可隔离的项了。</string>
+    <string name="nasx_isolation_not_in_backlog">这一项不在本轮清单里，可能已经被处理过。</string>
+    <string name="nasx_isolation_failed_generic">隔离没有成功，请重新扫描确认 NAS 上的实际状态。</string>
+
+    <!-- 重复组处置回执 -->
+    <string name="nasx_dup_kept_groups">已保留 %1$d 组（不再出现在清单里，可在底部撤销）。</string>
+    <string name="nasx_dup_undo_all">已撤销全部保留。</string>
+    <string name="nasx_dup_single_member">这一组只有一份，没有冗余可隔离。</string>
+    <string name="nasx_dup_group_no_victim">这一组没有可隔离的文件。</string>
+    <string name="nasx_dup_note_none_kept">整组都不要，一份未留</string>
+    <string name="nasx_dup_note_wrap">（%1$s）</string>
+    <string name="nasx_note_end">。</string>
+    <string name="nasx_dup_fail_mkdir">%1$s（建目录失败：%2$s）</string>
+    <string name="nasx_dup_fail_reason">%1$s（%2$s）</string>
+    <string name="nasx_dup_moved_head">已把 %1$d 个副本移入隔离区</string>
+    <string name="nasx_dup_note_keep">（保留 %1$s）</string>
+    <string name="nasx_dup_note_one_each">（每组仍留一份）</string>
+    <string name="nasx_dup_moved_tail">，可在隔离区放回。</string>
+    <string name="nasx_dup_nothing_moved">没有可移动的副本。</string>
+    <string name="nasx_dup_partial_head">已移 %1$d 个，%2$d 个失败（文件可能已被移走）：\n</string>
+    <string name="nasx_dup_partial_more">\n…共 %1$d 个失败</string>
+
+    <!-- 内容校验与对齐抽查 -->
+    <string name="nasx_err_verify_not_configured">NAS 连接还没配好，没法校验内容。</string>
+    <string name="nasx_verify_nothing">没有可校验的重复组。</string>
+    <string name="nasx_verify_done_head">已校验 %1$d 组：首尾抽样一致 %2$d 组</string>
+    <string name="nasx_verify_differs">，内容不同 %1$d 组（不是重复，别隔离）</string>
+    <string name="nasx_verify_unknown">，%1$d 组拉不到内容（结论未知）</string>
+    <string name="nasx_err_audit_not_configured">NAS 连接还没配好，没法抽查。</string>
+    <string name="nasx_audit_need_proposal">需要本届扫描结果才能对——先点「扫描并预览」，再抽查。</string>
+    <string name="nasx_audit_nothing">没有两侧都有的条目可抽查。</string>
+    <string name="nasx_audit_done_head">已抽查 %1$d 组：首尾抽样一致 %2$d 组</string>
+    <string name="nasx_audit_differs">，%1$d 组疑似不同（同名同大小但不是同一张，已列在下方）</string>
+
+    <!-- 扫描 / 隔离执行 -->
+    <string name="nasx_err_need_scan_first">现在只有上次的缓存清单，没有本轮扫描结果。请先点「扫描并预览」，再执行。</string>
+    <string name="nasx_resume_skipped">另有 %1$d 项已不在 NAS 上（多半已被处理过），已跳过。</string>
+    <string name="nasx_resume_nothing_left">补扫后这份清单里没有可隔离的项了。</string>
+    <string name="nasx_clean_cancelled_done">已取消：本次已隔离 %1$d 项，剩余仍在清单里。</string>
+    <string name="nasx_clean_cancelled_none">已取消，本次没有隔离任何项</string>
+    <string name="nasx_clean_failed_with_reason">隔离没成功：%1$s</string>
+
+    <!-- 连接与路径前置条件 -->
+    <string name="nasx_err_not_configured_isolate">NAS 连接还没配好，没法隔离。</string>
+    <string name="nasx_err_root_missing">NAS 连接还没配好（共享或备份路径为空）。</string>
+    <string name="nasx_err_no_nas_path">这一项没有 NAS 路径，没法隔离。</string>
+    <string name="nasx_err_mkdir_failed">建目录失败：%1$s</string>
+    <string name="nasx_err_trash_failed">移入回收站失败：%1$s</string>
+
+    <!-- 牌堆处置回执（隔离区 / 删除 / 回收站） -->
+    <string name="nasx_err_not_configured_delete">NAS 连接还没配好，没法删除。</string>
+    <string name="nasx_err_no_quarantine_path">这一项没有隔离区路径。</string>
+    <string name="nasx_err_no_origin_path">这一项不知道原路径，无法放回。</string>
+    <string name="nasx_err_not_configured_restore">NAS 连接没配好，无法放回。</string>
+    <string name="nasx_restore_ok">已放回原位。</string>
+    <string name="nasx_restore_failed">放回失败：%1$s（已放回牌堆，可重试）。</string>
+    <string name="nasx_restore_failed_plain">放回失败：%1$s</string>
+    <string name="nasx_err_not_in_backlog_cached">这一项不在当前清单里，可能已经被处理过。</string>
+    <string name="nasx_err_not_in_backlog_round">这一项不在本轮清单里，可能已经被处理过。</string>
+    <string name="nasx_dispose_isolate_failed">隔离失败：%1$s（已放回牌堆，可重试）。</string>
+    <string name="nasx_trash_submitted">已提交移入回收站（系统会再确认一次）。</string>
+    <string name="nasx_delete_permanent_ok">已从 NAS 彻底删除，不可恢复。</string>
+    <string name="nasx_delete_failed">删除失败：%1$s（已放回牌堆，可重试）。</string>
+
+    <!-- 幽灵条目核对 -->
+    <string name="nasx_prune_need_backlog">还没有清单可核对，先扫描一次。</string>
+    <string name="nasx_prune_nothing">这份清单里没有 NAS 独有项可核对。</string>
+    <string name="nasx_prune_not_configured">NAS 连接还没配好（共享或备份路径为空），没法核对。</string>
+    <string name="nasx_prune_no_paths">清单条目缺少可用路径，没法核对。</string>
+
+    <!-- 内容探针 -->
+    <string name="nasx_probe_nothing">没有需要测的项：命名规则已经认出全部实况，或没有够大的 jpg/jpeg 可测。</string>
+    <string name="nasx_probe_head">测了 %1$d 项，命中 %2$d 项</string>
+    <string name="nasx_probe_failed">，%1$d 项拉不到（不计入结论）</string>
+    <string name="nasx_probe_stored">。已入库 %1$d 条</string>
+    <string name="nasx_probe_partial">（少于本轮测出的 %1$d 条：结论没写进去，重启后要重测）</string>
+
+    <!-- 连接自检 -->
+    <string name="nasx_err_conn_missing_fields">地址、账号、密码、共享名还没填全</string>
+    <string name="nasx_err_conn_unreachable">连不上服务端：确认地址和端口（如 http://192.168.x.x:5005）以及手机是否在同一网络。</string>
 </resources>

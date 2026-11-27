@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- task: grouping-onboarding-widget-i18n —— 英文，键序与 values/strings_misc.xml 一致。 -->
+<resources>
+    <!-- 图库「分组」下拉（GalleryGrouping.Period） -->
+    <string name="grouping_none">Off</string>
+    <string name="grouping_day">By day</string>
+    <string name="grouping_month">By month</string>
+    <string name="grouping_year">By year</string>
+    <string name="grouping_folder">By folder</string>
+    <string name="grouping_place">By place</string>
+
+    <!-- 首次使用引导弹窗（OnboardingDialog） -->
+    <string name="ob_logo_content_desc">Cull</string>
+    <string name="ob_welcome_title">Welcome to Cull</string>
+    <string name="ob_welcome_subtitle">Making photo cleanup simple and fun</string>
+    <string name="ob_gesture_title">Simple gestures, efficient sorting</string>
+    <string name="ob_gesture_up">Flag</string>
+    <string name="ob_gesture_down">Sort</string>
+    <string name="ob_gesture_left">Next</string>
+    <string name="ob_gesture_right">Previous</string>
+    <string name="ob_gesture_hint">Swipe the card to sort photos quickly</string>
+    <string name="ob_ready_title">Ready to start?</string>
+    <string name="ob_ready_subtitle">Let\'s tidy up your album together!</string>
+    <string name="ob_start_button">Start sorting</string>
+
+    <!-- 桌面小组件（TabulaWidgetProvider） -->
+    <string name="widget_desc_new">%1$d new photos</string>
+    <string name="widget_cta_new">Time to sort 📸</string>
+    <string name="widget_desc_empty">Your album is empty</string>
+    <string name="widget_cta_empty">Take some photos 📷</string>
+    <string name="widget_desc_photos">photos</string>
+    <string name="widget_cta_tidy">Album looks tidy ✨</string>
+    <string name="widget_desc_pending">photos waiting to be sorted</string>
+    <string name="widget_motivational_1">Give your album a workout 💪</string>
+    <string name="widget_motivational_2">A little cleanup lifts the mood ✨</string>
+    <string name="widget_motivational_3">Make room for new photos 📸</string>
+    <string name="widget_motivational_4">Sort once, find faster 🔍</string>
+    <string name="widget_motivational_5">Give your album a fresh look 🌟</string>
+    <string name="widget_motivational_6">Time for a photo marathon 🏃</string>
+    <string name="widget_motivational_7">Sort a few in your spare minutes ⏰</string>
+    <string name="widget_motivational_8">Full of energy today 🌈</string>
+</resources>

@@ -1284,23 +1284,23 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                 ) { i -> local.filter = local.filter.copy(kind = MediaFilter.entries[i]) },
                 FilterSectionSpec(
                     label = stringResource(R.string.gallery_filter_label_size),
-                    optionLabels = SizeBucket.entries.map { it.label },
-                    selectedLabel = local.filter.size.label
+                    optionLabels = SizeBucket.entries.map { stringResource(it.labelRes) },
+                    selectedLabel = stringResource(local.filter.size.labelRes)
                 ) { i -> local.filter = local.filter.copy(size = SizeBucket.entries[i]) },
                 FilterSectionSpec(
                     label = stringResource(R.string.gallery_filter_label_duration),
-                    optionLabels = DurationBucket.entries.map { it.label },
-                    selectedLabel = local.filter.duration.label
+                    optionLabels = DurationBucket.entries.map { stringResource(it.labelRes) },
+                    selectedLabel = stringResource(local.filter.duration.labelRes)
                 ) { i -> local.filter = local.filter.copy(duration = DurationBucket.entries[i]) },
                 FilterSectionSpec(
                     label = stringResource(R.string.gallery_filter_label_time),
                     // 时间轴「只看这月」也挂在这一维度下：选中项显示月份，点「不限」连月份一起清。
                     optionLabels = if (onlyMonthLabel != null) {
-                        listOf(onlyMonthLabel) + TimeBucket.entries.map { b -> b.label }
+                        listOf(onlyMonthLabel) + TimeBucket.entries.map { b -> stringResource(b.labelRes) }
                     } else {
-                        TimeBucket.entries.map { it.label }
+                        TimeBucket.entries.map { stringResource(it.labelRes) }
                     },
-                    selectedLabel = onlyMonthLabel ?: local.filter.time.label
+                    selectedLabel = onlyMonthLabel ?: stringResource(local.filter.time.labelRes)
                 ) { i ->
                     val activeMonth = local.timelineMonth
                     if (activeMonth != null) {
@@ -1315,8 +1315,8 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                 yearFilterSection(dockYears, local.filter.year) { y -> local.filter = local.filter.copy(year = y) },
                 FilterSectionSpec(
                     label = stringResource(R.string.gallery_filter_label_sort),
-                    optionLabels = CollectionSort.entries.map { it.label },
-                    selectedLabel = local.sort.label
+                    optionLabels = CollectionSort.entries.map { stringResource(it.labelRes) },
+                    selectedLabel = stringResource(local.sort.labelRes)
                 ) { i -> local.sort = CollectionSort.entries[i] },
                 // r539（用户拍板）：图集页隐藏「按文件夹」——手机图集本就按文件夹分类，
                 // 该选项语义冗余；FOLDER 只保留给 NAS 四清单（相对路径才有文件夹语义）。
@@ -1327,8 +1327,8 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                 } else {
                     FilterSectionSpec(
                         label = stringResource(R.string.gallery_filter_label_group),
-                        optionLabels = galleryGroupingPeriods.map { it.label },
-                        selectedLabel = local.groupPeriod.label
+                        optionLabels = galleryGroupingPeriods.map { stringResource(it.labelRes) },
+                        selectedLabel = stringResource(local.groupPeriod.labelRes)
                     ) { i -> local.groupPeriod = galleryGroupingPeriods[i] }
                 }
             ).toImmutableList()

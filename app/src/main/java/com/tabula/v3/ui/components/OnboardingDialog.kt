@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -169,7 +170,7 @@ fun OnboardingDialog(
                     if (pagerState.currentPage == 2) {
                         // r691：裸 Button → LqButton Primary（金实心黑字语义不变，高度 50→44 随构件）。
                         com.tabula.v3.ui.components.LqButton(
-                            text = "开始整理",
+                            text = stringResource(R.string.ob_start_button),
                             onClick = {
                                 HapticFeedback.heavyTap(context)
                                 onComplete()
@@ -203,7 +204,7 @@ private fun WelcomePage(
         // 应用标记
         Image(
             painter = painterResource(id = R.drawable.logo),
-            contentDescription = "两清",
+            contentDescription = stringResource(R.string.ob_logo_content_desc),
             modifier = Modifier.size(160.dp),
             contentScale = ContentScale.Fit
         )
@@ -212,7 +213,7 @@ private fun WelcomePage(
         
         // 标题
         Text(
-            text = "欢迎来到两清",
+            text = stringResource(R.string.ob_welcome_title),
             style = MaterialTheme.typography.titleLarge.copy(
                 fontWeight = FontWeight.Bold,
                 fontSize = LqFont.Headline
@@ -225,7 +226,7 @@ private fun WelcomePage(
         
         // 副标题
         Text(
-            text = "让整理相册变得简单又有趣",
+            text = stringResource(R.string.ob_welcome_subtitle),
             style = MaterialTheme.typography.bodyMedium,
             color = secondaryTextColor,
             textAlign = TextAlign.Center
@@ -295,7 +296,7 @@ private fun GesturePage(
     ) {
         // 标题
         Text(
-            text = "简单手势，高效整理",
+            text = stringResource(R.string.ob_gesture_title),
             style = MaterialTheme.typography.titleLarge.copy(
                 fontWeight = FontWeight.Bold,
                 fontSize = LqFont.Title
@@ -339,7 +340,7 @@ private fun GesturePage(
             // 上方：标记
             GestureIndicator(
                 icon = Icons.Rounded.KeyboardArrowUp,
-                label = "标记",
+                label = stringResource(R.string.ob_gesture_up),
                 color = TabulaColors.DangerRed,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -349,7 +350,7 @@ private fun GesturePage(
             // 下方：整理
             GestureIndicator(
                 icon = Icons.Rounded.KeyboardArrowDown,
-                label = "整理",
+                label = stringResource(R.string.ob_gesture_down),
                 color = TabulaColors.SuccessGreen,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -359,7 +360,7 @@ private fun GesturePage(
             // 左侧：下一张
             GestureIndicator(
                 icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                label = "下一张",
+                label = stringResource(R.string.ob_gesture_left),
                 color = accentColor,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
@@ -370,7 +371,7 @@ private fun GesturePage(
             // 右侧：上一张
             GestureIndicator(
                 icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                label = "上一张",
+                label = stringResource(R.string.ob_gesture_right),
                 color = accentColor,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
@@ -383,7 +384,7 @@ private fun GesturePage(
         
         // 提示文字
         Text(
-            text = "滑动卡片即可快速整理照片",
+            text = stringResource(R.string.ob_gesture_hint),
             style = MaterialTheme.typography.bodyMedium,
             color = secondaryTextColor,
             textAlign = TextAlign.Center
@@ -494,7 +495,7 @@ private fun ReadyPage(
         // 应用标记
         Image(
             painter = painterResource(id = R.drawable.logo),
-            contentDescription = "两清",
+            contentDescription = stringResource(R.string.ob_logo_content_desc),
             modifier = Modifier.size(150.dp),
             contentScale = ContentScale.Fit
         )
@@ -503,7 +504,7 @@ private fun ReadyPage(
         
         // 标题
         Text(
-            text = "准备好了吗？",
+            text = stringResource(R.string.ob_ready_title),
             style = MaterialTheme.typography.titleLarge.copy(
                 fontWeight = FontWeight.Bold,
                 fontSize = LqFont.Headline
@@ -516,7 +517,7 @@ private fun ReadyPage(
         
         // 副标题
         Text(
-            text = "跟两清一起整理相册吧！",
+            text = stringResource(R.string.ob_ready_subtitle),
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontSize = LqFont.Body
             ),

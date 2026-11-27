@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- task: grouping-onboarding-widget-i18n —— 分组下拉 / 引导弹窗 / 桌面小组件三处文案。 -->
+<resources>
+    <!-- 图库「分组」下拉（GalleryGrouping.Period） -->
+    <string name="grouping_none">无</string>
+    <string name="grouping_day">按天</string>
+    <string name="grouping_month">按月</string>
+    <string name="grouping_year">按年</string>
+    <string name="grouping_folder">按文件夹</string>
+    <string name="grouping_place">按地点</string>
+
+    <!-- 首次使用引导弹窗（OnboardingDialog） -->
+    <string name="ob_logo_content_desc">两清</string>
+    <string name="ob_welcome_title">欢迎来到两清</string>
+    <string name="ob_welcome_subtitle">让整理相册变得简单又有趣</string>
+    <string name="ob_gesture_title">简单手势，高效整理</string>
+    <string name="ob_gesture_up">标记</string>
+    <string name="ob_gesture_down">整理</string>
+    <string name="ob_gesture_left">下一张</string>
+    <string name="ob_gesture_right">上一张</string>
+    <string name="ob_gesture_hint">滑动卡片即可快速整理照片</string>
+    <string name="ob_ready_title">准备好了吗？</string>
+    <string name="ob_ready_subtitle">跟两清一起整理相册吧！</string>
+    <string name="ob_start_button">开始整理</string>
+
+    <!-- 桌面小组件（TabulaWidgetProvider） -->
+    <string name="widget_desc_new">新增 %1$d 张照片</string>
+    <string name="widget_cta_new">快来整理一下 📸</string>
+    <string name="widget_desc_empty">相册空空如也</string>
+    <string name="widget_cta_empty">拍些照片吧 📷</string>
+    <string name="widget_desc_photos">张照片</string>
+    <string name="widget_cta_tidy">相册很整洁 ✨</string>
+    <string name="widget_desc_pending">张照片等待整理</string>
+    <string name="widget_motivational_1">给相册做个健美操 💪</string>
+    <string name="widget_motivational_2">清理一下，心情更好 ✨</string>
+    <string name="widget_motivational_3">腾出空间，迎接新照片 📸</string>
+    <string name="widget_motivational_4">整理一下，找照片更快 🔍</string>
+    <string name="widget_motivational_5">让相册焕然一新 🌟</string>
+    <string name="widget_motivational_6">来场照片马拉松 🏃</string>
+    <string name="widget_motivational_7">碎片时间，整理相册 ⏰</string>
+    <string name="widget_motivational_8">今天也要元气满满 🌈</string>
+</resources>

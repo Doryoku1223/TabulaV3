@@ -1,5 +1,8 @@
 package com.liangqing.photos.sync
 
+import androidx.annotation.StringRes
+import com.tabula.v3.R
+
 /**
  * 「隔离」为什么没执行 / 执行得怎么样 —— 一律翻译成**给用户看的一句话**。
  *
@@ -7,14 +10,17 @@ package com.liangqing.photos.sync
  * 用户勾了照片、点了「隔离」、或者在查看器里上滑，界面既不报错也不提示，
  * 表现就是「点了没反应 / 手势没用」——用户 2026-11-13 报障的正是这个观感。
  * 判断逻辑抽成纯函数，文案与判据一起被单测钉住，别让界面再各写一份。
+ *
+ * task: nas-sync-i18n —— 无参常量改走 `@StringRes`，调用点用 `getString`；
+ * [blockedByScan] / [result] 仍返回字符串（带参 + 单测按中文断言 + 界面直接用），暂不迁。
  */
 object NasIsolationFeedback {
 
     /** 正在扫描 / 正在搬上一批。 */
-    const val SCANNING = "正在扫描或处理上一批，等这一轮结束再隔离。"
+    @StringRes val SCANNING: Int = R.string.nasx_isolation_scanning
 
     /** 只有缓存清单、没有本轮扫描结论 —— 搬运需要本轮根路径与计划，不能拿缓存硬搬。 */
-    const val NO_PROPOSAL = "现在只有上次的缓存清单，没法隔离。请下拉刷新或点「重新扫描」再执行。"
+    @StringRes val NO_PROPOSAL: Int = R.string.nasx_isolation_no_proposal
 
     /**
      * r491（P1-2 用户拍板 A）：缓存态点了隔离时**意图已记录**，等重新对齐完成后自动续做。
@@ -23,20 +29,19 @@ object NasIsolationFeedback {
      * r594：补扫现在**由这次点击直接发起**（不再让用户自己去找「重新扫描」），
      * 所以文案改成「已经开始了」，而不是「你去扫一下吧」。
      */
-    const val NO_PROPOSAL_QUEUED =
-        "这份清单来自缓存，已开始重新对齐；扫完会自动隔离你选的这些项，不用再点一次。"
+    @StringRes val NO_PROPOSAL_QUEUED: Int = R.string.nasx_isolation_no_proposal_queued
 
     /** 共享名 / 备份路径没配全。 */
-    const val NO_ROOT = "NAS 连接还没配好（共享或备份路径为空），没法隔离。"
+    @StringRes val NO_ROOT: Int = R.string.nasx_isolation_no_root
 
     /** 清单里已经没有可隔离的项。 */
-    const val EMPTY_BACKLOG = "这份清单里已经没有可隔离的项了。"
+    @StringRes val EMPTY_BACKLOG: Int = R.string.nasx_isolation_empty_backlog
 
     /** 勾中的身份不在本轮清单里（多半是刚被别的入口处理过）。 */
-    const val NOT_IN_BACKLOG = "这一项不在本轮清单里，可能已经被处理过。"
+    @StringRes val NOT_IN_BACKLOG: Int = R.string.nasx_isolation_not_in_backlog
 
     /** 兜底：withClient 吞掉异常后只留下状态，没有更具体的话可说。 */
-    const val FAILED_GENERIC = "隔离没有成功，请重新扫描确认 NAS 上的实际状态。"
+    @StringRes val FAILED_GENERIC: Int = R.string.nasx_isolation_failed_generic
 
     /**
      * 熔断状态下用户**看得见的原因**。

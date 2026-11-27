@@ -200,4 +200,90 @@
     <string name="nas_sync_audit_detail">Samples the first and last 256 KB on each side and computes SHA-256; it only reports, never deletes or moves. Identities with multiple copies on the NAS are checked first.</string>
     <string name="nas_sync_audit_suspect">Possibly different: %1$s (NAS %2$d copies / Phone %3$d copies)</string>
     <string name="nas_sync_audit_more_suspects">%1$d more possibly-different groups are not listed.</string>
+
+    <!-- Isolation gates (NasIsolationFeedback constants). task: nas-sync-i18n -->
+    <string name="nasx_isolation_scanning">Still scanning or processing the previous batch. Isolate after this round finishes.</string>
+    <string name="nasx_isolation_no_proposal">Only the cached list from last time is available, so isolation cannot run. Pull to refresh or tap Rescan, then try again.</string>
+    <string name="nasx_isolation_no_proposal_queued">This list came from cache. Re-alignment has started; the items you selected will be isolated automatically once it finishes, so no need to tap again.</string>
+    <string name="nasx_isolation_no_root">NAS connection is not set up (share or backup path is empty), so isolation cannot run.</string>
+    <string name="nasx_isolation_empty_backlog">There is nothing left in this list that can be isolated.</string>
+    <string name="nasx_isolation_not_in_backlog">This item is not in the current list; it may have been handled already.</string>
+    <string name="nasx_isolation_failed_generic">Isolation did not succeed. Rescan to confirm the actual state on the NAS.</string>
+
+    <!-- Duplicate group receipts -->
+    <string name="nasx_dup_kept_groups">Kept %1$d group(s) (they no longer appear in the list; you can undo at the bottom).</string>
+    <string name="nasx_dup_undo_all">Undid all kept groups.</string>
+    <string name="nasx_dup_single_member">This group has only one copy, so there is no redundant copy to isolate.</string>
+    <string name="nasx_dup_group_no_victim">This group has no files that can be isolated.</string>
+    <string name="nasx_dup_note_none_kept">whole group discarded, nothing kept</string>
+    <string name="nasx_dup_note_wrap">(%1$s)</string>
+    <string name="nasx_note_end">.</string>
+    <string name="nasx_dup_fail_mkdir">%1$s (failed to create folder: %2$s)</string>
+    <string name="nasx_dup_fail_reason">%1$s (%2$s)</string>
+    <string name="nasx_dup_moved_head">Moved %1$d copies into quarantine</string>
+    <string name="nasx_dup_note_keep">(kept %1$s)</string>
+    <string name="nasx_dup_note_one_each">(one copy kept per group)</string>
+    <string name="nasx_dup_moved_tail">; you can restore them from quarantine.</string>
+    <string name="nasx_dup_nothing_moved">No copies to move.</string>
+    <string name="nasx_dup_partial_head">Moved %1$d, %2$d failed (the files may have been moved already):\n</string>
+    <string name="nasx_dup_partial_more">\n…%1$d failed in total</string>
+
+    <!-- Content verification and alignment spot check -->
+    <string name="nasx_err_verify_not_configured">NAS connection is not set up, so content cannot be verified.</string>
+    <string name="nasx_verify_nothing">No duplicate groups to verify.</string>
+    <string name="nasx_verify_done_head">Verified %1$d groups: %2$d match on head/tail samples</string>
+    <string name="nasx_verify_differs">; %1$d groups have different content (not duplicates, do not isolate)</string>
+    <string name="nasx_verify_unknown">; %1$d groups could not be fetched (result unknown)</string>
+    <string name="nasx_err_audit_not_configured">NAS connection is not set up, so spot checking cannot run.</string>
+    <string name="nasx_audit_need_proposal">This needs the current scan result — tap Scan and Preview first, then spot check.</string>
+    <string name="nasx_audit_nothing">No entries exist on both sides to spot check.</string>
+    <string name="nasx_audit_done_head">Spot checked %1$d groups: %2$d match on head/tail samples</string>
+    <string name="nasx_audit_differs">; %1$d groups look different (same name and size but not the same image; listed below)</string>
+
+    <!-- Scan and isolation run -->
+    <string name="nasx_err_need_scan_first">Only the cached list from last time is available; there is no result for this round. Tap Scan and Preview first, then run.</string>
+    <string name="nasx_resume_skipped">%1$d more items are no longer on the NAS (most likely handled already) and were skipped.</string>
+    <string name="nasx_resume_nothing_left">After the follow-up scan, this list has nothing left to isolate.</string>
+    <string name="nasx_clean_cancelled_done">Cancelled: %1$d items were isolated this time; the rest remain in the list.</string>
+    <string name="nasx_clean_cancelled_none">Cancelled; nothing was isolated this time</string>
+    <string name="nasx_clean_failed_with_reason">Isolation did not succeed: %1$s</string>
+
+    <!-- Connection and path preconditions -->
+    <string name="nasx_err_not_configured_isolate">NAS connection is not set up yet, so isolation cannot run.</string>
+    <string name="nasx_err_root_missing">NAS connection is not set up yet (share or backup path is empty).</string>
+    <string name="nasx_err_no_nas_path">This item has no NAS path, so it cannot be isolated.</string>
+    <string name="nasx_err_mkdir_failed">Failed to create folder: %1$s</string>
+    <string name="nasx_err_trash_failed">Failed to move to recycle bin: %1$s</string>
+
+    <!-- Deck disposal receipts (quarantine / delete / recycle bin) -->
+    <string name="nasx_err_not_configured_delete">NAS connection is not set up yet, so it cannot be deleted.</string>
+    <string name="nasx_err_no_quarantine_path">This item has no quarantine path.</string>
+    <string name="nasx_err_no_origin_path">The original path of this item is unknown, so it cannot be restored.</string>
+    <string name="nasx_err_not_configured_restore">NAS connection is not set up, so it cannot be restored.</string>
+    <string name="nasx_restore_ok">Restored to the original location.</string>
+    <string name="nasx_restore_failed">Restore failed: %1$s (the card was put back, you can retry).</string>
+    <string name="nasx_restore_failed_plain">Restore failed: %1$s</string>
+    <string name="nasx_err_not_in_backlog_cached">This item is not in the current list; it may have been handled already.</string>
+    <string name="nasx_err_not_in_backlog_round">This item is not in the list for this round; it may have been handled already.</string>
+    <string name="nasx_dispose_isolate_failed">Isolation failed: %1$s (the card was put back, you can retry).</string>
+    <string name="nasx_trash_submitted">Submitted to the recycle bin (the system will ask you to confirm).</string>
+    <string name="nasx_delete_permanent_ok">Permanently deleted from the NAS; this cannot be undone.</string>
+    <string name="nasx_delete_failed">Delete failed: %1$s (the card was put back, you can retry).</string>
+
+    <!-- Ghost entry check -->
+    <string name="nasx_prune_need_backlog">There is no list to check yet. Scan once first.</string>
+    <string name="nasx_prune_nothing">This list has no NAS-only items to check.</string>
+    <string name="nasx_prune_not_configured">NAS connection is not set up yet (share or backup path is empty), so checking cannot run.</string>
+    <string name="nasx_prune_no_paths">The list entries have no usable paths, so checking cannot run.</string>
+
+    <!-- Content probe -->
+    <string name="nasx_probe_nothing">Nothing to test: the naming rules already identify every case, or there is no large enough jpg/jpeg to test.</string>
+    <string name="nasx_probe_head">Tested %1$d items, %2$d hits</string>
+    <string name="nasx_probe_failed">; %1$d items could not be fetched (not counted)</string>
+    <string name="nasx_probe_stored">. Saved %1$d records</string>
+    <string name="nasx_probe_partial"> (fewer than the %1$d results from this round: they were not saved, so they will be retested after restart)</string>
+
+    <!-- Connection self test -->
+    <string name="nasx_err_conn_missing_fields">Address, account, password and share name are not all filled in</string>
+    <string name="nasx_err_conn_unreachable">Cannot reach the server: check the address and port (for example http://192.168.x.x:5005) and whether the phone is on the same network.</string>
 </resources>

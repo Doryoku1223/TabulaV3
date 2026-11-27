@@ -204,14 +204,14 @@ internal fun CollectionEntry.folderGroupLabel(): String {
 }
 
 // task: collection-shell-i18n
+// task: collection-enum-finalize
 // 界面文案走 labelRes（本页已全部改用 stringResource/getString 取词）。
-// `label` 是过渡期旁挂：AlbumViewScreen 的筛选 Dock 仍读它（那页还没迁，改签名会打断它），
-// 等那边收口后一起删掉 label，别在两处各改一半。
-enum class SizeBucket(val label: String, @StringRes val labelRes: Int) {
-    ALL("不限", R.string.cs_filter_any),
-    SMALL("小于 1 MB", R.string.cs_size_small),
-    MEDIUM("1 – 10 MB", R.string.cs_size_medium),
-    LARGE("大于 10 MB", R.string.cs_size_large)
+// 过渡期的旁挂 `label: String` 已随 AlbumViewScreen 一起删掉，现在只有 labelRes 一个来源。
+enum class SizeBucket(@StringRes val labelRes: Int) {
+    ALL(R.string.cs_filter_any),
+    SMALL(R.string.cs_size_small),
+    MEDIUM(R.string.cs_size_medium),
+    LARGE(R.string.cs_size_large)
 }
 
 /**
@@ -222,18 +222,18 @@ enum class SizeBucket(val label: String, @StringRes val labelRes: Int) {
  * 不把"不知道"演成"不是"。所以这一档只对从 MediaStore 取到时长的视频生效，
  * NAS 侧与手机独有的条目没有这一列，四份清单页也就根本不显示这个 chip。
  */
-enum class DurationBucket(val label: String, @StringRes val labelRes: Int, val minMillis: Long?) {
-    ALL("不限", R.string.cs_filter_any, null),
-    OVER_30S("30 秒以上", R.string.cs_duration_30s, 30_000L),
-    OVER_1MIN("1 分钟以上", R.string.cs_duration_1min, 60_000L),
-    OVER_5MIN("5 分钟以上", R.string.cs_duration_5min, 300_000L)
+enum class DurationBucket(@StringRes val labelRes: Int, val minMillis: Long?) {
+    ALL(R.string.cs_filter_any, null),
+    OVER_30S(R.string.cs_duration_30s, 30_000L),
+    OVER_1MIN(R.string.cs_duration_1min, 60_000L),
+    OVER_5MIN(R.string.cs_duration_5min, 300_000L)
 }
 
-enum class TimeBucket(val label: String, @StringRes val labelRes: Int) {
-    ALL("不限", R.string.cs_filter_any),
-    RECENT("近 30 天", R.string.cs_time_recent),
-    THIS_YEAR("今年", R.string.cs_time_this_year),
-    OLDER("今年以前", R.string.cs_time_older)
+enum class TimeBucket(@StringRes val labelRes: Int) {
+    ALL(R.string.cs_filter_any),
+    RECENT(R.string.cs_time_recent),
+    THIS_YEAR(R.string.cs_time_this_year),
+    OLDER(R.string.cs_time_older)
 }
 
 data class CollectionFilter(
@@ -260,21 +260,21 @@ data class CollectionFilter(
 }
 
 /** 排序。默认「新→旧」—— 相册类应用的直觉顺序；每个键都给正序与倒序。标签短：挂在"排序" chip 后面读作"排序 · 新→旧"。 */
-enum class CollectionSort(val label: String, @StringRes val labelRes: Int) {
-    TIME_NEWEST("新→旧", R.string.cs_sort_newest),
-    TIME_OLDEST("旧→新", R.string.cs_sort_oldest),
-    NAME_ASC("A→Z", R.string.cs_sort_name_asc),
-    NAME_DESC("Z→A", R.string.cs_sort_name_desc),
-    SIZE_LARGEST("大→小", R.string.cs_sort_size_largest),
-    SIZE_SMALLEST("小→大", R.string.cs_sort_size_smallest),
+enum class CollectionSort(@StringRes val labelRes: Int) {
+    TIME_NEWEST(R.string.cs_sort_newest),
+    TIME_OLDEST(R.string.cs_sort_oldest),
+    NAME_ASC(R.string.cs_sort_name_asc),
+    NAME_DESC(R.string.cs_sort_name_desc),
+    SIZE_LARGEST(R.string.cs_sort_size_largest),
+    SIZE_SMALLEST(R.string.cs_sort_size_smallest),
 
     /**
      * r591（用户报障/需求「浏览器里要能按分辨率排，大的在前、反过来也行」）：
      * 按**像素总量**（宽×高，已考虑旋转）排序，不是文件大小 —— 一张高压缩的大图
      * 可能比小图还小，两者不能混用一个键。
      */
-    RESOLUTION_LARGEST("清晰 高→低", R.string.cs_sort_res_largest),
-    RESOLUTION_SMALLEST("清晰 低→高", R.string.cs_sort_res_smallest)
+    RESOLUTION_LARGEST(R.string.cs_sort_res_largest),
+    RESOLUTION_SMALLEST(R.string.cs_sort_res_smallest)
 }
 
 /**
@@ -913,8 +913,8 @@ private fun CollectionFilterDock(
             FilterSectionSpec(
                 // 「分组」的选项文案来自 GalleryGrouping.Period.label（别的文件），同上只迁段标题。
                 label = stringResource(R.string.cs_filter_label_group),
-                optionLabels = groupingPeriods.map { it.label },
-                selectedLabel = local.groupPeriod.label
+                optionLabels = groupingPeriods.map { stringResource(it.labelRes) },
+                selectedLabel = stringResource(local.groupPeriod.labelRes)
             ) { i -> local.groupPeriod = groupingPeriods[i] }
         ).toImmutableList(),
         resultLine = stringResource(R.string.cs_result_line, shownCount, totalCount),

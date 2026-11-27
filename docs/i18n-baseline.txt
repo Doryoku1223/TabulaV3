@@ -5,7 +5,7 @@
 com/liangqing/photos/app/CrashLog.kt 4
 com/liangqing/photos/app/NasConnectionBannerPolicy.kt 2
 com/liangqing/photos/app/NasPreferences.kt 2
-com/liangqing/photos/app/NasSyncViewModel.kt 66
+com/liangqing/photos/app/NasSyncViewModel.kt 4
 com/liangqing/photos/app/QuarantineViewModel.kt 9
 com/liangqing/photos/app/RestoreFailureText.kt 5
 com/liangqing/photos/app/SyncPreview.kt 7
@@ -27,7 +27,7 @@ com/liangqing/photos/nas/QuarantineRepository.kt 2
 com/liangqing/photos/nas/WebDavNasClient.kt 2
 com/liangqing/photos/ocr/OcrIndexer.kt 3
 com/liangqing/photos/sync/ExecutionCheckpoint.kt 1
-com/liangqing/photos/sync/NasIsolationFeedback.kt 22
+com/liangqing/photos/sync/NasIsolationFeedback.kt 15
 com/liangqing/photos/sync/NasStaleEntries.kt 5
 com/liangqing/photos/sync/SyncExecutor.kt 2
 com/liangqing/photos/sync/SyncPlan.kt 2
@@ -35,7 +35,7 @@ com/liangqing/photos/trash/SystemTrashCheck.kt 20
 com/liangqing/photos/trash/TrashDeleteFeedback.kt 1
 com/liangqing/photos/ui/CollectionDerived.kt 1
 com/liangqing/photos/ui/CollectionPages.kt 10
-com/liangqing/photos/ui/CollectionScreen.kt 19
+com/liangqing/photos/ui/CollectionScreen.kt 2
 com/liangqing/photos/ui/CollectionViewInfo.kt 2
 com/liangqing/photos/ui/MediaBrowser.kt 2
 com/liangqing/photos/ui/NasDeckCard.kt 8
@@ -81,7 +81,6 @@ com/tabula/v3/ui/components/LqTopBar.kt 1
 com/tabula/v3/ui/components/ModeToggle.kt 2
 com/tabula/v3/ui/components/MonthTimelinePolicy.kt 2
 com/tabula/v3/ui/components/MotionPhotoPlayer.kt 1
-com/tabula/v3/ui/components/OnboardingDialog.kt 13
 com/tabula/v3/ui/components/ShareIntents.kt 2
 com/tabula/v3/ui/components/SwipeableViewerOverlay.kt 8
 com/tabula/v3/ui/components/TopBar.kt 2
@@ -109,4 +108,3 @@ com/tabula/v3/ui/screens/TrashConfirmCopy.kt 6
 com/tabula/v3/ui/screens/WidgetGuideBottomSheet.kt 14
 com/tabula/v3/ui/util/AlbumCountLabel.kt 6
 com/tabula/v3/ui/util/LqDateFormat.kt 2
-com/tabula/v3/widget/TabulaWidgetProvider.kt 15
