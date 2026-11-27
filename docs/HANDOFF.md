@@ -306,7 +306,7 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（以 `git log -1` 为准），版本 **713 / 0.62.25-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **HEAD**（以 `git log -1` 为准），版本 **714 / 0.62.26-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包** = `两清-r876-牌堆文案与无障碍进资源-0.62.2.apk`（133,806,144 B / md5 `6ccd2ffa8cfa988602f0ba19449ea66e`）；
   dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 690**，更早全部作废。
 - **GATE** = `testDebugUnitTest` **1558 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
@@ -2044,6 +2044,35 @@ FixedTagBar / AlbumDropTarget 四处真玻璃文字。
 **未完成的**：`NasScanReport.kt`（38 处）那路在等"要不要顺带改 `NasBackgroundScanWorker.kt` 3 行"的授权时结束了，
 **本轮没做**。下一轮连 `NasScanReportTest` / `NasScanReportDirectoryTest` 一起做（两个测试要把
 "整句精确相等"改成"资源键 + 参数元组"）。
+
+### r898（2026-11-27 09:1x）—— 四类文件 i18n + 测试断言去中文化（出货 714）
+
+**又是三路并行，零文件冲突**。i18n 全仓 **859 → 751 处 / 110 → 104 文件**：
+
+| 文件 | 迁移 | 资源 |
+|---|---|---|
+| `NasScanReport.kt` | **38 → 0** | 复用上轮预留的 `nsr_` 31 键 |
+| `MediaInfoSheet.kt` | 10 → 0 | `mis_` 10 键 |
+| `CrashLog.kt` | **42 → 0** | `crash_` 40 键 |
+| `DeckMedia.kt`（`DeckListKind`） | 加法式 | `strings_deck.xml` 5 键 |
+
+**三个值得记的决定**
+1. **`SystemTrashCheck.kt` 20 处一处没迁** —— 它的文案只进 `CrashLog` 诊断导出，且会和 `MainActivity.kt:1197`
+   那条**故意保留中文**的 `viaLabel` 诊断字段拼出中英混排。迁了比中文更难看。这是"能迁但不该迁"的典型。
+2. **`CrashLog` 里 `TAG_ALREADY_HANDLED` 等"写入-读回"标记原样保留** —— 迁了下次启动就认不出来，会无限循环弹看门狗提示。
+3. **`DeckListKind` 走加法式**（保留 `label` + 新增 `labelRes`）：`.label` 的两个消费点
+   （`AlbumCleanupScopePage` / `CategorizedAlbumsView`）我直接接线了，所以 `labelRes` 不是死键；
+   `label` 字面量要等下一轮把这两处彻底切过去才能删。
+
+**这一轮最大的时间黑洞是测试，不是迁移**（约 40 分钟全花在这上面）：
+- `CrashLogTest` 4 条断言钉死中文，且 Robolectric 的 `deny/grantPermissions` 对 `ACCESS_MEDIA_LOCATION` 行为不稳
+  ⇒ 最终改成"断这一行存在 + 断授权前后输出不同"，**不再断措辞**；
+- 中途还漏了一条 `denied.contains("未授予")` 没替换，让"修好了"这个判断假了两轮；
+- `GalleryGridUnifiedTest` 的 `bounds("收藏")` 一行**不能**改成资源键 —— 那个收藏册是**测试自己构造的**
+  `Album(name = "收藏")`，不走资源。改错了反而红。
+- lint 抓出一个真类型错：`crash_diag_policy` 的 `%3$s` 收到 `Boolean`（原字符串模板内插会自动 toString）。
+
+**门禁**：tests **1579 / 0 / 8**（+20）+ detekt 0 + lint 0 Error + dex **208**。出货 **714 / 0.62.26**。
 
 ## 🗂 历史与明细
 
