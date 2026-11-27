@@ -39,6 +39,9 @@ import androidx.compose.ui.unit.dp
 import com.tabula.v3.ui.screens.CustomBottomSheet
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
+// task: filter-dialogs-largefiles-i18n
+import androidx.compose.ui.res.stringResource
+import com.tabula.v3.R
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqFont
 
@@ -73,6 +76,7 @@ data class FilterSectionSpec(
  * 与 DurationBucket「四清单没有时长列就不显示 chip」是同一条口径（数据决定显隐，不是能力缺失）。
  * 选中年份即使已不在当前数据里也补进选项，避免 Dock 出现「没有任何 chip 高亮」。
  */
+@Composable
 fun yearFilterSection(
     years: List<Int>,
     selectedYear: Int?,
@@ -80,10 +84,13 @@ fun yearFilterSection(
 ): FilterSectionSpec? {
     val all = (years + listOfNotNull(selectedYear)).distinct().sortedDescending()
     if (all.isEmpty()) return null
+    // task: filter-dialogs-largefiles-i18n
     return FilterSectionSpec(
-        label = "年份",
-        optionLabels = listOf("不限") + all.map { "$it 年" },
-        selectedLabel = selectedYear?.let { "$it 年" } ?: "不限"
+        label = stringResource(R.string.fd_year_label),
+        optionLabels = listOf(stringResource(R.string.fd_all)) +
+            all.map { stringResource(R.string.fd_year_value, it) },
+        selectedLabel = selectedYear?.let { stringResource(R.string.fd_year_value, it) }
+            ?: stringResource(R.string.fd_all)
     ) { i -> onSelectYear(if (i == 0) null else all[i - 1]) }
 }
 
@@ -102,7 +109,7 @@ fun FilterSheetPanel(
     secondaryTextColor: Color
 ) {
     CustomBottomSheet(
-        title = "筛选",
+        title = stringResource(R.string.fd_sheet_title),
         onDismiss = onDismiss,
         containerColor = containerColor,
         textColor = textColor
@@ -122,7 +129,7 @@ fun FilterSheetPanel(
                 )
                 if (onReset != null) {
                     Text(
-                        "重置",
+                        stringResource(R.string.fd_reset),
                         fontSize = LqFont.Caption,
                         color = LqColor.AccentBlue,
                         fontWeight = FontWeight.Medium,
@@ -175,7 +182,7 @@ fun FilterSheetPanel(
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            "完成",
+            stringResource(R.string.fd_done),
             fontSize = LqFont.Body,
             color = Color.White,
             fontWeight = FontWeight.Medium,
@@ -280,7 +287,7 @@ fun FilterDock(
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    if (activeCount > 0) "筛选 · $activeCount" else "筛选",
+                    if (activeCount > 0) stringResource(R.string.fd_dock_active, activeCount) else stringResource(R.string.fd_dock),
                     fontSize = LqFont.Body,
                     color = dockText,
                     // r487：与首页 ModeToggle 选中项字重同款。
@@ -325,7 +332,7 @@ fun FilterDock(
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                if (activeCount > 0) "筛选 · $activeCount" else "筛选",
+                if (activeCount > 0) stringResource(R.string.fd_dock_active, activeCount) else stringResource(R.string.fd_dock),
                 fontSize = LqFont.Body,
                 color = dockText,
                 fontWeight = FontWeight.SemiBold

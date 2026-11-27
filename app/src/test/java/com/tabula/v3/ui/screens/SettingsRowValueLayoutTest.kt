@@ -72,7 +72,12 @@ class SettingsRowValueLayoutTest {
     fun `alignment audit row uses the standard settings item`() {
         val s = source("com/liangqing/photos/ui/NasSyncScreen.kt")
         // r649：原来是裸 Row + bodySmall（左边距 84px，其它行 210px，字号也小一号）。
-        assertTrue("「对齐抽查」必须走 SettingsItem", s.contains("title = \"对齐抽查\""))
+        // r900：「对齐抽查」已迁进资源（nss_audit_title），断言改为钉资源键 ——
+        // 语义不变（这一行必须走 SettingsItem 的 title 参数），只是不再依赖中文字面量。
+        assertTrue(
+            "「对齐抽查」必须走 SettingsItem",
+            s.contains("title = stringResource(R.string.nss_audit_title)")
+        )
         assertFalse(
             "不许退回裸 Row：Detail(\"对齐抽查\") 是旧实现",
             s.contains("Detail(\"对齐抽查\"")

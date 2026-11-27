@@ -1279,8 +1279,8 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
             val dockSections = listOfNotNull(
                 FilterSectionSpec(
                     label = stringResource(R.string.gallery_filter_label_kind),
-                    optionLabels = MediaFilter.entries.map { MediaClassification.labelOf(it) },
-                    selectedLabel = MediaClassification.labelOf(local.filter.kind)
+                    optionLabels = MediaFilter.entries.map { stringResource(MediaClassification.labelResOf(it)) },
+                    selectedLabel = stringResource(MediaClassification.labelResOf(local.filter.kind))
                 ) { i -> local.filter = local.filter.copy(kind = MediaFilter.entries[i]) },
                 FilterSectionSpec(
                     label = stringResource(R.string.gallery_filter_label_size),

@@ -814,9 +814,11 @@ private fun FolderRow(
 private fun folderName(path: String): String = path.trimEnd('/').substringAfterLast('/')
 
 /** 父路径放在说明行里 —— 同名的 Camera 有很多个，得能分清是哪个父目录下的。 */
+// task: nassync-widgetguide-service-i18n
+@Composable
 private fun folderParent(path: String): String {
     val parent = path.trimEnd('/').substringBeforeLast('/', missingDelimiterValue = "")
-    return parent.ifEmpty { "根目录" }
+    return parent.ifEmpty { stringResource(R.string.nss_root_folder) }
 }
 
 private fun percent(rate: Float): String = "${(rate * 100).roundToInt()}%"
@@ -1016,7 +1018,7 @@ private fun NasStatusCard(
             // r377（P2 方案 A）：点按 = 差量刷新；长按 = 深度刷新（全量 PROPFIND，Toast 明示）。
             onClick = { vm.scanAndPlan() },
             onLongClick = {
-                android.widget.Toast.makeText(toastCtx, "全量扫描中（忽略目录快照）", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(toastCtx, toastCtx.getString(R.string.nss_toast_full_scan), android.widget.Toast.LENGTH_SHORT).show()
                 vm.scanAndPlanDeep()
             }
         )
@@ -1202,7 +1204,7 @@ private fun NasResultSection(
             is SyncUiState.BacklogCleaned -> SettingsGroup(cardColor) {
                 Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(R.string.nas_sync_backlog_cleaned_title), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = textColor)
-                    Detail("已把 ${state.report.nasPathsMoved} 个副本移入隔离区，手机侧未做任何改动。", textColor)
+                    Detail(stringResource(R.string.nss_backlog_cleaned_body, state.report.nasPathsMoved), textColor)
                     Detail(stringResource(R.string.nas_sync_backlog_cleaned_detail), secondaryTextColor)
                     state.report.nasFailures.forEach { Detail(stringResource(R.string.nas_sync_nas_failure, it), MaterialTheme.colorScheme.error) }
                 }
@@ -1456,7 +1458,11 @@ private fun PreviewCard(
             // 用户看到的"1 张"可能实际动 3 个文件 —— 这是最容易误判的地方。
             if (preview.nasPathsToMove > preview.nasItemsToQuarantine) {
                 Text(
-                    "注意：${preview.nasItemsToQuarantine} 项在 NAS 上共有 ${preview.nasPathsToMove} 个副本，都会一起移入隔离区",
+                    stringResource(
+                        R.string.nss_preview_copies_warning,
+                        preview.nasItemsToQuarantine,
+                        preview.nasPathsToMove
+                    ),
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                     color = Color(0xFFFF9500)
                 )
@@ -1642,14 +1648,15 @@ private fun ResultCard(
                     onClick = {
                         val sender = vm.pendingConsentRequest()
                         if (sender == null) {
-                            Toast.makeText(context, "没有待确认的回收站请求", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.nss_toast_no_pending_trash), Toast.LENGTH_SHORT).show()
                             vm.notifyConsentHandled()
                         } else {
                             onRequestTrashConsent(sender) { granted ->
                                 vm.notifyConsentHandled()
                                 Toast.makeText(
                                     context,
-                                    if (granted) "已移入系统最近删除" else "已取消，照片没有进系统最近删除",
+                                    if (granted) context.getString(R.string.nss_toast_trash_granted)
+                                    else context.getString(R.string.nss_toast_trash_canceled),
                                     Toast.LENGTH_SHORT
                                 ).show()
                                 if (granted) {
@@ -1754,7 +1761,7 @@ private fun BacklogSummary(
             SettingsItem(
                 icon = Icons.Outlined.FactCheck,
                 iconTint = LqColor.AccentBlue,
-                title = "对齐抽查",
+                title = stringResource(R.string.nss_audit_title),
                 value = if (audit.running) {
                     stringResource(R.string.nas_sync_audit_running, audit.done, audit.total)
                 } else {
@@ -1789,14 +1796,14 @@ private fun BacklogSummary(
     }
 }
 
+// task: nassync-widgetguide-service-i18n
+@Composable
 private fun blockReason(block: BacklogBlock): String = when (block) {
-    BacklogBlock.SCAN_INCOMPLETE -> "扫描不完整，积压清单不可信，本轮不给出。"
+    BacklogBlock.SCAN_INCOMPLETE -> stringResource(R.string.nss_block_scan_incomplete)
     BacklogBlock.PHONE_SIDE_EMPTY ->
-        "手机侧一项都没读到（多半是没给照片权限）。此时整个 NAS 库都会看起来像\"手机删掉了\"，" +
-            "隔离等于把备份全搬走 —— 已强制拦下。"
+        stringResource(R.string.nss_block_phone_side_empty)
     BacklogBlock.MATCH_RATE_TOO_LOW ->
-        "匹配率过低：手机上的照片在 NAS 上大面积找不到。增量备份下这不该发生，" +
-            "多半是备份工具改过文件名或备份没覆盖全库。先核对，别清。"
+        stringResource(R.string.nss_block_match_rate_low)
 }
 /** 文件夹列表末尾的留白，让最后一行能滚到手势条上方。 */
 private val PICKER_BOTTOM_CLEARANCE = 48.dp

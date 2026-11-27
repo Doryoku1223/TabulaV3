@@ -190,7 +190,7 @@ private fun CleanupScopeSection(
             else -> CleanupScopeFilter.labelOf(scope.time)
         }
         val activeTypeLabel =
-            if (scope.filter == MediaFilter.ALL) null else MediaClassification.labelOf(scope.filter)
+            if (scope.filter == MediaFilter.ALL) null else stringResource(MediaClassification.labelResOf(scope.filter))
         val filterSummary = listOfNotNull(
             activeTimeLabel?.let { stringResource(R.string.scope_summary_time, it) },
             activeTypeLabel?.let { stringResource(R.string.scope_summary_type, it) }
@@ -285,7 +285,7 @@ private fun CleanupScopeSection(
                     // 扫完由 scanVersion 触发重算、自动回填结果（三态仍是"不知道 ≠ 不是"）。
                     val needsScan = !filter.isCheap && !scanState.hasData
                     ScopeChip(
-                        label = MediaClassification.labelOf(filter),
+                        label = stringResource(MediaClassification.labelResOf(filter)),
                         selected = scope.filter == filter,
                         hint = if (needsScan) {
                             if (scanState.isScanning) {

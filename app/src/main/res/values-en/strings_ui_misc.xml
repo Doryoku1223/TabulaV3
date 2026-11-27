@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- task: filter-dialogs-largefiles-i18n —— 英文，键序与 values/strings_ui_misc.xml 一致。 -->
+<resources>
+    <!-- FilterDockSheet：筛选面板与底部 Dock -->
+    <string name="fd_year_label">Year</string>
+    <string name="fd_all">All</string>
+    <string name="fd_year_value">%1$d</string>
+    <string name="fd_sheet_title">Filter</string>
+    <string name="fd_reset">Reset</string>
+    <string name="fd_done">Done</string>
+    <string name="fd_dock">Filter</string>
+    <string name="fd_dock_active">Filter · %1$d</string>
+
+    <!-- AlbumDialogs：图集创建/编辑对话框 -->
+    <string name="ad_name_empty">Album name cannot be empty</string>
+    <string name="ad_name_invalid_chars">Name cannot contain special characters \\ / : * ? \" &lt; &gt; |</string>
+    <string name="ad_duplicate_name">An album with this name already exists</string>
+    <string name="ad_cd_cancel">Cancel</string>
+    <string name="ad_title_edit">Edit album</string>
+    <string name="ad_title_new">New album</string>
+    <string name="ad_cd_confirm">Confirm</string>
+    <string name="ad_preview_label">Label preview</string>
+    <string name="ad_name_placeholder">Album name</string>
+    <string name="ad_name_input_hint">Enter album name</string>
+    <string name="ad_hint_glass_style">The label will be shown in the unified glassmorphism style</string>
+
+    <!-- TopLargeFilesScreen：大文件列表页 -->
+    <string name="tlf_title_videos">Top 20 videos</string>
+    <string name="tlf_title_photos">Top 20 photos</string>
+    <string name="tlf_subtitle_videos">Sorted by file size, largest first. Videos usually take up the most space, so check this list first.</string>
+    <string name="tlf_subtitle_photos">Sorted by file size, largest first. See which photos take up the most space, then clean up via the duplicates or album pages.</string>
+    <string name="tlf_tab_photos">Photos</string>
+    <string name="tlf_tab_videos">Videos</string>
+    <string name="tlf_empty_videos">No videos</string>
+    <string name="tlf_empty_photos">No photos</string>
+    <string name="tlf_cd_video">Video</string>
+    <!-- NasSyncScreen / WidgetGuideBottomSheet / FluidCloudService. task: nassync-widgetguide-service-i18n -->
+    <!-- NasSyncScreen: NAS connect / sync page -->
+    <string name="nss_root_folder">Root folder</string>
+    <string name="nss_toast_full_scan">Running a full scan (ignoring the directory snapshot)</string>
+    <string name="nss_backlog_cleaned_body">Moved %1$d copies to quarantine. Nothing was changed on this phone.</string>
+    <string name="nss_preview_copies_warning">Note: %1$d items have %2$d copies on the NAS in total, and all of them will be moved to quarantine together</string>
+    <string name="nss_toast_no_pending_trash">There is no trash request awaiting confirmation</string>
+    <string name="nss_toast_trash_granted">Moved to the system Recently Deleted</string>
+    <string name="nss_toast_trash_canceled">Canceled — the photos were not sent to Recently Deleted</string>
+    <string name="nss_audit_title">Alignment spot check</string>
+    <string name="nss_block_scan_incomplete">The scan is incomplete, so this backlog cannot be trusted and is withheld for this round.</string>
+    <string name="nss_block_phone_side_empty">Nothing was read from this phone (most likely photo access was not granted). The whole NAS library will then look like it was \"deleted on the phone\", and quarantining would move all your backups away — this was blocked.</string>
+    <string name="nss_block_match_rate_low">Match rate is too low: the photos on this phone are largely missing on the NAS. This should not happen with incremental backup, so the backup tool probably renamed files or did not cover the whole library. Verify first, do not clean.</string>
+
+    <!-- FluidCloudService: organizing progress notification -->
+    <string name="fcs_channel_name">Cull · Organizing progress</string>
+    <string name="fcs_channel_desc">Shows how many photos are left in this batch while organizing</string>
+    <string name="fcs_remaining_count">%1$d photos left</string>
+    <string name="fcs_app_title">Cull · Photo organizing</string>
+    <string name="fcs_tap_continue">Tap to continue</string>
+    <string name="fcs_tap_continue_organizing">Tap to continue organizing</string>
+    <string name="fcs_action_continue">Continue</string>
+
+    <!-- MediaClassification: media type dropdown labels. task: classification-collectionpages-i18n -->
+    <string name="mc_all">All</string>
+    <string name="mc_photo">Photos</string>
+    <string name="mc_video">Videos</string>
+    <string name="mc_gif">GIFs</string>
+    <string name="mc_raw">RAW</string>
+    <string name="mc_live">Live Photos</string>
+    <string name="mc_screenshot">Screenshots</string>
+    <string name="mc_screen_recording">Screen recordings</string>
+    <string name="mc_panorama">Panoramas</string>
+</resources>

@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- task: filter-dialogs-largefiles-i18n —— 筛选面板 / 图集对话框 / 大文件页文案。键序与 values-en/strings_ui_misc.xml 一致。 -->
+<resources>
+    <!-- FilterDockSheet：筛选面板与底部 Dock -->
+    <string name="fd_year_label">年份</string>
+    <string name="fd_all">不限</string>
+    <string name="fd_year_value">%1$d 年</string>
+    <string name="fd_sheet_title">筛选</string>
+    <string name="fd_reset">重置</string>
+    <string name="fd_done">完成</string>
+    <string name="fd_dock">筛选</string>
+    <string name="fd_dock_active">筛选 · %1$d</string>
+
+    <!-- AlbumDialogs：图集创建/编辑对话框 -->
+    <string name="ad_name_empty">图集名称不能为空</string>
+    <string name="ad_name_invalid_chars">名称不能包含特殊字符 \\ / : * ? \" &lt; &gt; |</string>
+    <string name="ad_duplicate_name">已存在同名图集</string>
+    <string name="ad_cd_cancel">取消</string>
+    <string name="ad_title_edit">编辑图集</string>
+    <string name="ad_title_new">新建图集</string>
+    <string name="ad_cd_confirm">确认</string>
+    <string name="ad_preview_label">标签预览</string>
+    <string name="ad_name_placeholder">图集名称</string>
+    <string name="ad_name_input_hint">输入图集名称</string>
+    <string name="ad_hint_glass_style">标签将使用统一的玻璃拟态风格显示</string>
+
+    <!-- TopLargeFilesScreen：大文件列表页 -->
+    <string name="tlf_title_videos">最大 20 个视频</string>
+    <string name="tlf_title_photos">最大 20 张照片</string>
+    <string name="tlf_subtitle_videos">按文件大小降序。视频通常单个体积最大，先看这一档最省事。</string>
+    <string name="tlf_subtitle_photos">按文件大小降序。看一眼哪些照片最占地方，清理走查重页或相册页。</string>
+    <string name="tlf_tab_photos">照片</string>
+    <string name="tlf_tab_videos">视频</string>
+    <string name="tlf_empty_videos">没有视频</string>
+    <string name="tlf_empty_photos">没有照片</string>
+    <string name="tlf_cd_video">视频</string>
+    <!-- NasSyncScreen / WidgetGuideBottomSheet / FluidCloudService。task: nassync-widgetguide-service-i18n -->
+    <!-- NasSyncScreen：NAS 连接/同步页 -->
+    <string name="nss_root_folder">根目录</string>
+    <string name="nss_toast_full_scan">全量扫描中（忽略目录快照）</string>
+    <string name="nss_backlog_cleaned_body">已把 %1$d 个副本移入隔离区，手机侧未做任何改动。</string>
+    <string name="nss_preview_copies_warning">注意：%1$d 项在 NAS 上共有 %2$d 个副本，都会一起移入隔离区</string>
+    <string name="nss_toast_no_pending_trash">没有待确认的回收站请求</string>
+    <string name="nss_toast_trash_granted">已移入系统最近删除</string>
+    <string name="nss_toast_trash_canceled">已取消，照片没有进系统最近删除</string>
+    <string name="nss_audit_title">对齐抽查</string>
+    <string name="nss_block_scan_incomplete">扫描不完整，积压清单不可信，本轮不给出。</string>
+    <string name="nss_block_phone_side_empty">手机侧一项都没读到（多半是没给照片权限）。此时整个 NAS 库都会看起来像\"手机删掉了\"，隔离等于把备份全搬走 —— 已强制拦下。</string>
+    <string name="nss_block_match_rate_low">匹配率过低：手机上的照片在 NAS 上大面积找不到。增量备份下这不该发生，多半是备份工具改过文件名或备份没覆盖全库。先核对，别清。</string>
+
+    <!-- FluidCloudService：整理进度通知 -->
+    <string name="fcs_channel_name">两清 · 整理进度</string>
+    <string name="fcs_channel_desc">整理照片时显示本批剩余张数</string>
+    <string name="fcs_remaining_count">还剩 %1$d 张</string>
+    <string name="fcs_app_title">两清 · 照片整理</string>
+    <string name="fcs_tap_continue">点击继续</string>
+    <string name="fcs_tap_continue_organizing">点击继续整理</string>
+    <string name="fcs_action_continue">继续</string>
+
+    <!-- MediaClassification：媒体类型下拉标签。task: classification-collectionpages-i18n -->
+    <string name="mc_all">全部</string>
+    <string name="mc_photo">图片</string>
+    <string name="mc_video">视频</string>
+    <string name="mc_gif">动图</string>
+    <string name="mc_raw">RAW</string>
+    <string name="mc_live">实况</string>
+    <string name="mc_screenshot">截图</string>
+    <string name="mc_screen_recording">屏幕录制</string>
+    <string name="mc_panorama">全景</string>
+</resources>

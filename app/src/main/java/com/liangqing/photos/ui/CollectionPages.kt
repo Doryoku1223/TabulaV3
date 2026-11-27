@@ -1,5 +1,9 @@
 package com.liangqing.photos.ui
 
+// task: classification-collectionpages-i18n —— 本轮经核查：本文件 10 处中文字面量均不可迁（非遗漏）。
+// 「撤销」/「扫描与预览」/「失效条目核对」被测试源文本 pin；blockedListNotice / folderTail 为非 @Composable
+// 纯函数、无 Context；「已撤销，文件已放回原位。」按 docs/I18N-PLAN.md §10 判据约定保留。
+
 import android.app.Activity
 import com.tabula.v3.ui.components.UndoSnackbarBottom
 import com.tabula.v3.ui.components.asViewerItem
@@ -577,7 +581,10 @@ fun PhoneOnlyCollectionScreen(
                     id = item.identity.key,
                     title = name,
                     subtitle = collectionSubtitle(
-                        folder = item.relativePaths.joinToString(" · ") { folderTail(it) },
+                        // r900：空 relativePath（手机独有清单里同一目录下混有多级路径时会出现）会让
+                        // joinToString 拼出「a ·  · b」连续分隔符，先滤掉空串再拼。
+                        folder = item.relativePaths.filter { it.isNotBlank() }
+                            .joinToString(" · ") { folderTail(it) },
                         sizeText = LqSizeFormat.of(com.liangqing.photos.sync.Identities.sizeBytesOf(item.identity) ?: 0L),
                         stampText = formatStamp(item.takenAtMillis)
                     ),

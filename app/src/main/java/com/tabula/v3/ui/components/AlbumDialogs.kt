@@ -1,5 +1,6 @@
 package com.tabula.v3.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +40,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+// task: filter-dialogs-largefiles-i18n
+import androidx.compose.ui.res.stringResource
+import com.tabula.v3.R
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -62,24 +66,25 @@ private val INVALID_ALBUM_NAME_CHARS = Regex("[\\\\/:*?\"<>|]")
 
 /**
  * 验证图集名称
- * @return 错误信息，如果有效则返回 null
+ * @return 错误文案资源 id，如果有效则返回 null
  */
+@StringRes
 private fun validateAlbumName(
     name: String,
     existingNames: List<String>,
     isEdit: Boolean,
     initialName: String
-): String? {
+): Int? {
     val trimmedName = name.trim()
     
     // 检查空名称
     if (trimmedName.isBlank()) {
-        return "图集名称不能为空"
+        return R.string.ad_name_empty
     }
     
     // 检查特殊字符
     if (INVALID_ALBUM_NAME_CHARS.containsMatchIn(trimmedName)) {
-        return "名称不能包含特殊字符 \\ / : * ? \" < > |"
+        return R.string.ad_name_invalid_chars
     }
     
     // 检查重复名称（编辑模式下允许保持原名称）
@@ -88,7 +93,7 @@ private fun validateAlbumName(
             !(isEdit && existing.equals(initialName, ignoreCase = true))
     }
     if (isDuplicate) {
-        return "已存在同名图集"
+        return R.string.ad_duplicate_name
     }
     
     return null
@@ -198,13 +203,13 @@ fun AlbumEditDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = "取消",
+                            contentDescription = stringResource(R.string.ad_cd_cancel),
                             tint = secondaryColor
                         )
                     }
 
                     Text(
-                        text = if (isEdit) "编辑图集" else "新建图集",
+                        text = if (isEdit) stringResource(R.string.ad_title_edit) else stringResource(R.string.ad_title_new),
                         color = textColor,
                         fontSize = LqFont.Callout,
                         fontWeight = FontWeight.SemiBold
@@ -222,7 +227,7 @@ fun AlbumEditDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Check,
-                            contentDescription = "确认",
+                            contentDescription = stringResource(R.string.ad_cd_confirm),
                             tint = if (isNameValid) accentColor else secondaryColor.copy(alpha = 0.5f)
                         )
                     }
@@ -232,7 +237,7 @@ fun AlbumEditDialog(
 
                 // 标签样式预览 - 使用 Glassmorphism 效果
                 Text(
-                    text = "标签预览",
+                    text = stringResource(R.string.ad_preview_label),
                     color = secondaryColor,
                     fontSize = LqFont.Caption,
                     fontWeight = FontWeight.Medium,
@@ -285,7 +290,7 @@ fun AlbumEditDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = name.ifBlank { "图集名称" },
+                            text = if (name.isBlank()) stringResource(R.string.ad_name_placeholder) else name,
                             color = LqColor.primaryText(isDarkTheme),
                             fontSize = LqFont.Caption,
                             fontWeight = FontWeight.SemiBold,
@@ -321,7 +326,7 @@ fun AlbumEditDialog(
                         ) {
                             if (name.isEmpty()) {
                                 Text(
-                                    text = "输入图集名称",
+                                    text = stringResource(R.string.ad_name_input_hint),
                                     color = secondaryColor,
                                     fontSize = LqFont.Callout,
                                     fontWeight = FontWeight.Medium
@@ -337,7 +342,7 @@ fun AlbumEditDialog(
                 // 错误提示 或 普通提示
                 if (validationError != null && name.isNotBlank()) {
                     Text(
-                        text = validationError,
+                        text = stringResource(validationError),
                         color = errorColor,
                         fontSize = LqFont.Caption,
                         fontWeight = FontWeight.Medium,
@@ -345,7 +350,7 @@ fun AlbumEditDialog(
                     )
                 } else {
                     Text(
-                        text = "标签将使用统一的玻璃拟态风格显示",
+                        text = stringResource(R.string.ad_hint_glass_style),
                         color = secondaryColor.copy(alpha = 0.7f),
                         fontSize = LqFont.Caption,
                         fontWeight = FontWeight.Normal,

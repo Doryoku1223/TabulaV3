@@ -35,6 +35,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+// task: filter-dialogs-largefiles-i18n
+import androidx.compose.ui.res.stringResource
+import com.tabula.v3.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -103,16 +106,16 @@ fun TopLargeFilesScreen(
     ) {
         // r601：统一 LqTopBar（原 52dp + 左对齐，比其它页矮 4dp）
         LqTopBar(
-            title = if (showVideos) "最大 20 个视频" else "最大 20 张照片",
+            title = if (showVideos) stringResource(R.string.tlf_title_videos) else stringResource(R.string.tlf_title_photos),
             textColor = textColor,
             onBack = onNavigateBack
         )
 
         Text(
             text = if (showVideos) {
-                "按文件大小降序。视频通常单个体积最大，先看这一档最省事。"
+                stringResource(R.string.tlf_subtitle_videos)
             } else {
-                "按文件大小降序。看一眼哪些照片最占地方，清理走查重页或相册页。"
+                stringResource(R.string.tlf_subtitle_photos)
             },
             color = secondaryTextColor,
             fontSize = LqFont.Caption,
@@ -133,7 +136,10 @@ fun TopLargeFilesScreen(
                 ),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            for ((label, video) in listOf("照片" to false, "视频" to true)) {
+            for ((label, video) in listOf(
+                stringResource(R.string.tlf_tab_photos) to false,
+                stringResource(R.string.tlf_tab_videos) to true
+            )) {
                 KindChip(
                     text = label,
                     selected = showVideos == video,
@@ -149,7 +155,7 @@ fun TopLargeFilesScreen(
         if (list.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    text = if (showVideos) "没有视频" else "没有照片",
+                    text = if (showVideos) stringResource(R.string.tlf_empty_videos) else stringResource(R.string.tlf_empty_photos),
                     color = secondaryTextColor,
                     fontSize = LqFont.Callout
                 )
@@ -184,7 +190,7 @@ fun TopLargeFilesScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.PlayArrow,
-                                contentDescription = "视频",
+                                contentDescription = stringResource(R.string.tlf_cd_video),
                                 tint = secondaryTextColor,
                                 modifier = Modifier.size(24.dp)
                             )

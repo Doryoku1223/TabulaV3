@@ -1,5 +1,8 @@
 package com.tabula.v3.data.model
 
+import androidx.annotation.StringRes
+import com.tabula.v3.R
+
 /**
  * 媒体类型维度。
  *
@@ -13,7 +16,7 @@ enum class MediaFilter {
     /**
      * 「图片」= 非视频，**包含** GIF、RAW、实况 —— 因为系统只有"照片表 / 视频表"这一刀是真的，
      * 再往下细分要么没列要么得扫。所以这里刻意不叫"照片"：叫照片会让人以为选了它就看不到动图，
-     * 而实际上动图会在里面。界面标签用 [labelOf] 统一取，别在 UI 里各写一份。
+     * 而实际上动图会在里面。界面标签用 [labelResOf] 统一取，别在 UI 里各写一份。
      */
     PHOTO,
     VIDEO,
@@ -66,17 +69,19 @@ data class MediaSignals(
 
 object MediaClassification {
 
-    /** 界面标签集中一处，避免"图片/照片"两种叫法在不同屏里并存。 */
-    fun labelOf(filter: MediaFilter): String = when (filter) {
-        MediaFilter.ALL -> "全部"
-        MediaFilter.PHOTO -> "图片"
-        MediaFilter.VIDEO -> "视频"
-        MediaFilter.GIF -> "动图"
-        MediaFilter.RAW -> "RAW"
-        MediaFilter.LIVE -> "实况"
-        MediaFilter.SCREENSHOT -> "截图"
-        MediaFilter.SCREEN_RECORDING -> "屏幕录制"
-        MediaFilter.PANORAMA -> "全景"
+    /** 界面标签集中一处，避免"图片/照片"两种叫法在不同屏里并存。返回资源 id，由调用处 stringResource/getString 取词。 */
+    // task: classification-collectionpages-i18n
+    @StringRes
+    fun labelResOf(filter: MediaFilter): Int = when (filter) {
+        MediaFilter.ALL -> R.string.mc_all
+        MediaFilter.PHOTO -> R.string.mc_photo
+        MediaFilter.VIDEO -> R.string.mc_video
+        MediaFilter.GIF -> R.string.mc_gif
+        MediaFilter.RAW -> R.string.mc_raw
+        MediaFilter.LIVE -> R.string.mc_live
+        MediaFilter.SCREENSHOT -> R.string.mc_screenshot
+        MediaFilter.SCREEN_RECORDING -> R.string.mc_screen_recording
+        MediaFilter.PANORAMA -> R.string.mc_panorama
     }
 
     private val RAW_MIME_PREFIXES = listOf("image/x-", "image/vnd.")

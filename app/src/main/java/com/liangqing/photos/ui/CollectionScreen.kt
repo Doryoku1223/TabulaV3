@@ -888,11 +888,10 @@ private fun CollectionFilterDock(
         ).count { it },
         sections = listOfNotNull(
             FilterSectionSpec(
-                // task: collection-shell-i18n —— 「类型」的选项文案仍来自
-                // MediaClassification.labelOf（别的文件），本页只迁段标题。
+                // task: classification-collectionpages-i18n —— 「类型」选项也改走 labelResOf 取资源。
                 label = stringResource(R.string.cs_filter_label_kind),
-                optionLabels = MediaFilter.entries.map { com.tabula.v3.data.model.MediaClassification.labelOf(it) },
-                selectedLabel = com.tabula.v3.data.model.MediaClassification.labelOf(local.filter.kind)
+                optionLabels = MediaFilter.entries.map { stringResource(com.tabula.v3.data.model.MediaClassification.labelResOf(it)) },
+                selectedLabel = stringResource(com.tabula.v3.data.model.MediaClassification.labelResOf(local.filter.kind))
             ) { i -> local.filter = local.filter.copy(kind = MediaFilter.entries[i]) },
             FilterSectionSpec(
                 label = stringResource(R.string.cs_filter_label_size),
@@ -990,11 +989,11 @@ private fun FilterChipsRow(
 ) {
     fun CollectionFilter.cleared(): CollectionFilter = CollectionFilter()
     // task: collection-shell-i18n —— chips 要在 buildList 的惰性 lambda 里取词，用 Context 直取。
-    // 「类型」那枚仍沿用 MediaClassification.labelOf（别的文件），本页只迁其余档位。
+    // task: classification-collectionpages-i18n —— 「类型」那枚也走 labelResOf 取资源。
     val chipsContext = LocalContext.current
     val chips: List<Pair<String, () -> Unit>> = buildList {
         if (filter.kind != MediaFilter.ALL) {
-            add(com.tabula.v3.data.model.MediaClassification.labelOf(filter.kind) to { onFilterChange(filter.copy(kind = MediaFilter.ALL)) })
+            add(chipsContext.getString(com.tabula.v3.data.model.MediaClassification.labelResOf(filter.kind)) to { onFilterChange(filter.copy(kind = MediaFilter.ALL)) })
         }
         if (filter.size != SizeBucket.ALL) {
             add(chipsContext.getString(filter.size.labelRes) to { onFilterChange(filter.copy(size = SizeBucket.ALL)) })

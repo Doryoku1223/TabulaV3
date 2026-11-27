@@ -181,10 +181,11 @@ class FluidCloudService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "两清 · 整理进度",
+                // task: nassync-widgetguide-service-i18n
+                getString(R.string.fcs_channel_name),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "整理照片时显示本批剩余张数"
+                description = getString(R.string.fcs_channel_desc)
                 setShowBadge(false)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 // 纯展示型进度，不发声不振动
@@ -216,14 +217,14 @@ class FluidCloudService : Service() {
         mediaSession?.let { session ->
             val metadataBuilder = MediaMetadataCompat.Builder()
                 // 主标题 - 显示在胶囊上，用简洁的文字
-                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, "还剩 $remainingCount 张")
+                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, getString(R.string.fcs_remaining_count, remainingCount))
                 // 副标题 - 使用应用名
-                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "两清 · 照片整理")
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, getString(R.string.fcs_app_title))
                 // 专辑名为空，避免显示多余信息
                 .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, "")
                 // 显示标题
-                .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_TITLE, "还剩 $remainingCount 张")
-                .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_SUBTITLE, "点击继续")
+                .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_TITLE, getString(R.string.fcs_remaining_count, remainingCount))
+                .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_SUBTITLE, getString(R.string.fcs_tap_continue))
                 .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_DESCRIPTION, "")
                 // 关键：不设置时长，这样胶囊不会显示进度条
                 .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, -1L)
@@ -265,10 +266,10 @@ class FluidCloudService : Service() {
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             // 通知小图标只认单色剪影：用彩色启动图会被系统染成一个白块。
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentTitle("还剩 $remainingCount 张")
+            .setContentTitle(getString(R.string.fcs_remaining_count, remainingCount))
             // 正文只说动作：应用名系统会自己显示在通知上，再写一遍「两清 · 照片整理」
             // 在小米上会拼成「还剩 14 张 ・ 两清 · 照片整理」，重复且长。
-            .setContentText("点击继续整理")
+            .setContentText(getString(R.string.fcs_tap_continue_organizing))
             .setContentIntent(openPendingIntent)
             .setOngoing(true)
             .setShowWhen(false)
@@ -281,20 +282,20 @@ class FluidCloudService : Service() {
             // 媒体通道：给识别实时胶囊的系统（ColorOS 系）用
             builder
                 .setLargeIcon(appIcon)
-                .setSubText("两清 · 照片整理")
+                .setSubText(getString(R.string.fcs_app_title))
                 .setStyle(
                     MediaStyle()
                         .setMediaSession(mediaSession?.sessionToken)
                         .setShowActionsInCompactView(0)
                 )
-                .addAction(R.drawable.ic_quick_start, "继续", openPendingIntent)
+                .addAction(R.drawable.ic_quick_start, getString(R.string.fcs_action_continue), openPendingIntent)
                 .build()
         } else {
             // 通用通道：普通通知，纯文字 + 一个「继续」动作。
             // 刻意不画进度条：这条通知只在退出应用那一刻生成一次，剩余张数不会实时刷新，
             // 画一条静止的进度条反而会让人以为整理卡住了。
             builder
-                .addAction(R.drawable.ic_quick_start, "继续", openPendingIntent)
+                .addAction(R.drawable.ic_quick_start, getString(R.string.fcs_action_continue), openPendingIntent)
                 .build()
         }
     }
