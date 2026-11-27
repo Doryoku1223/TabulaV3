@@ -262,7 +262,9 @@ sticky 由 `markSynced()` 从 proposed 同步），**不是第三条漏网**。
 
 | 项 | 说明 |
 |---|---|
-| 前台服务 5 秒窗口 | `FluidCloudService` 只在进程被强杀时撞 `ForegroundServiceDidNotStartInTimeException`，普通退后台 0 次崩溃。推荐改成普通通知（不需要前台服务） |
+| ~~前台服务 5 秒窗口~~ → **✅ r916 已改普通通知** | `FluidCloudService` 从 `Service` 改成 `object`，不再 `startForeground`，崩溃路径消除。**新风险两条**：① ColorOS/realme/一加 的胶囊失去 `mediaPlayback` 前台类型兜底，最坏退化成普通 MediaStyle 通知；② 进程被杀后通知会留在通知栏（旧 FGS 通知随进程消失），点它开 App 即撤。**两条都未真机验证** |
+| 🟡 `pendingBatchRemaining` 只写不读 | r916 去掉 Service 后这个 pref 字段彻底没有读者（全仓仅 `FluidCloudService.show/hide` 两个写点 + 3 条测试断言）。**建议删字段连同 `KEY_PENDING_BATCH_REMAINING`**，但这是删持久化状态，要拍板。顺带：`show(ctx, 0)` 早返时不清零它，与 `hide()` 语义不一致（因无读者，暂无可见影响） |
+| 🟡 `FluidCloudService` 的单例锁 | 它是 `object` + 内部状态 ⇒ 多线程同时 `show/hide` 有 gotcha。实测低锁争用，**不引入 `ServiceController` 抽象**（为未复现的问题加抽象不值得） |
 | 🟡 底部胶囊压内容（r891 已加余量，**原缺陷未复现**） | r891 把 `CategorizedAlbumsView` 的 `contentPadding.bottom` 从写死 100dp 改成 `100.dp + (fontScale-1)*24dp`（1.0 时逐字仍是 100dp）。**但备机 320dp + 字号 2.0 实测：706 与 707 在“图库滚到底”这个状态下，最后一行都完整可见**（dump 实测最后一行文字底 y=1571px、胶囊顶 y=1961px，空 390px）⇒ **原缺陷没复现出来，这处改动只能算预防性余量，不算“修好”**。当初记的“改前被压”是我把**滚动中**的状态误当证据。**要复现请给出当时的路径**：哪一页（图库/NAS/清单）、什么数据量、是否多选态、字号与密度。**r893 追加证据（防止再误判）**：release 冒烟时图库页「NAS 清单」三瓦片的文字行（dump 实测 y≈2091–2113）确实落在胶囊（y≈2042–2107）范围内，但那是**滚到中段**的常态 —— 胶囊是浮层，任何被它盖住的内容都"看起来被压"，与"滚到底最后一行被压"不是一件事，**不算复现** |
 | ✅ 玻璃强度行换行（r906 已修） | 2.0 下值那侧**差 2px 就换行**（值单行需 514px、文字框 512px），
 **且第二行是左对齐不是居中**（原记录描述不准）。修法：标题 `weight(1f, fill=false)` + 两处 `maxLines=1`，
