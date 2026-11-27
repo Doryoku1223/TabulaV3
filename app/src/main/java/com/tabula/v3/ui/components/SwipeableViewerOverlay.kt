@@ -907,7 +907,13 @@ fun SwipeableViewerOverlay(
                     .navigationBarsPadding()
                     .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = bottomActionsPad)
                     .onGloballyPositioned {
-                        bottomActionsHeight = with(density) { it.size.height.toDp() }
+                        // task: viewer-bottom：量测点在 padding **内侧**，只含内容高；
+                        // 而视频页控制条是「贴在画面底部再按它上移」——栏底抬多少，控制条就得跟着抬多少，
+                        // 否则宽屏上（栏底从 nav+16 抬到 nav+token）控制条会被动作行压住、点不到。
+                        // 这种「挪量测点到 padding 外」不可行：那会把 top=16 也算进去，手机档跟着变。
+                        // 所以只补**增量**：手机档 0dp（逐像素不变），宽屏 = token − 16dp。
+                        bottomActionsHeight = with(density) { it.size.height.toDp() } +
+                            (bottomActionsPad - 16.dp)
                     },
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
