@@ -306,7 +306,7 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（以 `git log -1` 为准），版本 **718 / 0.62.30-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **HEAD**（以 `git log -1` 为准），版本 **719 / 0.62.31-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包** = `两清-r876-牌堆文案与无障碍进资源-0.62.2.apk`（133,806,144 B / md5 `6ccd2ffa8cfa988602f0ba19449ea66e`）；
   dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 690**，更早全部作废。
 - **GATE** = `testDebugUnitTest` **1558 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
@@ -2193,6 +2193,46 @@ FixedTagBar / AlbumDropTarget 四处真玻璃文字。
 判据：**文件里只剩一个类/对象时，文件名跟类名走，不是跟"最显眼的那个函数"走。**
 
 **门禁**：tests 1579 / 0 / 8 + detekt 0 + lint 0 Error。出货 **718 / 0.62.30**。
+
+### r903（2026-11-27 12:3x）—— 五路并行：4 个文件拆分 + i18n 长尾（出货 719）
+
+**i18n 494 → 457 处**；**四个大文件共外迁约 1875 行**到 8 个新文件。
+
+| 文件 | 行数 | 外迁到 |
+|---|---|---|
+| `AlbumViewScreen.kt` | 2809 → **1802**（−1007） | `AlbumTopBarArea.kt` / `AlbumPickerDialog.kt` / `PhotoGridItem.kt` |
+| `DeckScreen.kt` | 2795 → **2460**（−335） | `DeckContent.kt` / `DeckArgs.kt`（dex `DeckScreenKt` 164 → **137**） |
+| `CategorizedAlbumsView.kt` | 2197 → **1737**（−460） | `AppAlbumCard.kt`（图块一族 509 行） |
+| `NasSyncViewModel.kt` | 2661 → **2588**（−73） | `NasSyncHelpers.kt` + 5 个嵌套 data class 进 `NasSyncModels.kt` |
+
+## 这轮最重要的一课：拆大文件的真实成本在测试
+
+拆分本身 5 个 agent 十几分钟就做完了（纯搬移 + 字节级 diff 校验）。**但收尾花了近两小时**，
+因为 **13 个源码锚点测试挂在原文件上**：`s.contains("text = \"关闭\"")`、`source("AlbumViewScreen.kt")` 这类。
+
+类型和踩坑：
+1. **数组展开型**：`listOf("AlbumViewScreen.kt", ...)` 原本是"这些文件里必须有 X 调用"，
+   我把 `AlbumViewScreen` 展开成 4 个文件后，条件变成"4 个全都要有" ⇒ 必红。
+   **正解是替换成代码实际搬去的那个文件（1 个），不是把 4 个都放进去。**
+2. **`lastIndexOf` 顺序敏感**：`TopBarLargeFontTest` 用 `s.lastIndexOf("text = album.name,")` 定位顶栏标题，
+   我把 `AlbumTopBarArea` 排在拼接串中间 ⇒ 命中了别的文件里的同名 text。
+   **正解：把目标文件放在拼接串的末尾。**
+3. **锚点已迁但测试没跟**：`SwipeableViewerOverlay` 的「关闭」早已改成 `stringResource(R.string.common_close)`，
+   测试还在 `countOf(s, "text = \"关闭\"")` ⇒ 0。
+4. **`@Suppress` 对 lint 无效**：`@Suppress("ComposableParamOrder")` 只对 detekt 生效，Android Lint 不认。
+   `AppAlbumGridCard` 必须真调参数顺序（调用点全是命名参数，所以安全）。
+
+**结论**：以后拆 `*Screen.kt` 之前，先 `grep -rn "source(\"<该文件>" app/src/test` 数一下有几个测试挂着它。
+挂 5 个以上就先做"测试解耦"再拆，别边拆边修。
+
+## 三条判据的补充
+- **`NasSyncViewModel` 的拆分到头了**：84 个函数里严格纯函数只有 **1 个**（`actionIdentityKey`，9 行）。
+  其余 78 个都依赖 `preferences`/`cache`/`viewModelState` 成员 —— **搬移救不了它，只能靠依赖注入式重构**。
+  剩下 2588 行别再派人去搬，会白跑一趟。
+- **`GalleryTiles` object 不能搬**：`LqResponsiveTest:105` 按路径钉死它在 `CategorizedAlbumsView.kt`。
+- **`CollectionScreen` 只有 1217 行**（不是之前以为的 2135），不属于大文件范畴。
+
+**门禁**：tests 1579 / 0 / 8 + detekt 0 + lint 0 Error。出货 **719 / 0.62.31**。
 
 ## 🗂 历史与明细
 
