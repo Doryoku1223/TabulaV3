@@ -8,7 +8,7 @@
 ### 0. 一句话现状
 
 - **HEAD** = `3f23fee6`（`r915: 视频控制条跟着动作区让位（零增量）`，2026-11-27 21:15），
-  版本 **731 / 0.62.43-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+  版本 **732 / 0.62.44-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包**（`ls -t *.apk | head -3`）：
   `两清-r915-视频控制条让位-0.62.43.apk`（134,860,904 B）/ `两清-r914-撤销条批量条-查看器底栏-0.62.42.apk` /
   `两清-r913-Step2-首启a11y-死代码-0.62.41.apk`。出货口径仍是 debug（`lq_ship.py` 未改，
@@ -350,6 +350,72 @@
 `migratable` **50 → 29**。加锁 14 条 E 类诊断串（只进 Log，用户看不到），迁 `AlbumManager` 7 条。
 
 **门禁**：tests **1625** / 0 / 8 + detekt 0 + lint 0 Error。出货 **730 / 0.62.42**。
+
+## r915（2026-11-27 21:15）—— 视频控制条跟着动作区让位（出货 731）
+
+**只有 3 行，改在量测点本身。**
+
+r914 把查看器底部动作区从 `nav+16` 抬到 `nav+token`，但视频页控制条是按 `bottomActionsHeight` 让位的，
+而那个值量在 `.padding(...)` **内侧**（只含内容高）⇒ 栏底抬了、控制条没抬 ⇒ 宽屏上会压进动作行。
+
+```kotlin
+bottomActionsHeight = 内容高 + (bottomActionsPad - 16.dp)
+```
+
+**为什么是「补增量」而不是「把量测点挪到 padding 外」**：挪出去会把 `top=16` 也算进高度，
+手机档 inset 平白多 16dp，违反「手机档不动」。补增量时增量和 padding 用**同一个 `bottomActionsPad`**（同作用域往上 3 行），
+将来再改抬升量只有这一个来源。
+
+**顺带定案一个悬了两轮的疑点**：之前报的「720dp 只抬 56px（应为 104px）」是**量错**，不是 `LqResponsive` 有 bug——
+两次截图跨了导航模式（三键 root=2092 / 手势 root=2141），基准不同。同配置重测：**105px vs 预期 104px**，对上。
+
+> ⚠️ **这条改动没上真机看过**（只有「宽屏 + 视频页 + `actions != null`」这个窄组合才生效，当时设备有人在用）。
+> 手机档 delta 恒 0 是算出来的，宽屏视频页那条是推理。
+
+## r916（2026-11-27 21:5x）—— 通知去前台 + 三写收口 + 护栏抗重构（出货 732）
+
+### 一、`FluidCloudService`：`Service` → `object`（普通通知）
+
+**查证结果比预期干净**：这个 Service 除发通知外**没有任何实际工作**（无线程/协程/同步/`bindService`/`START_STICKY`）
+⇒ Service 外壳可以整块去掉，不只是去掉 `startForeground`。
+
+- 顺带挖出两段**从未被发送**的 Intent 动作（`ACTION_OPEN` / `ACTION_DISMISS`）：`onStartCommand` 能处理它们，
+  但全仓没有发送方 ⇒ **整个 `onStartCommand` 都是死分支**
+- Manifest 删 `<service>` + 三条 `FOREGROUND_SERVICE*` 权限，留 `POST_NOTIFICATIONS`
+- `ensureChannel()` 改成幂等（旧实现每次 `startService` 都 `createNotificationChannel` 一次）
+- 渠道 id / 通知 id / `MediaStyle` / `MediaSession` 全不变 ⇒ 用户的通知设置不丢
+- **修掉崩溃路径**：`ForegroundServiceDidNotStartInTimeException`（进程被强杀时撞，5 秒窗口）
+
+**两条新风险（未验）**：
+1. ColorOS/realme/一加 的胶囊失去 `mediaPlayback` 前台类型兜底，最坏退化成普通 MediaStyle 通知
+2. 进程被杀后普通通知**会留在通知栏**（旧 FGS 通知随进程消失）。点它开 App → `onResume` → `hide()` 撤掉
+
+### 二、三写收口 —— 但**不是修 bug**
+
+**教训先行**：`docs/TODO.md` 的「🔴 待修」两条**在 r910（`c43efbb4`）就已经修好了**，只是没销项。
+r916 照过期文档派了一轮活 ⇒ **以后派活前先 `git log --grep` 核一遍，别只信 TODO。**
+
+既然查清了，就把修法收口（原来两个写点各自手写 3 份赋值，测试只能做源码字面量断言）：
+
+- `NasCarrierTriple`（`NasSyncViewModel.kt:1978` 起）：纯函数核，`backlog` getter 与 `currentBacklog` **同一读法**
+- `currentBacklog` 改成走它 ⇒ **测试断言的 `.backlog` 就是界面读的那一份**，不再是平行实现
+- `pruneNasCarriers(keys)`（1319 起）：三份写回一次落
+- 测试从「源码字面量」升级成「**整份 `BacklogReport` 相等**」：漏摘 `proposed` 或 `sticky` 都会红
+
+**别误判**：`cleanBacklog` 成功后只摘 `proposed` 是**有意**的（state 是 `BacklogCleaned` 无 backlog 字段，
+sticky 由 `markSynced()` 从 proposed 同步），**不是第三条漏网**。
+
+### 三、护栏抗重构普查
+
+新建 `testutil/SourceScan.kt`（`allAppSources` / `sourceOf` / `funBodyOf`），一批「钉单文件 + `contains`」
+改成钉函数体或全 app 扫描。
+
+**并修正 r914 我自己写松的一条**：`QuarantineSyncRootCauseTest` 原来用 `allApp.contains("quarantineRoot()?.value")`
+搜边界根 —— 太松（实现体丢了符号、别的文件里恰好还有，断言照样绿）。改成 `funBodyOf` 切片钉函数体，
+并补一条「备份根 `photosRoot()` 也必须在」。
+
+> 结论：**「改成全 app 扫描」不是万能解**。钉单文件会随搬家误报，但改成全 app 搜索又会变松。
+> 正确的粒度是**函数体**（`funBodyOf`），前提是签名稳定。
 
 ## r896（2026-11-27 06:32–06:55）· 五路并行 i18n：五页归零（1027 → 964），P2 底栏热区复验证伪
 
