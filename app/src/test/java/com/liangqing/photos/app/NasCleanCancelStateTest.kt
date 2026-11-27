@@ -3,7 +3,7 @@ package com.liangqing.photos.app
 import com.liangqing.photos.sync.BacklogReport
 import com.liangqing.photos.sync.ExecutionReport
 import com.liangqing.photos.sync.ConfirmationTier
-import java.io.File
+import com.liangqing.photos.testutil.SourceScan
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -147,9 +147,9 @@ class NasCleanCancelStateTest {
      */
     @Test
     fun `取消分支真的调了终态落点且取消前载体先被捕获`() {
-        val vm = viewModelSource()
-        val cleanBody = vm.substringAfter("fun cleanBacklog(")
-            .substringBefore("// ==================== r524（⑦批量进度+取消） ====================")
+        // 按**函数体**切片：cleanBacklog 随 VM 拆类随时可能搬走；签名没了 funBodyOf 会直接失败，
+        // 不会像 substringAfter 那样静默退化成整份文件。
+        val cleanBody = SourceScan.funBodyOf("fun cleanBacklog(")
 
         val catchBlock = cleanBody
             .substringAfter("catch (e: kotlinx.coroutines.CancellationException)")
@@ -169,16 +169,5 @@ class NasCleanCancelStateTest {
             "取消前的载体必须在切 Scanning(CLEANUP) 之前捕获（反过来记到的永远是 Scanning）",
             capturedAt < scanningAt
         )
-    }
-
-    private fun sourceRoot(): File =
-        listOf(File("src/main/java"), File("app/src/main/java"))
-            .firstOrNull { it.isDirectory }
-            ?: throw AssertionError("找不到源码目录，测试需在 app 模块目录下运行")
-
-    private fun viewModelSource(): String {
-        val f = File(sourceRoot(), "com/liangqing/photos/app/NasSyncViewModel.kt")
-        assertTrue("找不到 NasSyncViewModel.kt", f.isFile)
-        return f.readText()
     }
 }

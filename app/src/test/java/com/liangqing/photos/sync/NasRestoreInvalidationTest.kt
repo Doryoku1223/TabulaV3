@@ -1,6 +1,6 @@
 package com.liangqing.photos.sync
 
-import java.io.File
+import com.liangqing.photos.testutil.SourceScan
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -15,32 +15,11 @@ import org.junit.Test
  */
 class NasRestoreInvalidationTest {
 
-    private fun sourceRoot(): File =
-        listOf(File("src/main/java"), File("app/src/main/java"))
-            .firstOrNull { it.isDirectory }
-            ?: throw AssertionError("找不到源码目录，测试需在 app 模块目录下运行")
-
-    private fun source(path: String): String = File(sourceRoot(), path).also {
-        assertTrue("找不到源文件 $path", it.isFile)
-    }.readText()
-
-    /**
-     * 全 app 源码拼成一个串。
-     *
-     * 为什么不用 `source(".../NasSyncViewModel.kt")`：这几条断言钉的"撤销/还原必须同时失效原目录"
-     * 是**行为**，不是"某个文件里必须出现某句话"。而这个仓库正在一轮轮把 VM 拆成专属类
-     * （NasDuplicateActions / NasBacklogConvergenceActions / NasQuarantineRecoveryActions），
-     * 每搬一次，钉文件的断言就红一次 —— 三次连续红都是这个原因。
-     *
-     * 钉「全 app 里存在」既保留了反回归能力（删了这句就红），又不会因为搬家误报。
-     */
-    private fun allAppSources(): String = sourceRoot().walkTopDown()
-        .filter { it.isFile && it.extension == "kt" }
-        .joinToString("\n") { it.readText() }
-
     @Test
     fun `undo and restore invalidate the ORIGIN directory snapshot`() {
-        val all = allAppSources()
+        // 钉行为：撤销/还原必须同时失效**原目录**。全 app 扫（SourceScan.allAppSources），
+        // 逻辑搬到哪个文件都成立；删掉这句话就红。
+        val all = SourceScan.allAppSources()
         assertTrue(
             "牌堆撤销必须同时失效 originPath（只失效 quarantinePath = 刷新又消失）",
             all.contains("setOf(move.quarantinePath, move.originPath)")
@@ -57,29 +36,30 @@ class NasRestoreInvalidationTest {
 
     @Test
     fun `deck restore hands the item to the quarantine page for phone prompt`() {
-        val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
-        assertTrue("下滑还原成功后必须 set pendingDeckRestored", vm.contains("pendingDeckRestored = listOf(quarantined)"))
-        val qscreen = source("com/liangqing/photos/ui/QuarantineScreen.kt")
+        // 「牌堆放回后要把条目转交出去问手机恢复」是行为：三条各自只在全 app 出现 1 次，
+        // 用全 app 扫既能钉住，又不会因为宿主搬家误报。
+        val all = SourceScan.allAppSources()
+        assertTrue("下滑还原成功后必须 set pendingDeckRestored", all.contains("pendingDeckRestored = listOf(quarantined)"))
         assertTrue("隔离区页必须消费 pendingDeckRestored 去问手机恢复",
-            qscreen.contains("restoreScope.launch { vm.offerPhoneRestore(items) }"))
-        val qvm = source("com/liangqing/photos/app/QuarantineViewModel.kt")
-        assertTrue("QuarantineViewModel 必须有 offerPhoneRestore", qvm.contains("suspend fun offerPhoneRestore("))
+            all.contains("restoreScope.launch { vm.offerPhoneRestore(items) }"))
+        assertTrue("QuarantineViewModel 必须有 offerPhoneRestore", all.contains("suspend fun offerPhoneRestore("))
     }
 
     @Test
     fun `nas viewer keeps open on isolate and gates tap-to-dismiss while undo shows`() {
-        val pages = source("com/liangqing/photos/ui/CollectionPages.kt")
+        // 这里钉的是「这个页面怎么接查看器」+「组件本身的 API」，属于文件级结构，保持钉单文件。
+        val pages = SourceScan.sourceOf("com/liangqing/photos/ui/CollectionPages.kt")
         assertTrue("NAS 查看器必须传 dismissOnTap = !receiptUndoable",
             pages.contains("dismissOnTap = !receiptUndoable"))
-        val viewer = source("com/tabula/v3/ui/components/SwipeableViewerOverlay.kt")
+        val viewer = SourceScan.sourceOf("com/tabula/v3/ui/components/SwipeableViewerOverlay.kt")
         assertTrue("查看器必须有 dismissOnTap 参数", viewer.contains("dismissOnTap: Boolean = true"))
         assertTrue("点按关闭必须受 dismissOnTap 闸门", viewer.contains("&& dismissOnTap"))
     }
 
     @Test
     fun `phone-only deck matches by MediaStore id as fallback`() {
-        val deck = source("com/tabula/v3/ui/screens/DeckScreen.kt")
+        // 行为：PHONE_ONLY 匹配必须带 MediaStore id 兜底。全 app 唯一，钉行为不钉文件。
         assertTrue("PHONE_ONLY 匹配必须有 MediaStore id 兜底（否则退化成 DeckItem.Nas、下滑归类被关）",
-            deck.contains("mediaStoreIdOf(it) == img.id.toString()"))
+            SourceScan.allAppSources().contains("mediaStoreIdOf(it) == img.id.toString()"))
     }
 }

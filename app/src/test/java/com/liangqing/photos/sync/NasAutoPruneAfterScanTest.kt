@@ -1,6 +1,6 @@
 package com.liangqing.photos.sync
 
-import java.io.File
+import com.liangqing.photos.testutil.SourceScan
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -10,34 +10,27 @@ import org.junit.Test
  */
 class NasAutoPruneAfterScanTest {
 
-    private fun source(path: String): String {
-        val root = listOf(File("src/main/java"), File("app/src/main/java"))
-            .firstOrNull { it.isDirectory }
-            ?: throw AssertionError("找不到源码目录，测试需在 app 模块目录下运行")
-        val f = File(root, path)
-        assertTrue("找不到源文件 $path", f.isFile)
-        return f.readText()
-    }
-
     @Test
     fun `scan completion triggers stale-entry verification`() {
-        val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
+        // 行为断言：扫描收尾必须自动核对失效条目。全 app 扫 —— 收尾逻辑正在从 VM 往专属类搬，
+        // 钉 NasSyncViewModel.kt 的话每搬一次就误报一次。
+        val all = SourceScan.allAppSources()
         assertTrue("必须有 autoPruneAfterScan() 调用（扫描收尾核对）",
-            vm.contains("autoPruneAfterScan()"))
+            all.contains("autoPruneAfterScan()"))
         assertTrue("必须有 autoPruneAfterScan 定义",
-            vm.contains("private fun autoPruneAfterScan("))
+            all.contains("fun autoPruneAfterScan("))
         // 调用必须发生在扫描收尾（recordScanReport 附近），而不是别处。
-        val call = vm.indexOf("autoPruneAfterScan()")
-        val record = vm.indexOf("recordScanReport()")
+        // 顺序只能在**那个函数体**里判：全 app 的首个 indexOf 会受文件拼接顺序影响。
+        val scanTail = SourceScan.funBodyOf("private fun scanAndPlanInternal(")
         assertTrue(
             "autoPruneAfterScan() 应紧邻扫描收尾（recordScanReport）之前",
-            call in 0 until record
+            scanTail.indexOf("autoPruneAfterScan()") in 0 until scanTail.indexOf("recordScanReport()")
         )
         // r775 用户拍板：核对是 metadata-only，不再按计费网络跳过。
         assertTrue(
             "核对不应再按计费网络跳过（用户拍板去掉计费闸）",
-            !vm.contains("skip auto-prune after scan: metered") &&
-                !vm.contains("skip auto-prune: metered network")
+            !all.contains("skip auto-prune after scan: metered") &&
+                !all.contains("skip auto-prune: metered network")
         )
     }
 }

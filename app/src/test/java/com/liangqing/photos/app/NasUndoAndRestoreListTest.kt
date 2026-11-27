@@ -1,6 +1,6 @@
 package com.liangqing.photos.app
 
-import java.io.File
+import com.liangqing.photos.testutil.SourceScan
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,45 +22,31 @@ import org.junit.Test
  */
 class NasUndoAndRestoreListTest {
 
-    private fun sourceRoot(): File =
-        listOf(File("src/main/java"), File("app/src/main/java"))
-            .firstOrNull { it.isDirectory }
-            ?: throw AssertionError("找不到源码目录，测试需在 app 模块目录下运行")
-
-    private fun source(path: String): String {
-        val f = File(sourceRoot(), path)
-        assertTrue("找不到源文件 $path", f.isFile)
-        return f.readText()
-    }
-
-    /** task: step3 —— 撤销栈 / 还原回收整块已搬进这个类，函数体锚点跟着换文件。 */
-    private fun recoverySource(): String =
-        source("com/liangqing/photos/app/NasQuarantineRecoveryActions.kt")
+    private fun source(path: String): String = SourceScan.sourceOf(path)
 
     @Test
     fun `backlog reading must be observable so undo actually redraws the list`() {
-        val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
+        // 状态读口必须可观察 —— 是行为，不是「哪个文件里写的」。VM 正在拆类，扫全 app。
+        val all = SourceScan.allAppSources()
         assertTrue(
             "proposed 必须是 Compose 状态（普通 var 改了不会通知界面）",
-            vm.contains("private var proposed: ProposedSync? by")
+            all.contains("private var proposed: ProposedSync? by")
         )
         assertTrue(
             "currentBacklog 必须走 derivedStateOf —— 这是「撤销成功但清单没变」的病根",
-            vm.contains("val currentBacklog: BacklogReport? by")
+            all.contains("val currentBacklog: BacklogReport? by")
         )
         assertFalse(
             "不许退回纯 getter",
-            Regex("val currentBacklog: BacklogReport\\?\\s*\\n\\s*get\\(\\)").containsMatchIn(vm)
+            Regex("val currentBacklog: BacklogReport\\?\\s*\\n\\s*get\\(\\)").containsMatchIn(all)
         )
     }
 
     @Test
     fun `undo splices the entries back into list state and the room cache`() {
-        val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
         // task: step3 —— 函数体搬进 NasQuarantineRecoveryActions，锚点跟着换文件。
-        val recovery = recoverySource()
-        val block = recovery.substringAfter("suspend fun restoreUndoneEntries()")
-            .substringBefore("suspend fun restoreQuarantinedEntries(")
+        // 现在按函数体切片：再搬到别的类也不误报，且签名消失会直接失败。
+        val block = SourceScan.funBodyOf("suspend fun restoreUndoneEntries()")
         assertTrue("撤销要把条目并回清单", block.contains("restoringQuarantined(removed)"))
         // task: nas-step0 —— proposed / state / stickyBacklog 的三写已收敛到 updateBacklog。
         // task: step3 —— 回收类不持有宿主，三写通过注入的 landBacklog 落地；这里钉两件事：
@@ -69,8 +55,7 @@ class NasUndoAndRestoreListTest {
             "互联态与粘性态都要更新（走 updateBacklog 唯一写口）",
             block.contains("landBacklog(restored)")
         )
-        val writePoint = vm.substringAfter("private fun updateBacklog(")
-            .substringBefore("private fun updateQuarantineCount(")
+        val writePoint = SourceScan.funBodyOf("private fun updateBacklog(")
         assertTrue(
             "写口必须同时更新 proposed 与 stickyBacklog（少一个就是「清单不更新」）",
             writePoint.contains("proposed = ") && writePoint.contains("stickyBacklog = ")
@@ -84,15 +69,14 @@ class NasUndoAndRestoreListTest {
 
     @Test
     fun `quarantine restore merges into nas-only list`() {
-        val recovery = recoverySource()
-        val block = recovery.substringAfter("suspend fun restoreQuarantinedEntries(")
-            .substringBefore("suspend fun undoNasQuarantine(")
+        val all = SourceScan.allAppSources()
+        val block = SourceScan.funBodyOf("suspend fun restoreQuarantinedEntries(")
         assertTrue("要按原路径 + 文件名 + 大小拼回身份键", block.contains("Identities.of("))
         assertTrue("并回 NAS 独有清单", block.contains("restoringQuarantinedNas(restored)"))
         assertTrue(
             "字节数拿不到时要按原路径从留底里取回原条目（否则这一项就整条丢了）",
             block.contains("removedByOriginPath[item.originalPath.value]") &&
-                recovery.contains("private val removedByOriginPath")
+                all.contains("private val removedByOriginPath")
         )
         // task: nas-step0 —— 三写收敛到 updateBacklog，这里钉「界面必须先更新」的那个入口。
         // task: step3 —— 回收类里的入口是注入的 landBacklog（宿主侧就是 updateBacklog）。

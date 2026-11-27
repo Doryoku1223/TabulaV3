@@ -616,10 +616,9 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      * 现在 `proposed` / `state` / `stickyBacklog` 任一变化都会让读它的页面重组。
      */
     val currentBacklog: BacklogReport? by androidx.compose.runtime.derivedStateOf {
-        proposed?.backlog
-            ?: (state as? SyncUiState.Planned)?.backlog
-            ?: (state as? SyncUiState.Failed)?.previous?.backlog
-            ?: stickyBacklog
+        // task: tri-write —— 读法收敛到 NasCarrierTriple：单测断言的就是这一条读法，
+        // 不再另写一份「proposed → 预览 → 粘性」的平行实现（平行实现永远测不出漏写）。
+        NasCarrierTriple(proposed, state, stickyBacklog).backlog
     }
 
     // ==================== task: nas-step0 —— 三写不变式的唯一写口 ====================
@@ -627,6 +626,8 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     // proposed / state / stickyBacklog 是同一份清单的三个载体（currentBacklog 依次读它们）。
     // 历史上反复修的「清单不更新」（r310 / r481 / r486 / r765）都是只改了其中一两个。
     // 下面三个函数是这四个字段（含 quarantineCount）的**唯一**合法写口；
+    // 「搬走文件后摘一批身份」另走 [pruneNasCarriers]（task: tri-write，一次写三份，
+    // 纯函数核见文件末尾的 NasCarrierTriple）。
     // 文件里仍存在的直接赋值，都在注释里标明是「有意保留的单载体中间态」。
 
     /** A 类：只换状态（状态机流转 / 结果页 / 错误页），清单载体一个字不动。 */
@@ -1316,22 +1317,35 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /**
+     * task: tri-write —— 搬走文件后**唯一**的清单收敛口：同一批身份从三份载体一次摘掉。
+     *
+     * proposed / state（预览态或错误页的上一份）/ stickyBacklog 是同一份清单的三个载体，
+     * `currentBacklog` 依次读它们。漏掉任何一份的症状都是「静默出错」——清单页对了、
+     * 图库四瓦片停在动作前（或反过来），重启或下一轮扫描又自愈，所以必须走同一个口。
+     *
+     * 只换清单字段，不动状态机：Scanning 期间 state 本来就没有 backlog 字段，
+     * 取消路径的终态由 [cancelledCleanTerminalState] 另写。
+     */
+    private fun pruneNasCarriers(keys: Set<String>) {
+        if (keys.isEmpty()) return
+        val pruned = NasCarrierTriple(proposed, state, stickyBacklog).withoutNasKeys(keys)
+        proposed = pruned.proposal
+        updateState(pruned.state)
+        stickyBacklog = pruned.sticky
+    }
+
+    /**
      * 取消后的部分摘除：只摘已兑现（真搬进隔离区）的身份——清单缩到真实剩量、
      * 目录快照摘掉已搬走路径（防幽灵 404），NAS 零改动。与正常完成路径的
      * 「零失败摘全部」同源，只是 key 集换成 cleanCompletedKeys。
      */
     private suspend fun applyPartialClean(proposal: ProposedSync, keys: Set<String>) {
         rememberForUndo(keys)
-        // task: nas-step0 C 类（有意保留）：取消路径只摘 proposed / stickyBacklog 两份载体，
-        // state 仍是本轮结果页，不套 updateBacklog。
-        val current = proposed
-        if (current != null) {
-            proposed = current.copy(backlog = current.backlog.hidingQuarantinedNas(keys))
-        }
-        // task: sync-bugfix —— 取消路径不会走到 cleanBacklog 收尾的 markSynced()（异常直接 rethrow），
-        // 所以 stickyBacklog 必须在这里一起摘：否则清单页（读 proposed）对了，图库四瓦片
-        // （读 stickyBacklog）的计数还停在取消前。
-        stickyBacklog = stickyBacklog?.hidingQuarantinedNas(keys)
+        // task: tri-write —— 取消路径走不到 cleanBacklog 收尾的 markSynced()（异常直接 rethrow），
+        // 三份载体必须在这里一起摘：
+        // - 只摘 proposed ⇒ 图库四瓦片（读 stickyBacklog）的计数停在取消前（r524/r527 同源的漏网）；
+        // - 漏掉 proposed ⇒ 清单页（currentBacklog 首读它）还留着已搬走的条目。
+        pruneNasCarriers(keys)
         val movedPaths = NasStaleEntries.pathsOf(proposal.backlog.nasOnly, keys)
         invalidateSnapshots(movedPaths)
         cache.removeNasOnly(keys)
@@ -1417,22 +1431,12 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                                 com.tabula.v3.data.repository.CleanupStatsStore(getApplication())
                                     .addCleaned(count = 1, bytes = item.sizeBytes ?: 0L)
                             }
-                            // task: nas-step0 C 类（有意保留）：缓存态直搬时 proposed 可能为 null，
-                            // 或仍是「不可清理」的旧提案 —— 不套 updateBacklog（state / proposed
-                            // 的落点各不相同）。但**三份载体都要摘这一项**：
-                            // task: sync-bugfix —— proposed 以前漏了。currentBacklog 首读
-                            // proposed?.backlog，漏掉这份就会出现「已搬进隔离区、NAS 独有里还在」
-                            // 的幽灵条目（点进去必然找不到，重启后又消失）。
-                            val proposalNow = proposed
-                            if (proposalNow != null) {
-                                proposed = proposalNow.copy(
-                                    backlog = proposalNow.backlog.hidingQuarantinedNas(keys)
-                                )
-                            }
-                            stickyBacklog = stickyBacklog?.hidingQuarantinedNas(keys)
-                            (state as? SyncUiState.Planned)?.let { planned ->
-                                updateState(planned.copy(backlog = planned.backlog.hidingQuarantinedNas(keys)))
-                            }
+                            // task: tri-write —— 三份载体一次摘（proposed / 预览态 state / stickyBacklog）。
+                            // 缓存态直搬时 proposed 可能为 null，或仍是「不可清理」的旧提案 —— 但**有就
+                            // 必须摘**：currentBacklog 首读 proposed?.backlog，漏掉这份就会出现
+                            // 「已搬进隔离区、NAS 独有里还在」的幽灵条目（点进去必然找不到，重启后又消失）。
+                            // stickyBacklog 同理（图库四瓦片读它）。
+                            pruneNasCarriers(keys)
                         }
                     }
                 }
@@ -1958,4 +1962,43 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             saveSnapshots = { scanSnapshots.save(cacheScopeKey(), it) }
         )
     }
+}
+
+/**
+ * task: tri-write —— 三份载体的快照，以及「摘一批身份」的纯函数核。
+ *
+ * 一份清单在 VM 里有三个载体，[NasSyncViewModel.currentBacklog] 依次读它们：
+ * 1. [proposal]（本轮扫描结论的 backlog，首读）；
+ * 2. [state] —— 只有 `Planned.backlog` / `Failed.previous.backlog` 携带清单；
+ * 3. [sticky]，图库四瓦片直接读它。
+ *
+ * 历史上反复出现的「三写不同步」都是只写了其中一两份：清单页对了、四瓦片停在动作前，
+ * 或反过来。把摘除做成纯函数后，[withoutNasKeys] 的结果可以直接断言
+ * 「[backlog] == 预期整份报告」—— VM 本体没有可注入的 client 缝（见
+ * `NasQuarantineCarrierSyncTest` 的说明），这条读法就是唯一能行为化验证的部分。
+ */
+internal data class NasCarrierTriple(
+    val proposal: ProposedSync?,
+    val state: SyncUiState,
+    val sticky: BacklogReport?
+) {
+    /** 与 `NasSyncViewModel.currentBacklog` 完全同一读法（proposal → 预览 → 粘性）。 */
+    val backlog: BacklogReport? get() = proposal?.backlog
+        ?: (state as? SyncUiState.Planned)?.backlog
+        ?: (state as? SyncUiState.Failed)?.previous?.backlog
+        ?: sticky
+
+    /** 把同一批身份从**每一份**载体上摘掉；一份都不能漏。 */
+    fun withoutNasKeys(keys: Set<String>): NasCarrierTriple = NasCarrierTriple(
+        proposal = proposal?.let { it.copy(backlog = it.backlog.hidingQuarantinedNas(keys)) },
+        state = when (val current = state) {
+            is SyncUiState.Planned ->
+                current.copy(backlog = current.backlog.hidingQuarantinedNas(keys))
+            is SyncUiState.Failed -> current.previous?.let { previous ->
+                current.copy(previous = previous.copy(backlog = previous.backlog.hidingQuarantinedNas(keys)))
+            } ?: current
+            else -> current
+        },
+        sticky = sticky?.hidingQuarantinedNas(keys)
+    )
 }

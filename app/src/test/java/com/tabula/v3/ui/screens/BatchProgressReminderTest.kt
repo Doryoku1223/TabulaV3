@@ -16,8 +16,8 @@ import org.junit.Test
  * 小米把它当音乐播放器渲染 —— 一张大媒体卡 + `00:00 ──── 00:00` 播放进度条 + 投屏图标。
  * 改法＝按厂商分流：只有认「实时胶囊」的系统走媒体通道，其余走普通通知。
  *
- * 这条测试防三件事：① 名字改回「模拟流体云」；② 说明文案再写厂商专有名词；
- * ③ 通知退回「一律 MediaStyle / 一律 mediaPlayback 前台类型」。
+ * 这条测试防四件事：① 名字改回「模拟流体云」；② 说明文案再写厂商专有名词；
+ * ③ 通知退回「一律 MediaStyle」；④ 又把它做成前台服务（5 秒窗口会崩，见 docs/TODO.md P2）。
  */
 class BatchProgressReminderTest {
 
@@ -41,25 +41,6 @@ class BatchProgressReminderTest {
         }
         if (parts.isEmpty()) throw AssertionError("找不到 ${paths.joinToString()}，测试需在 app 模块目录下运行")
         return parts.joinToString("\n")
-    }
-
-    /** 某个字面量在源码里出现的次数（按字面量整体匹配，不受正则元字符影响）。 */
-    private fun countOf(src: String, literal: String): Int =
-        Regex(Regex.escape(literal)).findAll(src).count()
-
-    /**
-     * 从锚点切到**下一个空行**：相当于"取这一小段声明/函数体"。
-     * 找不到锚点直接红 —— 与 `substringAfter` 的静默退化相反（见 SourceAnchorSanityTest）。
-     */
-    private fun blockAfter(src: String, anchor: String): String {
-        val start = src.indexOf(anchor)
-        assertTrue(
-            "找不到锚点 '$anchor'（改名/搬走了？护栏要跟着改，别让它悄悄失效）",
-            start >= 0
-        )
-        val rest = src.substring(start)
-        val end = rest.indexOf("\n\n")
-        return if (end < 0) rest.take(800) else rest.substring(0, end)
     }
 
     @Test
@@ -101,10 +82,10 @@ class BatchProgressReminderTest {
     }
 
     @Test
-    fun `service splits by vendor instead of always using media style`() {
+    fun `reminder splits by vendor and never uses a foreground service`() {
         val s = source("service/FluidCloudService.kt")
-        // task: guardrail3
-        // 不变量：supportsLiveCapsule() 是全文件**唯一**的品牌闸门 —— 1 处定义 + 4 处条件分支。
+        // task: guardrail3 / notify-not-fgs
+        // 不变量一：supportsLiveCapsule() 是全文件**唯一**的品牌闸门 —— 1 处定义 + 2 处条件分支。
         // 旧判据只问"文件里有没有这个标识符"，拦不住 r613 原始 bug 的复发形态：
         // 某个分支被改回裸调用（= 所有机型一律走媒体通道，小米上变音乐播放器）。
         // 现在逐行钉形态：含 supportsLiveCapsule() 的行，要么是定义，要么写在 if 条件里。
@@ -112,9 +93,9 @@ class BatchProgressReminderTest {
         val gate = Regex("""if \(supportsLiveCapsule\(\)\)\s*\{""")
         val sites = s.lines().filter { it.contains("supportsLiveCapsule()") }
         assertEquals(
-            "supportsLiveCapsule() 应恰好 5 处（1 定义 + 4 分流），实际 ${sites.size} 处。" +
+            "supportsLiveCapsule() 应恰好 3 处（1 定义 + 2 分流），实际 ${sites.size} 处。" +
                 "少一处＝有分支不再按品牌分流；多一处＝又开了新闸门，需要同步这条护栏",
-            5,
+            3,
             sites.size
         )
         assertEquals(
@@ -123,8 +104,8 @@ class BatchProgressReminderTest {
             sites.count { definition.containsMatchIn(it) }
         )
         assertEquals(
-            "除定义外 4 处都必须写成 if (supportsLiveCapsule()) { —— 裸调用等于不分品牌",
-            4,
+            "除定义外都必须写成 if (supportsLiveCapsule()) { —— 裸调用等于不分品牌",
+            2,
             sites.count { gate.containsMatchIn(it) }
         )
         val bare = sites.filterNot { definition.containsMatchIn(it) || gate.containsMatchIn(it) }
@@ -134,23 +115,18 @@ class BatchProgressReminderTest {
             bare.isEmpty()
         )
 
-        // 前台服务类型必须走同一个闸门：mediaPlayback 只允许出现在这一个分支里。
-        val foregroundType = blockAfter(s, "private val foregroundType: Int")
-        assertTrue(
-            "foregroundType 必须按 supportsLiveCapsule() 分流，不能只看版本号",
-            foregroundType.contains("if (supportsLiveCapsule())")
-        )
-        assertTrue(
-            "通用路径必须用 specialUse 前台类型",
-            foregroundType.contains("ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE")
-        )
-        assertEquals(
-            "mediaPlayback 前台类型全文件只允许一处（当前 ${countOf(s, "FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK")} 处）—— " +
-                "多一处就说明通用路径又挂上了媒体类型",
-            1,
-            countOf(s, "FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK")
-        )
-        // MediaStyle 只允许出现在「认实时胶囊」的那一个分支里；多一处就说明有人又在
+        // 不变量二：**不许退回前台服务**（docs/TODO.md P2）。前台身份唯一带来的是
+        // 「startForeground 必须在 5 秒内调用」—— 进程被强杀后重建时必撞
+        // ForegroundServiceDidNotStartInTimeException 直接崩；普通退后台从没崩过。
+        assertTrue("必须是普通通知工具", s.contains("object FluidCloudService"))
+        assertFalse("不许再继承 Service", s.contains(": Service()"))
+        assertFalse("不许再调 startForeground", s.contains("startForeground("))
+        assertFalse("不许再起服务", s.contains("startService("))
+        assertFalse("不许再要前台服务类型", s.contains("FOREGROUND_SERVICE"))
+        assertTrue("必须真的用 notify() 发通知", s.contains("NotificationManagerCompat.from"))
+        assertTrue("必须真的 cancel() 掉提醒", s.contains(".cancel(NOTIFICATION_ID)"))
+
+        // 不变量三：MediaStyle 只允许出现在「认实时胶囊」的那一个分支里；多一处就说明有人又在
         // 通用路径上挂了媒体样式（小米会因此把通知渲染成音乐播放器）。
         val mediaStyleUses = Regex("MediaStyle\\(\\)").findAll(s).count()
         assertTrue(
@@ -160,20 +136,26 @@ class BatchProgressReminderTest {
     }
 
     @Test
-    fun `manifest declares both foreground service types`() {
+    fun `manifest no longer registers a foreground service`() {
         val manifest = listOf(File("src/main/AndroidManifest.xml"),
                               File("app/src/main/AndroidManifest.xml"))
             .firstOrNull { it.isFile }
             ?: throw AssertionError("找不到 AndroidManifest.xml")
         val s = manifest.readText()
-        assertTrue("服务必须同时声明 mediaPlayback|specialUse", s.contains("mediaPlayback|specialUse"))
-        assertTrue(
-            "specialUse 前台服务必须有 SPECIAL_USE 权限",
-            s.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE")
+        // task: notify-not-fgs —— 前台服务已整个删掉；加回去就会把 5 秒窗口的崩溃带回来。
+        assertFalse("不许再把 FluidCloudService 注册成服务", s.contains(".service.FluidCloudService"))
+        assertFalse("不该再有 <service> 声明", s.contains("<service"))
+        assertFalse(
+            "不该再申请 FOREGROUND_SERVICE 权限",
+            s.contains("android.permission.FOREGROUND_SERVICE")
+        )
+        assertFalse(
+            "不该再有 specialUse 前台类型说明",
+            s.contains("PROPERTY_SPECIAL_USE_FGS_SUBTYPE")
         )
         assertTrue(
-            "specialUse 必须写 PROPERTY_SPECIAL_USE_FGS_SUBTYPE 说明用途",
-            s.contains("PROPERTY_SPECIAL_USE_FGS_SUBTYPE")
+            "普通通知仍然要 POST_NOTIFICATIONS",
+            s.contains("android.permission.POST_NOTIFICATIONS")
         )
     }
 }

@@ -1,6 +1,6 @@
 package com.liangqing.photos.sync
 
-import java.io.File
+import com.liangqing.photos.testutil.SourceScan
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -16,13 +16,6 @@ class NasStaleEntriesTest {
 
     private fun item(key: String, vararg paths: String) =
         NasOnlyItem(Identity(key), paths.toList(), sizeBytes = 100L)
-
-    private fun sourceRoot(): File =
-        listOf(File("src/main/java"), File("app/src/main/java"))
-            .firstOrNull { it.isDirectory }
-            ?: throw AssertionError("找不到源码目录，测试需在 app 模块目录下运行")
-
-    private fun source(path: String): String = File(sourceRoot(), path).readText()
 
     @Test
     fun `directories are deduplicated and blank ones dropped`() {
@@ -97,23 +90,24 @@ class NasStaleEntriesTest {
 
     @Test
     fun `snapshot invalidation stays wired into successful isolation and prune`() {
-        val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
         // task: step2 —— 失效条目核对整块搬进 NasBacklogConvergenceActions（清单收敛），
-        // 护栏锚点跟着换文件；隔离路径的 invalidateSnapshots(movedPaths) 仍留在 VM。
-        val convergence = source("com/liangqing/photos/app/NasBacklogConvergenceActions.kt")
+        // 隔离路径的 invalidateSnapshots(movedPaths) 仍留在 VM。两条都是**行为**，
+        // 而 VM 还在继续拆 —— 钉单文件会随下次搬家误报，所以扫全 app。
+        val all = SourceScan.allAppSources()
         assertTrue("隔离成功后必须同步目录快照（r780 起走 invalidateSnapshots：祖先链一起失效）",
-            vm.contains("invalidateSnapshots(movedPaths)"))
+            all.contains("invalidateSnapshots(movedPaths)"))
         assertTrue("清理动作必须调 NasStaleEntries.keysToPrune（不许绕过安全判据）",
-            convergence.contains("NasStaleEntries.keysToPrune(items, listed, unknown)"))
+            all.contains("NasStaleEntries.keysToPrune(items, listed, unknown)"))
         assertTrue("清理后必须删缓存行，重启 App 不能又摆出来",
-            vm.contains("cache.removeNasOnly(keys)"))
+            all.contains("cache.removeNasOnly(keys)"))
 
-        val snapshot = source("com/liangqing/photos/cache/NasScanSnapshotCache.kt")
+        // 下面两条钉的是 DAO 里的 SQL 字面量 —— 属于「这个文件独有的东西」，保持钉单文件。
+        val snapshot = SourceScan.sourceOf("com/liangqing/photos/cache/NasScanSnapshotCache.kt")
         assertTrue("快照 DAO 缺 deleteFilesByPaths", snapshot.contains("DELETE FROM nas_dir_snapshot_file WHERE scopeKey = :scopeKey AND path IN (:paths)"))
         assertTrue("快照 DAO 缺 invalidateDirs（mtime 置 0 才会强制重列）",
             snapshot.contains("UPDATE nas_dir_snapshot SET mtimeMillis = 0"))
 
-        val cache = source("com/liangqing/photos/cache/NasBacklogCache.kt")
+        val cache = SourceScan.sourceOf("com/liangqing/photos/cache/NasBacklogCache.kt")
         assertTrue("清单缓存缺按 key 精确删除（整份重写会把缓存时间刷成新鲜）",
             cache.contains("DELETE FROM nas_backlog_item WHERE key IN (:keys)"))
     }

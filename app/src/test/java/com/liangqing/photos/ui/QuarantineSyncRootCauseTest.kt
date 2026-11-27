@@ -1,6 +1,6 @@
 package com.liangqing.photos.ui
 
-import java.io.File
+import com.liangqing.photos.testutil.SourceScan
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -22,20 +22,9 @@ import org.junit.Test
  */
 class QuarantineSyncRootCauseTest {
 
-    private fun sourceRoot(): File =
-        listOf(File("src/main/java"), File("app/src/main/java"))
-            .firstOrNull { it.isDirectory }
-            ?: throw AssertionError("找不到源码目录，测试需在 app 模块目录下运行")
-
-    private fun source(path: String): String {
-        val f = File(sourceRoot(), path)
-        assertTrue("找不到源文件 $path", f.isFile)
-        return f.readText()
-    }
-
     @Test
     fun `bridge effects must not do suspend work inside the effect that consumes their own key`() {
-        val page = source("com/liangqing/photos/ui/QuarantineScreen.kt")
+        val page = SourceScan.sourceOf("com/liangqing/photos/ui/QuarantineScreen.kt")
         assertTrue(
             "还原桥接要先把值取出来，再在页面级 scope 里干活（否则一取就被取消）",
             page.contains("restoreScope.launch { nasVm.restoreQuarantinedEntries(pending) }")
@@ -56,24 +45,33 @@ class QuarantineSyncRootCauseTest {
 
     @Test
     fun `snapshot invalidation must walk up the ancestor chain`() {
-        val cache = source("com/liangqing/photos/cache/NasScanSnapshotCache.kt")
+        val cache = SourceScan.sourceOf("com/liangqing/photos/cache/NasScanSnapshotCache.kt")
         assertTrue("失效要能接收「边界根」参数", cache.contains("roots: Collection<String> = emptyList()"))
         assertTrue("要往祖先方向逐级失效", cache.contains("if (boundaries.any { it == dir }) break"))
         assertTrue("边界为空时退回老行为（只失效父目录）", cache.contains("val maxLevels = if (boundaries.isEmpty()) 1 else 64"))
 
         // 同 NasRestoreInvalidationTest：失效入口在 r913 从 VM 搬到了 NasQuarantineRecoveryActions，
         // 钉单文件的断言会随每次搬家误报。钉「全 app 里存在」才是在钉行为。
-        val allApp = sourceRoot().walkTopDown()
-            .filter { it.isFile && it.extension == "kt" }
-            .joinToString("\n") { it.readText() }
+        val allApp = SourceScan.allAppSources()
         assertTrue(
             "要有统一的失效入口",
             allApp.contains("fun invalidateSnapshots(paths: Set<String>)")
         )
+        // 钉**函数体**而不是全 app 搜字符串：r914 初版用的是 allApp.contains(...)，
+        // 那太松 —— 实现体里丢了这个符号、而仓库别的文件（注释/别的类）里恰好还有，断言照样绿。
+        // 用 funBodyOf 切片后才真的钉住「失效入口必须把隔离区根算进边界」。
+        val rootBodies = SourceScan.funBodyOf("fun invalidateSnapshots(paths: Set<String>)")
+        assertTrue(
+            "失效入口必须存在（找不到函数体）",
+            rootBodies.isNotBlank()
+        )
         assertTrue(
             "边界要带上隔离区根（隔离区可能在备份根之外）",
-            allApp.contains("configuredQuarantineRoot()?.value") ||
-                allApp.contains("quarantineRoot()?.value")
+            rootBodies.contains("quarantineRoot()") || rootBodies.contains("configuredQuarantineRoot()")
+        )
+        assertTrue(
+            "边界也要带上备份根（只算隔离区根会让备份根下的祖先链断掉）",
+            rootBodies.contains("photosRoot()")
         )
         // 全 app 只允许一处直接碰 cache（NasSyncViewModel 里那个匿名对象实现）；
         // 其余一律走 invalidateSnapshots 包装，否则又要漏祖先链 = 「刷新就没了」。
@@ -88,7 +86,7 @@ class QuarantineSyncRootCauseTest {
      */
     @Test
     fun `staging a delete closes the viewer so the commit bar is reachable`() {
-        val page = source("com/liangqing/photos/ui/QuarantineScreen.kt")
+        val page = SourceScan.sourceOf("com/liangqing/photos/ui/QuarantineScreen.kt")
         assertTrue(
             "待删队列非空时必须自动退出查看器",
             page.contains("LaunchedEffect(vm.staged.size)") &&

@@ -1,6 +1,6 @@
 package com.liangqing.photos.ui
 
-import java.io.File
+import com.liangqing.photos.testutil.SourceScan
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -16,12 +16,7 @@ import org.junit.Test
  */
 class NasDeckAlignmentTest {
 
-    private fun sourceRoot(): File =
-        listOf(File("src/main/java"), File("app/src/main/java"))
-            .firstOrNull { it.isDirectory }
-            ?: throw AssertionError("找不到源码目录，测试需在 app 模块目录下运行")
-
-    private fun source(path: String): String = File(sourceRoot(), path).readText()
+    private fun source(path: String): String = SourceScan.sourceOf(path)
 
     @Test
     fun `nas deck applies cleanup scope and batches the queue`() {
@@ -211,12 +206,13 @@ class NasDeckAlignmentTest {
 
     @Test
     fun `r675 nas only maintenance is automatic`() {
-        val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
+        // 「进页自动补扫」是行为：VM 正在拆类，autoScanForBacklogIfNeeded 随时可能搬家 ⇒ 扫全 app。
+        val all = SourceScan.allAppSources()
         val page = source("com/liangqing/photos/ui/CollectionPages.kt")
         assertTrue(
             "r675：进页自动补扫（15 分钟 + 仅 Wi-Fi）",
-            vm.contains("fun autoScanForBacklogIfNeeded(): Boolean") &&
-                vm.contains("shouldAutoScan(15, lastScanAtMillis")
+            all.contains("fun autoScanForBacklogIfNeeded(): Boolean") &&
+                all.contains("shouldAutoScan(15, lastScanAtMillis")
         )
         assertTrue(
             "r675：扫描收尾后自动核对失效条目",
@@ -358,8 +354,10 @@ class NasDeckAlignmentTest {
             vm.contains("private suspend fun quarantineNasDirect(")
         )
         assertTrue(
+            // task: tri-write —— 摘除收敛成 pruneNasCarriers(keys)（三份载体的唯一写口），
+            // 断言仍钉「直搬成功后必须摘清单」这件事；三份都写回由 NasQuarantineCarrierSyncTest 逐份钉。
             "直搬成功必须同步清单/快照/隔离计数（口径与批量隔离一致）",
-            vm.contains("stickyBacklog = stickyBacklog?.hidingQuarantinedNas(keys)")
+            vm.contains("pruneNasCarriers(keys)")
         )
     }
 
@@ -376,7 +374,8 @@ class NasDeckAlignmentTest {
             "校验结论必须由 VM 持久化（进页命中缓存不重跑）",
             // task: step1-dup —— 盘点/校验整块已搬进 NasDuplicateActions，持久化调用跟着搬，
             // 断言改钉新类里的同一个落点（不是放宽，是换文件）。
-            source("com/liangqing/photos/app/NasDuplicateActions.kt")
+            // 现在改扫全 app：这个类还会继续拆，钉文件名字只会再红一次。
+            SourceScan.allAppSources()
                 .contains("verdicts.put(DupVerdictSignature.of(group), verdict)")
         )
     }

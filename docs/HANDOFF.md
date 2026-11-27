@@ -1,5 +1,356 @@
 # 两清（LiangQing）交接文档
 
+## 🚨 换手第一屏（r915 快照 · 2026-11-27 21:15）
+
+> **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近三轮记账（r912–r914）在 `## r896` 之前；
+> 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+### 0. 一句话现状
+
+- **HEAD** = `3f23fee6`（`r915: 视频控制条跟着动作区让位（零增量）`，2026-11-27 21:15），
+  版本 **731 / 0.62.43-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包**（`ls -t *.apk | head -3`）：
+  `两清-r915-视频控制条让位-0.62.43.apk`（134,860,904 B）/ `两清-r914-撤销条批量条-查看器底栏-0.62.42.apk` /
+  `两清-r913-Step2-首启a11y-死代码-0.62.41.apk`。出货口径仍是 debug（`lq_ship.py` 未改，
+  release 换口径仍在「待拍板」）；dex 红线由 `lq_ship.py` 出货时校验，本轮未重跑。
+- **GATE** = `testDebugUnitTest` **1625 tests / 0 失败 / 0 error / 8 skipped**（即 1617 通过；
+  按 271 个 `app/build/test-results/testDebugUnitTest/*.xml` 汇总），+ detekt 0 + lint **0 Error**（后两项按 r914 记录）。
+  ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
+- **P1-02 大文件拆分已基本完成**：`SettingsScreen.kt` 3427 → **560**（六组行构造 → `SettingsRowEnv.kt` 731，
+  三个选项底栏 → `ThemeModeSheet.kt` 142）；`CardStack.kt` 3560 → **1713**（`DeckCardView.kt` 176 / `DrawModeParams.kt` 1823 已分出）。
+  剩 `SwipeableCardStackContent` 一块 **1441 行** —— **必须真机滑一轮验手感（甩卡/回弹/下滑归类/上滑删除），不要盲切**。
+- **P1-7 `NasSyncViewModel` 三轮减重（r912–r914）**：**2691 → 1961 行（-730 / -27%）**，已抽出
+  `NasDuplicateActions.kt`（466）/ `NasBacklogConvergenceActions.kt`（433）/ `NasQuarantineRecoveryActions.kt`（406）。
+  剩余最大块 `cleanBacklog` 全家约 **221 行**（本体 199 + `cancelClean`/`retryClean`/`applyPartialClean` 22），
+  25+ 依赖，且被 `NasCleanCancelStateTest` 钉函数体；拆分方案与待办见 `docs/TODO.md` P1-7。
+- **未完成队列 = `docs/TODO.md`（唯一入口，P0/P1/P2 + 已完成 + 已否决）**；证据与过程在 `docs/archive/`。
+- **仍未验**：① 隔离区「提交」永久删除（不可恢复，按约定不做）；② 大小不同页**有数据**的情况（当前 0 项熔断）；
+  ③ P1-04 相似照片算法**准确率**（只验了「相似推荐」能出卡）；④ ~~r871 大文件页入口~~ ⇒ 曾是**死入口**（永不渲染），r889 已接通并备机实测。
+- ⚠️ **备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令）⇒ 真机目视随时可能整轮不可用。
+  判据：`dumpsys trust` 的 `deviceLocked` + `dumpsys window` 的 `mDreamingLockscreen`；**`screencap` 0 字节不是充分证据**（熄屏也是 0）。
+- ⚠️ 下面 **§1–§3 是 r765 时代的历史快照**（那 5 点验单、r765 改动表），绝大多数已销账。**不要当现状读**；
+  现状只看本节 + `docs/TODO.md`。
+
+### 1. 接手第一件事：请用户装 601，回归这些点
+
+> **r776 的复测清单在 §0.46 末尾**（③④⑦ 三条必须在真机上验；本轮全部只过了机器门禁）。
+
+**r767–r772 说明**：这六轮都是**零观感变化**（玻璃画刷收口 / Compose 性能项 / 警告清理 / 护栏），像素与 593 逐字一致。**r773 是真实行为修复**（还原/撤销后刷新不丢，见 §0.43），要真机验。
+
+**r766（玻璃收边，需浅 + 深双主题）**：开液态玻璃，浅色看①首页右上角四个圆图标——亮边已由「黑 6%」改白（外层黑 8% hairline 仍在，图标不该「没框」）；②首页底 `ModeToggle`、任一浏览页底 `FilterDock`、牌堆标签 chip、归类 chip、图库顶栏——暗边宽度应一致（都 1.2dp，并排不再一重一轻）；③深色同样扫一遍这些位置。**机器门禁已绿但无设备连着，双主题观感待用户手动验**。
+
+**r765 遗留 5 点（592 未确认装，594 一并覆盖）**：
+
+| # | 让用户验什么 | 为什么（这轮改了什么） |
+|---|---|---|
+| 1 | NAS 独有 → 大图上滑隔离 → **点回执上的「撤销」**，看这张是否回到宫格、计数 +1 | ①这轮的核心：以前「撤销」点不动（查看器抢触摸）、清单也不重画 |
+| 2 | 隔离区 → 大图**下滑还原**，看 NAS 独有是否多出这张、有没有「手机上也要恢复吗」 | ②还原结果以前会在桥接那一帧被取走空表 |
+| 3 | 手机独有牌堆 → **下滑**，看能否弹出图集归类面板并归类成功 | ③这个壳一直写死关闭下滑归类 |
+| 4 | 手机独有**宫格**的 HDR 方签（r764 遗留，真机没验过） | r764 只在模拟器 4 张样本上看过 |
+| 5 | 顺手验 r763 四条遗留：远端查看器下滑手感、确认框按钮单行、NAS 牌堆横版比例、播放器「关闭」与页码条同排 | 见 §0.33 |
+
+> 用户如果再报「隔离的照片在隔离区找不到」：**必须拿到**（a）隔离区页截图、（b）设置 → NAS 同步里的隔离区路径、（c）当时 `adb logcat -s LqQuarantine`。这轮已经加了日志，没有这三样还是只能猜。
+
+### 2. 本轮（r765）做完的（附验到哪一步）
+
+三条用户报障（原文见 §0.35）：①撤销后清单不回来；②隔离区还原后 NAS 独有找不到 + 弹窗消失；③手机独有牌堆没对齐。
+
+| 病根 | 改法 | 文件 | 验到哪一步 |
+|---|---|---|---|
+| `currentBacklog` 是**纯 getter**，页面读它不订阅任何状态；`proposed` 是普通 `var`，改了不通知 | 读口改 `derivedStateOf`，`proposed` 改 `mutableStateOf` | `NasSyncViewModel.kt` | 编译 + 6 条源码守卫 |
+| 回执胶囊的「撤销」被查看器的点按关闭抢走触摸（点在撤销上 = 关掉大图） | 隔离成功**自动退回宫格**，胶囊成为唯一可点元素 | `CollectionPages.kt` | **模拟器实测**：大图自动退回、计数 30→29、回执带蓝色「撤销」（`.shots/r765_43*.png`） |
+| 撤销能不能点只看 `pendingQuarantineKeys`，它可能被其它手势清空 ⇒ 有时回执干脆没有撤销 | 改看 `lastNasQuarantineMoves.isNotEmpty()`，`receiptKeys` 用回执 keys 兜底 | `CollectionPages.kt` | 同上 |
+| 撤销路径无任何日志，只能瞎猜 | `LqQuarantine` 打 `undo buffer` / `undo restore` / `quarantine restore`（含 VM 身份哈希） | `NasSyncViewModel.kt` | logcat 已见到 `undo buffer keys=1 nas=1` |
+| 隔离区还原的桥接 `LaunchedEffect` 只盯 `lastActionMessage`/`restoredCount`，`restoredForSync` 在 IO 之后才落下 | 把 `restoredForSync`（本身是 state）也当 key | `QuarantineScreen.kt` | 源码守卫，**未设备实测** |
+| 隔离区还原靠「文件名@字节数」拼身份键，字节数拿不到就整条丢 | 按**原路径**留底 `removedByOriginPath`（上限 500），还原直接取回原清单项 | `NasSyncViewModel.kt` | 源码守卫，**未设备实测** |
+| 「手机上也要恢复吗」只在 `phoneCopyCount>0` 才弹，字节数缺失被当成「手机没有」静默吞掉 | 有一条查不到字节数就照旧问 | `QuarantineViewModel.kt` | 源码守卫，**未设备实测** |
+| 手机独有牌堆写死 `enableDownSwipeClassify=false` + `albums=emptyList()` | 按当前卡是否 `DeckItem.Local` 逐张开启，归类走 `albumArgs.onAlbumSelect`（与手机牌堆同链），图集同源并滤隐藏 | `NasDeckScreen.kt` / `DeckScreen.kt` | 编译 + 2 条源码守卫，**未设备实测** |
+
+新增护栏：`app/src/test/.../app/NasUndoAndRestoreListTest.kt`（6 条）、`.../ui/PhoneOnlyDeckDownSwipeClassifyTest.kt`（2 条）。
+
+### 3. 明确没做完 / 没验（别当成已完成）
+
+1. **r765 ①「点撤销 → 条目回到清单」没在设备上证明**：模拟器上 adb 合成点击总赶不上胶囊 3 秒自动消失（或落在宫格上又打开大图）。其余两步（自动退回宫格、回执带撤销）已拍到。
+2. **r765 ②③完全没在设备上跑过**（只有编译 + 源码守卫）。隔离区下滑还原、手机独有牌堆下滑归类都要请用户验。
+3. **r764 手机独有宫格 HDR** 仍只在模拟器 4 张样本上看过；没在真机、也没在「关掉 HDR 标注」的开关下确认。
+4. **r763 四条遗留**：确认框按钮单行化只做了布局计算；NAS 牌堆横版比例只有纯函数护栏；播放器「关闭」与页码条同排只在截图上看过；「隔离的照片在隔离区找不到」在 mock 上复现不了（缺用户证据，见 §1 末）。
+5. **570–585 那批真机也没验过**（用户后来直接装了 591）；现在装 592 就一并覆盖，回归点见 §1。
+6. **「隔离区还原只并回 NAS 独有，不并回『大小不同』」**：`restoringQuarantinedNas` 只有 NAS 侧身份，构造不出 `SizeMismatchItem`。撤销路径（`restoringQuarantined`）两清单都回；**只有隔离区还原这条路缺**。这是用户这轮点名要排查的「大小不同等同框架」，**已知未改**，要做需先想清楚用哪一侧的字节数当身份。
+
+### 4. 判定不做（有结论，别当待办动手）
+
+- **两个牌堆外壳合并**（`DeckScreen` 2610 行 vs `NasDeckScreen` 632 行）：手势引擎与卡片壳早就合并（`SwipeableCardStack` + `DeckItem.Local/Nas`），没合的是两套不同状态机（本机批次/图集清理/NAS 清理/分批队列/断点恢复）。合并属重构高风险区。
+- **查看器渲染器本体合并**（`SwipeableImagePage` vs `RemoteViewerPage`）：接口层（r745）与缩放策略（r752）已合，剩下约 1000 行差异是本质差异（本地 Coil/HDR/实况 vs 远端 WebDAV 拉图鉴权），继续合收益≈0、风险是手势/缩放回归（r735/r736 炸过两次）。
+- **内容型顶栏 2 处**（`AlbumViewScreen` / `PhotoSearchScreen`）：不是重复实现，是功能结构不同（emoji+双行统计、返回键与搜索框同行）。要统一得先设计新组件。
+- 详见 `docs/SHARED-COMPONENTS-AUDIT.md` §二 / §五。
+
+### 5. 红线 · 每轮流程 · 环境命令（速查）
+
+**红线（都踩过）**
+1. NAS 凭据不入仓库 / 日志 / 截图；`lqtest:lqtest` 只用于本机 mock。
+2. **真机照片不碰**（不删、不改、不批量上滑）；只有模拟器可以随便造。产品语义里「用户自己上滑 + 确认」的隔离/彻底删除不算破例，但自动流程与测试不得代用户删。
+3. 模拟器**绝不** `-wipe-data`。
+4. **旧 APK 不删**（根目录 `*.apk` 是出货留档，走 `.gitignore`）。
+5. **没实测不许写「已修复」**：只能写「改了什么 / 验到哪一步 / 哪步没验」。
+
+**每轮固化流程**
+1. `cmd //c ".\gradlew.bat --stop"` → GATE：`cmd //c ".\gradlew.bat :app:testDebugUnitTest :app:detekt :app:lintDebug --console=plain" > .shots/gate<r>.log 2>&1`（全量约 2–7 分钟，**必须 BACKGROUND + 日志**，SYNC 会超时）。
+2. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`。
+3. `:app:assembleDebug` → `python tools/lq_ship.py --name 两清-r<号>-<中文摘要>-<版本>.apk`（脚本会硬校验文件名里的版本，并做 18 dex 全量 dexdump；`PASS (<255)` 是硬红线）。
+4. 模拟器实测 → 更新本文档文首快照 + 追加 `### 0.xx r<号>` 段 → commit（**不 push**）。
+
+**环境与命令（本机实测有效）**
+- Gradle 只能用 `cmd //c ".\gradlew.bat ..."`（`cmd /c` 后台会变交互 shell 卡死；`gradlew.bat` 不带 `.\` 报错）。
+- adb 传路径必须 `MSYS_NO_PATHCONV=1 adb shell ...`，否则 `/sdcard` 被转换成 `C:\`。
+- 起模拟器：`"$LOCALAPPDATA/Android/Sdk/emulator/emulator.exe" -avd tdashcam_phone -no-window -no-audio -no-snapshot-load -no-boot-anim -gpu host`（BACKGROUND）；冷启动后**等 ≥15s** 再发输入，否则被判 ANR。
+- 装包：`adb install -r app/build/outputs/apk/debug/app-debug.apk`；起 App 用 `adb shell monkey -p com.liangqing.photos -c android.intent.category.LAUNCHER 1`（`am start` 无效，真 Activity 是 `com.tabula.v3.MainActivity`）。
+- mock NAS：`node tools/mock-nas/disk_server.mjs .lq-mock-nas 8645`（BACKGROUND，探活 401 即正常）；用完 `process_stop`。
+- **截图读法**：截图是 1080×2400，缩到 1/3 看；坐标要 ×3 再 `input tap`。
+
+**这一轮踩到的新坑（重要）**
+- `adb shell uiautomator dump` **偶发失败时会留下上一份 `/sdcard/ui.xml`**，读到的坐标是别的页面的 ⇒ **必须先 `screencap` 判态，再决定信不信 dump**。这轮因此空转了好几轮。
+- 回执胶囊只显示 **3 秒**：要测「点撤销」，swipe 与 tap 必须写在**同一条命令**里、间隔 ≤1.5s。
+- 模拟器 mock 积压一旦「匹配率过低」触发 block，`BacklogReport.phoneOnly` 直接为**空**（不是 UI 藏起来）——NAS 同步页会写「手机 52 / NAS 60 / 对齐 23 / 手机多 0」。造「手机独有」页面要把探针也放进 mock NAS 的 `Backup/Albums/Camera`（44%→90%），验完删净。
+- 进图库偶发弹「删除原位置的照片」（归档提醒），点「稍后处理」即可，**不是 bug**。
+
+### 6. 架构主线（r718–r765，读一遍省半天）
+
+**① 查看器统一（组件层）**
+- `ViewerOverlay.kt`（884 行旧组件）已删除（r741）；`ViewerState`/`SourceRect` 抽到 `components/SourceRect.kt`。
+- `SwipeableViewerOverlay` 三参：`onPageChange`、`onKeepImage`（下滑保留，**优先于归类**）、`onDeleteImage`（本机页上滑删除）。
+- **两套手势管线**：`ViewerSwipePolicy.canDelete(isRemotePage, hasLocalDelete, hasRemoteDelete)` —— 本机页看 `onDeleteImage/onKeepImage`，远端页看 `onDeleteEntry/onClassifyEntry`。⚠️ **换数据源（Nas→Local）两条都要接**（r735 只接渲染路径 ⇒ r736 手势全失效）。
+
+**② NAS 牌堆与四清单对齐（卡片层）**：显示设置三参透传（r718）；`NasDeckCard` 图加载后 `onAspectRatio`（r719，remember key 补 `p.cardAspectRatio` 修「比例滞后一张」r720）；比例分档（r723）；删掉多余的 20dp 内边距（r722）；NAS 缩略图 EXIF 校正（r729）；完成页口径「保留 + 删除 = 组总数」（r721）。
+
+**③ 图库四清单浏览器**：回执全部换 `UndoSnackbar`（纯回执模式 `undoText=""`，`heightIn(min=48dp)`）；`CollectionScreen` 有 `bottomOverlay` 槽；乐观摘除 + 失败回滚（r738/r741）；删除动画去掉 82% 缩小（r732）；查看器 `baseAlpha` 恒 0.95（r730）。
+
+**④ 手机牌堆**：查看器换共用组件（r733）；删除即退出查看器（r734）；页码条随入场进度淡入淡出（r728）；专清第一批按推荐模式分派（r711）。
+
+**⑤ 整理范围页**：时间年月日联动（r708）；年份只出有照片的（r709）、默认不展开（r710）；NAS 与图集/时间**替代式互斥**（r707/r709）；所有整理入口开始前先退 NAS 模式（r703/r712）。
+
+**⑥ 其它**：批次组 `ceil(张数/每组张数)`（r703）；设置三项持久化补链（r706）；关于页精简 + 两端对齐（r713–r716）。
+
+**三条工程铁律**
+1. 往多函数文件里插入代码前，先 `grep` 全文件确认锚点唯一（曾两次插进错误函数，编译错误行号会指向错误函数）。
+2. 改共享构件前先 `grep app/src/test` 里同族守卫字符串（多份测试钉过源码）。
+3. **GATE 红时绝不出货**。
+
+### 7. 文档地图
+
+- **本文档**：文首 = 当前状态；`### 0.45 r775` … `### 0.28 r758` 是按轮次明细（0.45 是本轮）；再往下是更早的 r7xx / 0.0x / §1.xx 历史，**只当历史读**。
+- `docs/COMPOSE-PERF-AUDIT-2026-11-24.md`（r770 新加）：Compose 性能静态审计。结论：热路径已健康；头号可落地项是**大清单元素类缺 `@Immutable`**（`NasOnlyItem`/`PhoneOnlyItem`/`SizeMismatchItem`）导致长清单行/瓦片无法跳过重组。**只出报告未改代码**。
+- `docs/SHARED-COMPONENTS-AUDIT.md`：共享组件收口台账（已完成 / 判定不做及理由）。
+- `docs/GLASS-EDGE-CHECKLIST.md`（r765 新加）：**液态玻璃「收边」清单** —— 8 个真玻璃调用点的亮边/暗边/描边/圆角/阴影现状表、手写兜底的第二套边、9 条缺口编号 G-01…G-09、待拍板三项、分批建议。**只盘点不改代码**；要动玻璃收边先读它，再动 §5 列的 7 份护栏。
+- §0.0「接手须知」：红线与环境的**详版**（版本号那几行已过时，看本文首）。
+- 工具：`tools/lq_ship.py`（出货 + dex 校验）、`tools/lq_emu.py`（起模拟器）、`tools/mock-nas/disk_server.mjs`（WebDAV mock）、`tools/lq_mock_align.py`（把模拟器照片按同名同字节灌进 mock）。
+
+> **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列）→ 最近三轮记账（r912–r914）→ r896 及更早的历史账。
+> 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r912（2026-11-27 18:1x）—— Step 1 抽类 + i18n 第二批 + 并发补丁（出货 728）
+
+### 一、Step 1：NasSyncViewModel 第一次真正减重
+
+**2691 → 2405 行（-286）**，新文件 `NasDuplicateActions.kt` 444 行。
+
+#### 边界比原计划小得多
+
+方案里估的是「550 行」，实际**只有 363 行**连续属于「重复组处置」。
+
+差的 187 行在哪：那 550 行是按"从 A 函数到 B 函数"算的，中间夹着 **r647 的对齐抽查（96 行）**——
+那东西和重复组毫无关系。**硬塞进去就是造上帝对象。**
+
+这条要记：**按行号区间估算文件拆分规模，误差可能到 30%**，因为区间里总夹着无关函数。
+
+#### 怎么做到"不传 this"
+
+- 状态收进 `@Immutable` 的 `DupState`，VM 侧留 10 个 getter **转调**（调用点不用改）
+- 需要读 VM 的几件事用**函数参数**传：`loadSnapshotDirs` / `isEnabled` / `isConfigured` / `photosRoot`
+- `DupVerdicts` 做了一层**适配器**，这样不用动 `DupVerdictStore.kt` 的入口
+
+**收益**：14 条新测试可以直接构造这个类，**不用真 VM、不用真 NAS**。
+
+#### 唯一的理论行为差异
+
+11 个字段合成 1 个 `@Immutable` state ⇒ 任一字段变化会让"读过任一字段"的组合项失效
+⇒ `DeckScreen` 的 `remember(key = nasDuplicateGroups)` 会多一次很轻的重组。
+
+**这是 @Immutable 换 snapshot 细粒度的代价**，不是 bug。
+
+### 二、两个并发 bug：补丁来自"残留审计"，不是我发现的
+
+上一轮修 `state` 卡 `Scanning` 时顺带发现三处残留，这轮落下两处：
+
+| 优先级 | 问题 | 后果 |
+|---|---|---|
+| **P0** | `quarantineNasDirect` 没有"批量正在跑"的闸门 | 批量隔离中滑到「大小不同组」的卡片 ⇒ **并发发第二个 MOVE** ⇒ 覆盖 `lastNasQuarantineMoves` ⇒ **批量那批的撤销永久丢失**（MOVE 不可逆） |
+| **P1** | `cleanBacklog` 入口不清 `lastCleanFailures` | 用户按「重试」重跑的是**上一轮**的勾选，还会以为这次取消造成了 N 项失败 |
+
+#### P0 的谓词：**不是** `state is Scanning`
+
+`cleanBacklog` 自己的闸门是 `state is Scanning`，但**不能照抄**——那会把「扫描期间在牌堆上滑」
+也一并禁掉，而用户从没报过扫描时不能滑。**那是行为变更，不是本 bug 的范围。**
+
+用 `phase == CLEANUP`，精确等于"批量隔离正在跑"。
+
+**这类"照抄隔壁的判据"是最容易引入行为回归的做法**——同一个状态类型，不同 phase 的语义完全不同。
+
+### 三、i18n 第二批：90 → 76
+
+迁了 8 个文件 49 处，+41 条新资源（中英成对）。
+
+**顺带查出两处死代码**（只报告，没删）：
+- `DuplicateInventory.summaryLines()` —— 全仓零生产调用方
+- `DeckBulkGate.evaluate()` —— 只有单测在调
+
+**死代码该删，不该迁。** 迁它等于给死代码续命。
+
+### 四、设备实测（720dp）
+
+| 验的 | 结果 |
+|---|---|
+| 2 处 FilterDock | **确认抬升生效**（bottom=2135，不是塌陷）✅ |
+| TutorialScreen 两个浮标 | **确认是误报**（都在 160/220dp 演示卡内，不是屏幕底缘）✅ |
+| 320dp 回归 | 牌堆切换器 / dock / Tutorial **三组数字与改前逐字一致** ✅ |
+
+**新发现**：教程页的「下一步」按钮也是 `[0,0][0,0]` —— 同样的 a11y 缺陷，**待拍板**
+（教程是一次性的，但用户按 bounds 点不到"下一步"是阻断性的）。
+
+**门禁**：tests **1613** / 0 / 8 + detekt 0 + lint 0 Error。出货 **728 / 0.62.40**。
+
+## r913（2026-11-27 19:3x）—— Step 2 + 首启 a11y + 删死代码（出货 729）
+
+### 一、首启 3 处 a11y：新手从安装到主界面，每步都有一道拦路
+
+| 页面 | CTA 底边 | 720dp 后果 |
+|---|---|---|
+| `OnboardingScreen` | `bottom 16dp` | 塌 |
+| `DisclaimerScreen` | `bottom 16dp` | 塌 |
+| `PersonalizationScreen` | `bottom 16dp` | 塌 |
+| `TutorialScreen`「下一步」 | 实测 `[0,0][0,0]` | 塌 |
+
+状态栏是 77dp，**16dp 全在带内**。读屏用户和按 bounds 点的自动化都点不到。
+
+**这是整条 a11y 排查里最要紧的一批**——前面修的 FilterDock、牌堆切换器都是"用了一阵才遇到"，
+这四处是**第一次打开 App 就遇到**，而且是**必经**。
+
+### 二、纠正了两个我之前说错的判断
+
+#### 1. `BatchActionBar` 加 padding **不会**露出实心带
+
+我说过「它是全宽渐变遮罩，抬 61dp = 底下露一条 61dp 实心带，视觉伤害大」。
+
+**错在哪**：它的 `background` 画在 `padding` **之前** ⇒ 加底部内边距，渐变会跟着变高、一直铺到屏底。
+**我那句是把 padding 加在 Box 外面的效果。**
+
+⇒ 所以它是可以修的，只是要顺带看「白字压在亮照片上对比度掉多少」。
+
+#### 2. `UndoSnackbar` 的 74dp 不是"差 3dp"
+
+我以为是「74 < 77，差 3dp 刚好在带缘」。
+
+**实际是两把尺子**：
+- `BottomInset = 74.dp` 是「离屏幕**物理底**」
+- 被裁带高 = **状态栏 + 导航栏**
+
+⇒ **三键导航手机（42+48=90dp）上，74dp 也在带内 ⇒ 手机档同样塌**，不是宽屏才有。
+
+**这是本轮发现里最危险的一条**：撤销是删错的唯一回退口，而它在三键导航手机上点不到。
+
+⚠️ **约束**：改它（方案 U2）必须和 `BatchActionBar` **同一次真机验证**——两者在同一块区域，单独抬一个会撞车。
+
+### 三、Step 2：NasSyncViewModel 再减 204 行
+
+| 轮次 | 行数 |
+|---|---|
+| 起点 | 2691 |
+| r912（Step 1） | 2405 |
+| r913（Step 2） | **2221** |
+
+新类 `NasBacklogConvergenceActions.kt`（428 行，积压收敛那一块）。
+
+**两轮共 -470 行（-17%）**，9 + 14 条新测试。
+
+### 四、删死代码
+
+- `DeckBulkGate.kt` **整个文件删除**（全仓零生产调用方，只有单测在调）
+- `DuplicateInventory.summaryLines()` 删除（同上）
+
+**i18n** 76 → 50。
+
+**门禁**：tests **1619** / 0 / 8 + detekt 0 + lint 0 Error。出货 **729 / 0.62.41**。
+
+### 五、待拍板的（按危险度）
+
+| 优先 | 项 | 为什么 |
+|---|---|---|
+| **1** | `UndoSnackbar` U2 | 三键导航手机上撤销点不到；须与 BatchActionBar 同轮验证 |
+| **2** | `BatchActionBar` A1 | 4 个页面的批量操作条，720dp 整块塌 |
+| **3** | `SwipeableViewer` + `OcrTextSheet` | 同一 overlay，建议一起改 |
+| **4** | `DuplicateListScreen` | 纯页面骨架，视觉改动最大，最后 |
+
+## r914（2026-11-27 20:5x）—— 撤销条重算 + 三轮减重收口（出货 730）
+
+### 一、撤销条：74dp 这个数从来就不是"离安全区 74dp"
+
+**它量的是「离屏幕物理底 74dp」，而会被裁掉的高度是「状态栏 + 导航栏」。**
+
+| 档位 | 被裁带 | 旧可见底 = nav+90 | 结果 |
+|---|---|---|---|
+| 320dp / 手势 | 49.5dp | 高出 40dp | 富余 |
+| 320dp / 三键 | 82.4dp | 高出 7.6dp | **压线** |
+| 720dp / 手势 | 92.7dp | 低 2.7dp | **整条落进带里** |
+| 720dp / 三键 | 125dp | 低 35dp | **塌得最狠** |
+
+真机证据：a11y 根 `[0,0][1080,2092]`，撤销胶囊 `[420,2074][564,2092]` —— **下沿正好被 2092 切平**。
+
+**修法里的坑**：`UndoSnackbar` 内部有 `padding(vertical = 16.dp)`，所以**不能写 74**
+（可见底会变成 `nav+90`，比历史高 16dp，肉眼能看出"飘起来"）。要写 **58**。
+
+### 二、"照抄隔壁的判据"这次又栽了一次
+
+`cleanBacklog` 的闸门是 `state is Scanning`，`quarantineNasDirect` 抄了变体 `phase == CLEANUP`。
+
+**但两条路的并发风险不在同一层**：`quarantineDuplicateWholeGroup` 走 `withClient` 直连，
+**从来不过 Scan 闸门** —— 所以那个谓词只挡住了一半。
+
+⇒ **同一个 state 类型，不同入口的语义不同，不能看到一处闸门就以为全挡住了。**
+
+### 三、`quarantineDuplicateWholeGroup` 的 state 卡死
+
+它在 try 里 `state = Scanning(EXECUTE)`，**没有任何回退**。
+
+一旦失败/取消就永久停在 EXECUTE ⇒ `cleanBacklog` 闸门、同步、单张隔离**全部封死**，用户只能杀进程。
+
+修法：`stateBefore` 留底 + finally 复位 + catch 不进 REBASE。
+
+### 四、三轮减重合计
+
+| 轮次 | 抽出 | 行数 |
+|---|---|---|
+| 起点 | — | 2691 |
+| r912 | NasDuplicateActions | 2405 |
+| r913 | NasBacklogConvergenceActions | 2221 |
+| r914 | NasQuarantineRecoveryActions | **1961** |
+
+**-730 行（-27%）**。
+
+### 五、护栏三次连红，同一个病
+
+`NasRestoreInvalidationTest` / `QuarantineSyncRootCauseTest` 钉「某文件含某字符串」，
+而这个仓库**每轮重构都在搬家** ⇒ 搬一次红一次（Step1/2/3 各红一次）。
+
+**改成钉「全 app 源码里存在」**：保留反回归能力（删了那行就红），但不再随搬家误报。
+
+**另一条**：新文件的 KDoc 里复述了 `scanSnapshots.invalidatePaths(` 这个字面量，
+被计数正则抓成第 2 处 ⇒ 测试红。**注释里不许复述锚点字面量**（r858 就栽过这条）。
+
+### 六、i18n 收口
+
+`migratable` **50 → 29**。加锁 14 条 E 类诊断串（只进 Log，用户看不到），迁 `AlbumManager` 7 条。
+
+**门禁**：tests **1625** / 0 / 8 + detekt 0 + lint 0 Error。出货 **730 / 0.62.42**。
+
 ## r896（2026-11-27 06:32–06:55）· 五路并行 i18n：五页归零（1027 → 964），P2 底栏热区复验证伪
 
 > 版本 **712 / 0.62.24-liangqing**，出货包 `两清-r896-五页i18n-0.62.24.apk`
@@ -294,153 +645,11 @@
 所以从本轮起设备验证改用**备机无线调试**（PIN 见 `MEMORY.md`）。**仍未验**：`topLargeFilesBytes == 0`（空图库）时统计页是否与改动前逐像素一致。
 - 本轮**没有**碰 P0-2 release 管道（口径不变，仍是 debug 包 + `lq_ship.py` 写死 `apk/debug/`）。
 
-**⚠️ 本节上方 "### 0. 一句话现状" 仍是 r824 快照**（写的是 703 / 0.62.15 / GATE 1558），不要当现状读；现状以本节 + `docs/TODO.md` 为准。
+**⚠️ 以上 r889–r896 段落均为历史记账，不要当现状读；当前状态看**文首「🚨 换手第一屏」**+ `docs/TODO.md`。**
 
 ---
 
 
-## 🚨 换手第一屏（r824 快照 · 2026-11-25 13:5x）
-
-> **本文件只保留「现状 + 唯一未完成队列 + 两条主线结论」**（r824 整理，7556 行 → 229 行）。
-> 正文里 `§0.xx` 的逐轮明细已整体移入 `docs/HANDOFF-存档-2026-11-25-r824.md`，引用照旧可 `grep`。
-
-### 0. 一句话现状
-
-- **HEAD**（以 `git log -1` 为准），版本 **730 / 0.62.42-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包** = `两清-r876-牌堆文案与无障碍进资源-0.62.2.apk`（133,806,144 B / md5 `6ccd2ffa8cfa988602f0ba19449ea66e`）；
-  dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 690**，更早全部作废。
-- **GATE** = `testDebugUnitTest` **1558 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
-  + detekt 0 + lint **0 Error**。
-- **P1-02 大文件拆分已基本完成**：`SettingsScreen.kt` 3427 → **554**（六组行构造 → `SettingsRowEnv.kt`，
-  三个选项底栏 → `ThemeModeSheet.kt`）；`CardStack.kt` 3560 → **1710**（`DeckCardView.kt` / `DrawModeParams.kt` 已分出）。
-  剩 `SwipeableCardStackContent` 一块（约 1430 行）—— **必须真机滑一轮验手感（甩卡/回弹/下滑归类/上滑删除），不要盲切**。
-- **未验清单已换血（2026-11-26 真机双机实测后）**：原 ①–④ 全部销账（P0-03 横版比例 ✓、r860 回收站行/提示条省略号 ✓、
-  `SwipeableCardStackContent` 手感 ✓、r870 查看器 OCR 浮层 ✓）。**未完成队列 = `docs/TODO.md`（唯一入口，P0/P1/P2 + 已完成 + 已否决）**；证据与过程在 `docs/archive/`
-  **r883（0.62.9/697）复验**：P0「回到图库」、#2 回收站顶栏 320dp、#3 设置页 2.0、#4 须知按钮、#5 月标题/图集名、
-  #6 空态 1/0 —— 全部真机通过；#8 归档确认框**只做了同进程 snooze**（`remember`，重启又弹）。
-  **下一步直接开工的三条**（改法 + 验收）见 `docs/archive/FIX-LIST-一条改动-2026-11-26.md`（已归档）：
-  ① 大文件入口补两行实参（`topLargeFilesBytes` / `onOpenTopLargeFiles`，并去掉默认值）；② snooze 落 prefs；
-  ③ 进度通知改普通 notify（绕开前台服务 5 秒窗口）。
-  窄屏与大字体的**临界字号逐档量过**，改法见 `docs/archive/PLAN-320dp-large-font.md`，实测见 `docs/archive/TEST-真机-2026-11-26-r877.md`（§7–§15）。
-- **仍未验**：① 隔离区「提交」永久删除（不可恢复，按约定不做）；② 大小不同页**有数据**的情况（当前 0 项熔断）；
-  ③ P1-04 相似照片算法**准确率**（只验了「相似推荐」能出卡）；④ ~~r871 大文件页入口~~ ⇒ 已查明是**死入口**（永不渲染），见 FIX-LIST 第 1 条。
-- ⚠️ **备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令）⇒ 真机目视随时可能整轮不可用。
-  判据：`dumpsys trust` 的 `deviceLocked` + `dumpsys window` 的 `mDreamingLockscreen`；**`screencap` 0 字节不是充分证据**（熄屏也是 0）。
-- ⚠️ 下面 **§1–§3 是 r765 时代的历史快照**（那 5 点验单、r765 改动表），绝大多数已销账。**不要当现状读**；
-  现状只看本节 + `docs/AUDIT-2026-11-25.md` 的 §3.5 队列。
-
-### 1. 接手第一件事：请用户装 601，回归这些点
-
-> **r776 的复测清单在 §0.46 末尾**（③④⑦ 三条必须在真机上验；本轮全部只过了机器门禁）。
-
-**r767–r772 说明**：这六轮都是**零观感变化**（玻璃画刷收口 / Compose 性能项 / 警告清理 / 护栏），像素与 593 逐字一致。**r773 是真实行为修复**（还原/撤销后刷新不丢，见 §0.43），要真机验。
-
-**r766（玻璃收边，需浅 + 深双主题）**：开液态玻璃，浅色看①首页右上角四个圆图标——亮边已由「黑 6%」改白（外层黑 8% hairline 仍在，图标不该「没框」）；②首页底 `ModeToggle`、任一浏览页底 `FilterDock`、牌堆标签 chip、归类 chip、图库顶栏——暗边宽度应一致（都 1.2dp，并排不再一重一轻）；③深色同样扫一遍这些位置。**机器门禁已绿但无设备连着，双主题观感待用户手动验**。
-
-**r765 遗留 5 点（592 未确认装，594 一并覆盖）**：
-
-| # | 让用户验什么 | 为什么（这轮改了什么） |
-|---|---|---|
-| 1 | NAS 独有 → 大图上滑隔离 → **点回执上的「撤销」**，看这张是否回到宫格、计数 +1 | ①这轮的核心：以前「撤销」点不动（查看器抢触摸）、清单也不重画 |
-| 2 | 隔离区 → 大图**下滑还原**，看 NAS 独有是否多出这张、有没有「手机上也要恢复吗」 | ②还原结果以前会在桥接那一帧被取走空表 |
-| 3 | 手机独有牌堆 → **下滑**，看能否弹出图集归类面板并归类成功 | ③这个壳一直写死关闭下滑归类 |
-| 4 | 手机独有**宫格**的 HDR 方签（r764 遗留，真机没验过） | r764 只在模拟器 4 张样本上看过 |
-| 5 | 顺手验 r763 四条遗留：远端查看器下滑手感、确认框按钮单行、NAS 牌堆横版比例、播放器「关闭」与页码条同排 | 见 §0.33 |
-
-> 用户如果再报「隔离的照片在隔离区找不到」：**必须拿到**（a）隔离区页截图、（b）设置 → NAS 同步里的隔离区路径、（c）当时 `adb logcat -s LqQuarantine`。这轮已经加了日志，没有这三样还是只能猜。
-
-### 2. 本轮（r765）做完的（附验到哪一步）
-
-三条用户报障（原文见 §0.35）：①撤销后清单不回来；②隔离区还原后 NAS 独有找不到 + 弹窗消失；③手机独有牌堆没对齐。
-
-| 病根 | 改法 | 文件 | 验到哪一步 |
-|---|---|---|---|
-| `currentBacklog` 是**纯 getter**，页面读它不订阅任何状态；`proposed` 是普通 `var`，改了不通知 | 读口改 `derivedStateOf`，`proposed` 改 `mutableStateOf` | `NasSyncViewModel.kt` | 编译 + 6 条源码守卫 |
-| 回执胶囊的「撤销」被查看器的点按关闭抢走触摸（点在撤销上 = 关掉大图） | 隔离成功**自动退回宫格**，胶囊成为唯一可点元素 | `CollectionPages.kt` | **模拟器实测**：大图自动退回、计数 30→29、回执带蓝色「撤销」（`.shots/r765_43*.png`） |
-| 撤销能不能点只看 `pendingQuarantineKeys`，它可能被其它手势清空 ⇒ 有时回执干脆没有撤销 | 改看 `lastNasQuarantineMoves.isNotEmpty()`，`receiptKeys` 用回执 keys 兜底 | `CollectionPages.kt` | 同上 |
-| 撤销路径无任何日志，只能瞎猜 | `LqQuarantine` 打 `undo buffer` / `undo restore` / `quarantine restore`（含 VM 身份哈希） | `NasSyncViewModel.kt` | logcat 已见到 `undo buffer keys=1 nas=1` |
-| 隔离区还原的桥接 `LaunchedEffect` 只盯 `lastActionMessage`/`restoredCount`，`restoredForSync` 在 IO 之后才落下 | 把 `restoredForSync`（本身是 state）也当 key | `QuarantineScreen.kt` | 源码守卫，**未设备实测** |
-| 隔离区还原靠「文件名@字节数」拼身份键，字节数拿不到就整条丢 | 按**原路径**留底 `removedByOriginPath`（上限 500），还原直接取回原清单项 | `NasSyncViewModel.kt` | 源码守卫，**未设备实测** |
-| 「手机上也要恢复吗」只在 `phoneCopyCount>0` 才弹，字节数缺失被当成「手机没有」静默吞掉 | 有一条查不到字节数就照旧问 | `QuarantineViewModel.kt` | 源码守卫，**未设备实测** |
-| 手机独有牌堆写死 `enableDownSwipeClassify=false` + `albums=emptyList()` | 按当前卡是否 `DeckItem.Local` 逐张开启，归类走 `albumArgs.onAlbumSelect`（与手机牌堆同链），图集同源并滤隐藏 | `NasDeckScreen.kt` / `DeckScreen.kt` | 编译 + 2 条源码守卫，**未设备实测** |
-
-新增护栏：`app/src/test/.../app/NasUndoAndRestoreListTest.kt`（6 条）、`.../ui/PhoneOnlyDeckDownSwipeClassifyTest.kt`（2 条）。
-
-### 3. 明确没做完 / 没验（别当成已完成）
-
-1. **r765 ①「点撤销 → 条目回到清单」没在设备上证明**：模拟器上 adb 合成点击总赶不上胶囊 3 秒自动消失（或落在宫格上又打开大图）。其余两步（自动退回宫格、回执带撤销）已拍到。
-2. **r765 ②③完全没在设备上跑过**（只有编译 + 源码守卫）。隔离区下滑还原、手机独有牌堆下滑归类都要请用户验。
-3. **r764 手机独有宫格 HDR** 仍只在模拟器 4 张样本上看过；没在真机、也没在「关掉 HDR 标注」的开关下确认。
-4. **r763 四条遗留**：确认框按钮单行化只做了布局计算；NAS 牌堆横版比例只有纯函数护栏；播放器「关闭」与页码条同排只在截图上看过；「隔离的照片在隔离区找不到」在 mock 上复现不了（缺用户证据，见 §1 末）。
-5. **570–585 那批真机也没验过**（用户后来直接装了 591）；现在装 592 就一并覆盖，回归点见 §1。
-6. **「隔离区还原只并回 NAS 独有，不并回『大小不同』」**：`restoringQuarantinedNas` 只有 NAS 侧身份，构造不出 `SizeMismatchItem`。撤销路径（`restoringQuarantined`）两清单都回；**只有隔离区还原这条路缺**。这是用户这轮点名要排查的「大小不同等同框架」，**已知未改**，要做需先想清楚用哪一侧的字节数当身份。
-
-### 4. 判定不做（有结论，别当待办动手）
-
-- **两个牌堆外壳合并**（`DeckScreen` 2610 行 vs `NasDeckScreen` 632 行）：手势引擎与卡片壳早就合并（`SwipeableCardStack` + `DeckItem.Local/Nas`），没合的是两套不同状态机（本机批次/图集清理/NAS 清理/分批队列/断点恢复）。合并属重构高风险区。
-- **查看器渲染器本体合并**（`SwipeableImagePage` vs `RemoteViewerPage`）：接口层（r745）与缩放策略（r752）已合，剩下约 1000 行差异是本质差异（本地 Coil/HDR/实况 vs 远端 WebDAV 拉图鉴权），继续合收益≈0、风险是手势/缩放回归（r735/r736 炸过两次）。
-- **内容型顶栏 2 处**（`AlbumViewScreen` / `PhotoSearchScreen`）：不是重复实现，是功能结构不同（emoji+双行统计、返回键与搜索框同行）。要统一得先设计新组件。
-- 详见 `docs/SHARED-COMPONENTS-AUDIT.md` §二 / §五。
-
-### 5. 红线 · 每轮流程 · 环境命令（速查）
-
-**红线（都踩过）**
-1. NAS 凭据不入仓库 / 日志 / 截图；`lqtest:lqtest` 只用于本机 mock。
-2. **真机照片不碰**（不删、不改、不批量上滑）；只有模拟器可以随便造。产品语义里「用户自己上滑 + 确认」的隔离/彻底删除不算破例，但自动流程与测试不得代用户删。
-3. 模拟器**绝不** `-wipe-data`。
-4. **旧 APK 不删**（根目录 `*.apk` 是出货留档，走 `.gitignore`）。
-5. **没实测不许写「已修复」**：只能写「改了什么 / 验到哪一步 / 哪步没验」。
-
-**每轮固化流程**
-1. `cmd //c ".\gradlew.bat --stop"` → GATE：`cmd //c ".\gradlew.bat :app:testDebugUnitTest :app:detekt :app:lintDebug --console=plain" > .shots/gate<r>.log 2>&1`（全量约 2–7 分钟，**必须 BACKGROUND + 日志**，SYNC 会超时）。
-2. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`。
-3. `:app:assembleDebug` → `python tools/lq_ship.py --name 两清-r<号>-<中文摘要>-<版本>.apk`（脚本会硬校验文件名里的版本，并做 18 dex 全量 dexdump；`PASS (<255)` 是硬红线）。
-4. 模拟器实测 → 更新本文档文首快照 + 追加 `### 0.xx r<号>` 段 → commit（**不 push**）。
-
-**环境与命令（本机实测有效）**
-- Gradle 只能用 `cmd //c ".\gradlew.bat ..."`（`cmd /c` 后台会变交互 shell 卡死；`gradlew.bat` 不带 `.\` 报错）。
-- adb 传路径必须 `MSYS_NO_PATHCONV=1 adb shell ...`，否则 `/sdcard` 被转换成 `C:\`。
-- 起模拟器：`"$LOCALAPPDATA/Android/Sdk/emulator/emulator.exe" -avd tdashcam_phone -no-window -no-audio -no-snapshot-load -no-boot-anim -gpu host`（BACKGROUND）；冷启动后**等 ≥15s** 再发输入，否则被判 ANR。
-- 装包：`adb install -r app/build/outputs/apk/debug/app-debug.apk`；起 App 用 `adb shell monkey -p com.liangqing.photos -c android.intent.category.LAUNCHER 1`（`am start` 无效，真 Activity 是 `com.tabula.v3.MainActivity`）。
-- mock NAS：`node tools/mock-nas/disk_server.mjs .lq-mock-nas 8645`（BACKGROUND，探活 401 即正常）；用完 `process_stop`。
-- **截图读法**：截图是 1080×2400，缩到 1/3 看；坐标要 ×3 再 `input tap`。
-
-**这一轮踩到的新坑（重要）**
-- `adb shell uiautomator dump` **偶发失败时会留下上一份 `/sdcard/ui.xml`**，读到的坐标是别的页面的 ⇒ **必须先 `screencap` 判态，再决定信不信 dump**。这轮因此空转了好几轮。
-- 回执胶囊只显示 **3 秒**：要测「点撤销」，swipe 与 tap 必须写在**同一条命令**里、间隔 ≤1.5s。
-- 模拟器 mock 积压一旦「匹配率过低」触发 block，`BacklogReport.phoneOnly` 直接为**空**（不是 UI 藏起来）——NAS 同步页会写「手机 52 / NAS 60 / 对齐 23 / 手机多 0」。造「手机独有」页面要把探针也放进 mock NAS 的 `Backup/Albums/Camera`（44%→90%），验完删净。
-- 进图库偶发弹「删除原位置的照片」（归档提醒），点「稍后处理」即可，**不是 bug**。
-
-### 6. 架构主线（r718–r765，读一遍省半天）
-
-**① 查看器统一（组件层）**
-- `ViewerOverlay.kt`（884 行旧组件）已删除（r741）；`ViewerState`/`SourceRect` 抽到 `components/SourceRect.kt`。
-- `SwipeableViewerOverlay` 三参：`onPageChange`、`onKeepImage`（下滑保留，**优先于归类**）、`onDeleteImage`（本机页上滑删除）。
-- **两套手势管线**：`ViewerSwipePolicy.canDelete(isRemotePage, hasLocalDelete, hasRemoteDelete)` —— 本机页看 `onDeleteImage/onKeepImage`，远端页看 `onDeleteEntry/onClassifyEntry`。⚠️ **换数据源（Nas→Local）两条都要接**（r735 只接渲染路径 ⇒ r736 手势全失效）。
-
-**② NAS 牌堆与四清单对齐（卡片层）**：显示设置三参透传（r718）；`NasDeckCard` 图加载后 `onAspectRatio`（r719，remember key 补 `p.cardAspectRatio` 修「比例滞后一张」r720）；比例分档（r723）；删掉多余的 20dp 内边距（r722）；NAS 缩略图 EXIF 校正（r729）；完成页口径「保留 + 删除 = 组总数」（r721）。
-
-**③ 图库四清单浏览器**：回执全部换 `UndoSnackbar`（纯回执模式 `undoText=""`，`heightIn(min=48dp)`）；`CollectionScreen` 有 `bottomOverlay` 槽；乐观摘除 + 失败回滚（r738/r741）；删除动画去掉 82% 缩小（r732）；查看器 `baseAlpha` 恒 0.95（r730）。
-
-**④ 手机牌堆**：查看器换共用组件（r733）；删除即退出查看器（r734）；页码条随入场进度淡入淡出（r728）；专清第一批按推荐模式分派（r711）。
-
-**⑤ 整理范围页**：时间年月日联动（r708）；年份只出有照片的（r709）、默认不展开（r710）；NAS 与图集/时间**替代式互斥**（r707/r709）；所有整理入口开始前先退 NAS 模式（r703/r712）。
-
-**⑥ 其它**：批次组 `ceil(张数/每组张数)`（r703）；设置三项持久化补链（r706）；关于页精简 + 两端对齐（r713–r716）。
-
-**三条工程铁律**
-1. 往多函数文件里插入代码前，先 `grep` 全文件确认锚点唯一（曾两次插进错误函数，编译错误行号会指向错误函数）。
-2. 改共享构件前先 `grep app/src/test` 里同族守卫字符串（多份测试钉过源码）。
-3. **GATE 红时绝不出货**。
-
-### 7. 文档地图
-
-- **本文档**：文首 = 当前状态；`### 0.45 r775` … `### 0.28 r758` 是按轮次明细（0.45 是本轮）；再往下是更早的 r7xx / 0.0x / §1.xx 历史，**只当历史读**。
-- `docs/COMPOSE-PERF-AUDIT-2026-11-24.md`（r770 新加）：Compose 性能静态审计。结论：热路径已健康；头号可落地项是**大清单元素类缺 `@Immutable`**（`NasOnlyItem`/`PhoneOnlyItem`/`SizeMismatchItem`）导致长清单行/瓦片无法跳过重组。**只出报告未改代码**。
-- `docs/SHARED-COMPONENTS-AUDIT.md`：共享组件收口台账（已完成 / 判定不做及理由）。
-- `docs/GLASS-EDGE-CHECKLIST.md`（r765 新加）：**液态玻璃「收边」清单** —— 8 个真玻璃调用点的亮边/暗边/描边/圆角/阴影现状表、手写兜底的第二套边、9 条缺口编号 G-01…G-09、待拍板三项、分批建议。**只盘点不改代码**；要动玻璃收边先读它，再动 §5 列的 7 份护栏。
-- §0.0「接手须知」：红线与环境的**详版**（版本号那几行已过时，看本文首）。
-- 工具：`tools/lq_ship.py`（出货 + dex 校验）、`tools/lq_emu.py`（起模拟器）、`tools/mock-nas/disk_server.mjs`（WebDAV mock）、`tools/lq_mock_align.py`（把模拟器照片按同名同字节灌进 mock）。
 
 ## 📌 共享组件收口：已完成 / 未完成一览（r742–r758）
 
@@ -2678,210 +2887,6 @@ if (state is SyncUiState.Scanning) { reject(SCANNING); return }
 
 **门禁**：tests **1599** / 0 / 8 + detekt 0 + lint 0 Error。出货 **727 / 0.62.39**。
 **设备实测**：720dp 牌堆 `卡片 [462,2081][499,2110]` / `图库 [582,2081][619,2110]` 正常。
-
-### r912（2026-11-27 18:1x）—— Step 1 抽类 + i18n 第二批 + 并发补丁（出货 728）
-
-## 一、Step 1：NasSyncViewModel 第一次真正减重
-
-**2691 → 2405 行（-286）**，新文件 `NasDuplicateActions.kt` 444 行。
-
-### 边界比原计划小得多
-
-方案里估的是「550 行」，实际**只有 363 行**连续属于「重复组处置」。
-
-差的 187 行在哪：那 550 行是按"从 A 函数到 B 函数"算的，中间夹着 **r647 的对齐抽查（96 行）**——
-那东西和重复组毫无关系。**硬塞进去就是造上帝对象。**
-
-这条要记：**按行号区间估算文件拆分规模，误差可能到 30%**，因为区间里总夹着无关函数。
-
-### 怎么做到"不传 this"
-
-- 状态收进 `@Immutable` 的 `DupState`，VM 侧留 10 个 getter **转调**（调用点不用改）
-- 需要读 VM 的几件事用**函数参数**传：`loadSnapshotDirs` / `isEnabled` / `isConfigured` / `photosRoot`
-- `DupVerdicts` 做了一层**适配器**，这样不用动 `DupVerdictStore.kt` 的入口
-
-**收益**：14 条新测试可以直接构造这个类，**不用真 VM、不用真 NAS**。
-
-### 唯一的理论行为差异
-
-11 个字段合成 1 个 `@Immutable` state ⇒ 任一字段变化会让"读过任一字段"的组合项失效
-⇒ `DeckScreen` 的 `remember(key = nasDuplicateGroups)` 会多一次很轻的重组。
-
-**这是 @Immutable 换 snapshot 细粒度的代价**，不是 bug。
-
-## 二、两个并发 bug：补丁来自"残留审计"，不是我发现的
-
-上一轮修 `state` 卡 `Scanning` 时顺带发现三处残留，这轮落下两处：
-
-| 优先级 | 问题 | 后果 |
-|---|---|---|
-| **P0** | `quarantineNasDirect` 没有"批量正在跑"的闸门 | 批量隔离中滑到「大小不同组」的卡片 ⇒ **并发发第二个 MOVE** ⇒ 覆盖 `lastNasQuarantineMoves` ⇒ **批量那批的撤销永久丢失**（MOVE 不可逆） |
-| **P1** | `cleanBacklog` 入口不清 `lastCleanFailures` | 用户按「重试」重跑的是**上一轮**的勾选，还会以为这次取消造成了 N 项失败 |
-
-### P0 的谓词：**不是** `state is Scanning`
-
-`cleanBacklog` 自己的闸门是 `state is Scanning`，但**不能照抄**——那会把「扫描期间在牌堆上滑」
-也一并禁掉，而用户从没报过扫描时不能滑。**那是行为变更，不是本 bug 的范围。**
-
-用 `phase == CLEANUP`，精确等于"批量隔离正在跑"。
-
-**这类"照抄隔壁的判据"是最容易引入行为回归的做法**——同一个状态类型，不同 phase 的语义完全不同。
-
-## 三、i18n 第二批：90 → 76
-
-迁了 8 个文件 49 处，+41 条新资源（中英成对）。
-
-**顺带查出两处死代码**（只报告，没删）：
-- `DuplicateInventory.summaryLines()` —— 全仓零生产调用方
-- `DeckBulkGate.evaluate()` —— 只有单测在调
-
-**死代码该删，不该迁。** 迁它等于给死代码续命。
-
-## 四、设备实测（720dp）
-
-| 验的 | 结果 |
-|---|---|
-| 2 处 FilterDock | **确认抬升生效**（bottom=2135，不是塌陷）✅ |
-| TutorialScreen 两个浮标 | **确认是误报**（都在 160/220dp 演示卡内，不是屏幕底缘）✅ |
-| 320dp 回归 | 牌堆切换器 / dock / Tutorial **三组数字与改前逐字一致** ✅ |
-
-**新发现**：教程页的「下一步」按钮也是 `[0,0][0,0]` —— 同样的 a11y 缺陷，**待拍板**
-（教程是一次性的，但用户按 bounds 点不到"下一步"是阻断性的）。
-
-**门禁**：tests **1613** / 0 / 8 + detekt 0 + lint 0 Error。出货 **728 / 0.62.40**。
-
-### r913（2026-11-27 19:3x）—— Step 2 + 首启 a11y + 删死代码（出货 729）
-
-## 一、首启 3 处 a11y：新手从安装到主界面，每步都有一道拦路
-
-| 页面 | CTA 底边 | 720dp 后果 |
-|---|---|---|
-| `OnboardingScreen` | `bottom 16dp` | 塌 |
-| `DisclaimerScreen` | `bottom 16dp` | 塌 |
-| `PersonalizationScreen` | `bottom 16dp` | 塌 |
-| `TutorialScreen`「下一步」 | 实测 `[0,0][0,0]` | 塌 |
-
-状态栏是 77dp，**16dp 全在带内**。读屏用户和按 bounds 点的自动化都点不到。
-
-**这是整条 a11y 排查里最要紧的一批**——前面修的 FilterDock、牌堆切换器都是"用了一阵才遇到"，
-这四处是**第一次打开 App 就遇到**，而且是**必经**。
-
-## 二、纠正了两个我之前说错的判断
-
-### 1. `BatchActionBar` 加 padding **不会**露出实心带
-
-我说过「它是全宽渐变遮罩，抬 61dp = 底下露一条 61dp 实心带，视觉伤害大」。
-
-**错在哪**：它的 `background` 画在 `padding` **之前** ⇒ 加底部内边距，渐变会跟着变高、一直铺到屏底。
-**我那句是把 padding 加在 Box 外面的效果。**
-
-⇒ 所以它是可以修的，只是要顺带看「白字压在亮照片上对比度掉多少」。
-
-### 2. `UndoSnackbar` 的 74dp 不是"差 3dp"
-
-我以为是「74 < 77，差 3dp 刚好在带缘」。
-
-**实际是两把尺子**：
-- `BottomInset = 74.dp` 是「离屏幕**物理底**」
-- 被裁带高 = **状态栏 + 导航栏**
-
-⇒ **三键导航手机（42+48=90dp）上，74dp 也在带内 ⇒ 手机档同样塌**，不是宽屏才有。
-
-**这是本轮发现里最危险的一条**：撤销是删错的唯一回退口，而它在三键导航手机上点不到。
-
-⚠️ **约束**：改它（方案 U2）必须和 `BatchActionBar` **同一次真机验证**——两者在同一块区域，单独抬一个会撞车。
-
-## 三、Step 2：NasSyncViewModel 再减 204 行
-
-| 轮次 | 行数 |
-|---|---|
-| 起点 | 2691 |
-| r912（Step 1） | 2405 |
-| r913（Step 2） | **2221** |
-
-新类 `NasBacklogConvergenceActions.kt`（428 行，积压收敛那一块）。
-
-**两轮共 -470 行（-17%）**，9 + 14 条新测试。
-
-## 四、删死代码
-
-- `DeckBulkGate.kt` **整个文件删除**（全仓零生产调用方，只有单测在调）
-- `DuplicateInventory.summaryLines()` 删除（同上）
-
-**i18n** 76 → 50。
-
-**门禁**：tests **1619** / 0 / 8 + detekt 0 + lint 0 Error。出货 **729 / 0.62.41**。
-
-## 五、待拍板的（按危险度）
-
-| 优先 | 项 | 为什么 |
-|---|---|---|
-| **1** | `UndoSnackbar` U2 | 三键导航手机上撤销点不到；须与 BatchActionBar 同轮验证 |
-| **2** | `BatchActionBar` A1 | 4 个页面的批量操作条，720dp 整块塌 |
-| **3** | `SwipeableViewer` + `OcrTextSheet` | 同一 overlay，建议一起改 |
-| **4** | `DuplicateListScreen` | 纯页面骨架，视觉改动最大，最后 |
-
-### r914（2026-11-27 20:5x）—— 撤销条重算 + 三轮减重收口（出货 730）
-
-## 一、撤销条：74dp 这个数从来就不是"离安全区 74dp"
-
-**它量的是「离屏幕物理底 74dp」，而会被裁掉的高度是「状态栏 + 导航栏」。**
-
-| 档位 | 被裁带 | 旧可见底 = nav+90 | 结果 |
-|---|---|---|---|
-| 320dp / 手势 | 49.5dp | 高出 40dp | 富余 |
-| 320dp / 三键 | 82.4dp | 高出 7.6dp | **压线** |
-| 720dp / 手势 | 92.7dp | 低 2.7dp | **整条落进带里** |
-| 720dp / 三键 | 125dp | 低 35dp | **塌得最狠** |
-
-真机证据：a11y 根 `[0,0][1080,2092]`，撤销胶囊 `[420,2074][564,2092]` —— **下沿正好被 2092 切平**。
-
-**修法里的坑**：`UndoSnackbar` 内部有 `padding(vertical = 16.dp)`，所以**不能写 74**
-（可见底会变成 `nav+90`，比历史高 16dp，肉眼能看出"飘起来"）。要写 **58**。
-
-## 二、"照抄隔壁的判据"这次又栽了一次
-
-`cleanBacklog` 的闸门是 `state is Scanning`，`quarantineNasDirect` 抄了变体 `phase == CLEANUP`。
-
-**但两条路的并发风险不在同一层**：`quarantineDuplicateWholeGroup` 走 `withClient` 直连，
-**从来不过 Scan 闸门** —— 所以那个谓词只挡住了一半。
-
-⇒ **同一个 state 类型，不同入口的语义不同，不能看到一处闸门就以为全挡住了。**
-
-## 三、`quarantineDuplicateWholeGroup` 的 state 卡死
-
-它在 try 里 `state = Scanning(EXECUTE)`，**没有任何回退**。
-
-一旦失败/取消就永久停在 EXECUTE ⇒ `cleanBacklog` 闸门、同步、单张隔离**全部封死**，用户只能杀进程。
-
-修法：`stateBefore` 留底 + finally 复位 + catch 不进 REBASE。
-
-## 四、三轮减重合计
-
-| 轮次 | 抽出 | 行数 |
-|---|---|---|
-| 起点 | — | 2691 |
-| r912 | NasDuplicateActions | 2405 |
-| r913 | NasBacklogConvergenceActions | 2221 |
-| r914 | NasQuarantineRecoveryActions | **1961** |
-
-**-730 行（-27%）**。
-
-## 五、护栏三次连红，同一个病
-
-`NasRestoreInvalidationTest` / `QuarantineSyncRootCauseTest` 钉「某文件含某字符串」，
-而这个仓库**每轮重构都在搬家** ⇒ 搬一次红一次（Step1/2/3 各红一次）。
-
-**改成钉「全 app 源码里存在」**：保留反回归能力（删了那行就红），但不再随搬家误报。
-
-**另一条**：新文件的 KDoc 里复述了 `scanSnapshots.invalidatePaths(` 这个字面量，
-被计数正则抓成第 2 处 ⇒ 测试红。**注释里不许复述锚点字面量**（r858 就栽过这条）。
-
-## 六、i18n 收口
-
-`migratable` **50 → 29**。加锁 14 条 E 类诊断串（只进 Log，用户看不到），迁 `AlbumManager` 7 条。
-
-**门禁**：tests **1625** / 0 / 8 + detekt 0 + lint 0 Error。出货 **730 / 0.62.42**。
 
 ## 🗂 历史与明细
 

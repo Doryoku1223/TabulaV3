@@ -128,13 +128,16 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
   **`EmptyStateView` 零改动**——这是判断"统一方向对不对"的标志：要给共享件加一堆参数才能统一，
   说明那些地方本来就不该统一。
 
-### ⬜ P1-7 大文件 —— **行数全部过时，已重测；拆分方案已出，等开工**
+### ⬜ P1-7 大文件 —— **行数已于 r916 重测；拆分方案已出，Step 1–3 已落三刀**
 
-**实测行数（r908）**：`MainActivity 2710` / `NasSyncViewModel 2588` / `DeckScreen 2458` /
-`AlbumViewScreen 1730` / `CategorizedAlbumsView 2172` / `SwipeableViewerOverlay 2027`。
-（原记录 2937/2795/2703/2602 全是旧值，`AlbumViewScreen` 实际**降了 1200 行**，已不在 2000+ 之列。）
+**实测行数（r916 重测）**：`MainActivity 2715` / `NasSyncViewModel 1961` / `DeckScreen 2463` /
+`AlbumViewScreen 1749` / `CategorizedAlbumsView 1741` / `SwipeableViewerOverlay 2073`。
 
-**`NasSyncViewModel` 2588 行的拆分方案已出（r908，详见 `HANDOFF` r908）**，三条结论：
+**`NasSyncViewModel` 已从 2588 减到 1961 行（r912–r914 三轮 -730 / -27%）**，已抽出：
+`NasDuplicateActions.kt`（466）/ `NasBacklogConvergenceActions.kt`（433）/ `NasQuarantineRecoveryActions.kt`（406）。
+剩余最大块是 `cleanBacklog` 全家约 **221 行**（本体 199 + `cancelClean`/`retryClean`/`applyPartialClean` 22），
+**25+ 依赖，且被 `NasCleanCancelStateTest` 钉函数体**，继续下沉前要先处理测试耦合。
+（r908 原始拆分方案的三条结论保留如下，供后续步骤参考。）
 
 1. **原来的"五桶"模型少了一整个桶**：**重复文件**（列表 / 组级隔离 / 内容校验 / 对齐抽查 / 尾部探针）
    合计 **505 行 / 20% / 13 个函数 / 32 个 UI 调用点**，是全类第二大独立职责，且**外面已经有专属页面**
@@ -230,15 +233,28 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
 
 ---
 
-## 🔴 待修（r909 Step 0 发现，已确认是真 bug）
+## ✅ 已修（r909 Step 0 发现的两条三写不同步）
 
-| # | 问题 | 证据 | 严重度 |
+> ⚠️ **这两条在 r910（`c43efbb4`，16:24）就已经修好了，但本节一直挂着「🔴 待修」没销项**，
+> 导致 r916 照文档派了一次活、白查一轮。**教训：派活前先 `git log --grep` 核一遍，别只信 TODO。**
+
+| # | 问题 | 修在哪 | 状态 |
 |---|---|---|---|
-| 1 | **`quarantineNasDirect` 三写不同步** | 它改 `state`/`stickyBacklog` 并调 `cache.removeNasOnly`，**但不碰 `proposed`** ⇒ 隔离完后 `currentBacklog` 仍从 `proposed` 读到那一项，**NAS 独有清单里它还在**（点进去必然报"找不到"） | 中（要走到这个分支才现，但现了就是脏清单） |
-| 2 | **`applyPartialClean` 只摘 `proposed`** | 取消批量时它从 `proposed` 里移除已搬走的，但 **`stickyBacklog` 没同步** ⇒ 图库四瓦片计数与实际不符（r524/r527 就修过这一类，这里还漏一条） | 中 |
+| 1 | `quarantineNasDirect` 三写不同步（不碰 `proposed` ⇒ 隔离完 NAS 独有清单里它还在） | r910 `c43efbb4` | ✅ |
+| 2 | `applyPartialClean` 只摘 `proposed`，`stickyBacklog` 没同步（⇒ 四瓦片计数停在实际之前） | r910 `c43efbb4` | ✅ |
 
-**共同点**：两处都是"只写了三件套里的一两件"。Step 0 只是把它们**标出来**，没修（纯重构不混行为改动）。
-修的时候要连测试一起补：`updateBacklog` 之后 `currentBacklog` 必须等于入参（这条 Step 0 的护栏里已有雏形）。
+**r916 追加（不是修 bug，是把修法收口）**：原来的修法是「两个写点各自手写 3 份赋值」，测试只能做源码字面量断言
+（`NasQuarantineCarrierSyncTest` 原来就是纯结构断言，改了实现就红、改错了却不一定红）。
+
+收敛成**唯一写口**：
+- `NasCarrierTriple`（`NasSyncViewModel.kt:1978` 起）：纯函数核，`backlog` getter 与 `currentBacklog` **同一读法**，`withoutNasKeys(keys)` 一次摘三份
+- `currentBacklog` 改成 `NasCarrierTriple(proposed, state, stickyBacklog).backlog` ⇒ **测试断言的 `.backlog` 就是界面读的那一份**，不再是平行实现
+- `pruneNasCarriers(keys)`（1319 起）：三份写回一次落
+- 两个写点（`applyPartialClean` / `quarantineNasDirect` 成功分支）各改成一行调用
+
+测试从「源码字面量」升级成「**整份 `BacklogReport` 相等**」：漏摘 proposed ⇒ 断言红；漏 sticky ⇒ 断言红。
+**注意**：`cleanBacklog` 成功后只摘 `proposed` 是**有意**的（state 是 `BacklogCleaned` 无 backlog 字段，
+sticky 由 `markSynced()` 从 proposed 同步），**不是第三条漏网**。
 
 ---
 

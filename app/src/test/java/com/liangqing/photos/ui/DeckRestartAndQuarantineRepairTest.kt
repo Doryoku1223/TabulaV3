@@ -1,5 +1,6 @@
 package com.liangqing.photos.ui
 
+import com.liangqing.photos.testutil.SourceScan
 import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -105,17 +106,16 @@ class DeckRestartAndQuarantineRepairTest {
 
     @Test
     fun `undo and restore repair the backlog from disk`() {
-        val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
-        // task: step3 —— 撤销栈 / 还原回收整块搬进 NasQuarantineRecoveryActions；
-        // 宿主保留同名转调，函数体锚点换到新文件。
-        val recovery = source("com/liangqing/photos/app/NasQuarantineRecoveryActions.kt")
-        assertTrue("要有「以磁盘为准」的兜底重扫", vm.contains("private fun repairBacklogFromDisk()"))
+        // 「要有兜底重扫 / 要有路径级合并」是行为，撤销还原整块还在继续往专属类搬 ⇒ 扫全 app。
+        val all = SourceScan.allAppSources()
+        assertTrue("要有「以磁盘为准」的兜底重扫", all.contains("fun repairBacklogFromDisk("))
         // r779（用户实测「撤销/还原后不立即呈现，过一会儿又出现在正确的位置」）：
         // 立即性只能来自「按路径问磁盘」，整轮重扫是兜底 —— 顺序不能反。
-        assertTrue("要有路径级合并（一个目录一次 Depth:1）", vm.contains("mergeRestoredPaths("))
+        assertTrue("要有路径级合并（一个目录一次 Depth:1）", all.contains("fun mergeRestoredPaths("))
 
-        val undo = recovery.substringAfter("suspend fun undoNasQuarantine()")
-            .substringBefore("private companion object")
+        // 下面按**函数体**切片（SourceScan.funBodyOf）：函数搬到哪个文件都找得到，
+        // 且签名消失时直接失败，不会像 substringAfter 那样静默退化成整份文件。
+        val undo = SourceScan.funBodyOf("suspend fun undoNasQuarantine()")
         assertTrue("撤销要按路径当场合并", undo.contains("mergeRestoredPaths(client, restoredPaths)"))
         assertTrue("撤销成功后仍要有兜底重扫（路径合并取不到料时）", undo.contains("repairBacklogFromDisk()"))
         assertTrue(
@@ -123,8 +123,7 @@ class DeckRestartAndQuarantineRepairTest {
             undo.indexOf("mergeRestoredPaths(") < undo.indexOf("repairBacklogFromDisk()")
         )
 
-        val restore = recovery.substringAfter("suspend fun restoreQuarantinedEntries(")
-            .substringBefore("suspend fun undoNasQuarantine()")
+        val restore = SourceScan.funBodyOf("suspend fun restoreQuarantinedEntries(")
         assertTrue("还原要按路径当场合并", restore.contains("mergeRestoredPaths(client, restoredPaths)"))
         assertTrue("还原也要有兜底重扫", restore.contains("repairBacklogFromDisk()"))
         assertTrue(
@@ -132,8 +131,7 @@ class DeckRestartAndQuarantineRepairTest {
             restore.indexOf("mergeRestoredPaths(") < restore.indexOf("val restored = items.mapNotNull")
         )
 
-        val deckRestore = vm.substringAfter("suspend fun restoreFromDeckQuarantine(")
-            .substringBefore("suspend fun disposeFromDeck(")
+        val deckRestore = SourceScan.funBodyOf("suspend fun restoreFromDeckQuarantine(")
         assertTrue("牌堆放回后也要按路径当场合并", deckRestore.contains("mergeRestoredPaths(client, listOf(restorePath))"))
         assertTrue("牌堆放回同样保留兜底重扫", deckRestore.contains("repairBacklogFromDisk()"))
     }
@@ -146,10 +144,8 @@ class DeckRestartAndQuarantineRepairTest {
      */
     @Test
     fun `path merge must use single file stat instead of listing the parent directory`() {
-        // task: step3 —— 函数体已搬进 NasQuarantineRecoveryActions。
-        val recovery = source("com/liangqing/photos/app/NasQuarantineRecoveryActions.kt")
-        val merge = recovery.substringAfter("suspend fun mergeRestoredPaths(")
-            .substringBefore("suspend fun undoNasQuarantine()")
+        // task: step3 —— 函数体已搬进 NasQuarantineRecoveryActions（后续还可能再拆），按函数体切片。
+        val merge = SourceScan.funBodyOf("suspend fun mergeRestoredPaths(")
         assertTrue("要按路径逐个问磁盘", merge.contains("client.stat("))
         assertFalse("不许在合并里列目录（大目录 13.9MB）", merge.contains("listDirectory("))
 

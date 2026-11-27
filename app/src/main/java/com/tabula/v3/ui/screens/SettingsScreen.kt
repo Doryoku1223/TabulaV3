@@ -127,7 +127,8 @@ fun SettingsScreen(
     var showResetSeenDialog by remember { mutableStateOf(false) }
     // r595：桌面小组件从实验室迁入根页，引导弹窗状态跟着上来。
     var showWidgetGuideSheet by remember { mutableStateOf(false) }
-    // r382/r595/r613：整理进度提醒靠前台通知触发，Android 13+ 没 POST_NOTIFICATIONS 会被系统丢掉，
+    // r382/r595/r613：整理进度提醒靠**普通通知**触发（r916 起不再用前台服务，见 FluidCloudService），
+    // Android 13+ 没 POST_NOTIFICATIONS 会被系统丢掉，
     // 开关看着像「打开了没作用」。开启时顺手申请一次（从实验室页搬过来）。
     val fluidCloudPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
