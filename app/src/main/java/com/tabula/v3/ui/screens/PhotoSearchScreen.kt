@@ -224,6 +224,11 @@ fun PhotoSearchScreen(
     // r675：底部筛选胶囊要真玻璃采样（与相册页同一套），否则只能退回手写玻璃。
     val dockLayer = rememberGraphicsLayer()
     var dockCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    // task: a11y-dock —— 宽屏档（≥600dp）筛选胶囊会被抬到「状态栏高 + 8dp」，
+    // 列表底部预留必须同步 +Δ，否则最后一行会被抬起来的胶囊压住。
+    // 手机档 Δ 恒 0dp：contentPadding 与改造前逐像素一致。
+    val dockBottomPadding = com.tabula.v3.ui.components.LqResponsive.bottomDockBottomPadding()
+    val dockExtra = dockBottomPadding - 24.dp
 
     Box(modifier = Modifier.fillMaxSize().background(backgroundColor)) {
         Column(
@@ -340,7 +345,11 @@ fun PhotoSearchScreen(
                             com.tabula.v3.ui.components.LqResponsive.photoGridColumns(3)
                         ),
                         state = rememberLazyGridState(),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            bottom = 96.dp + dockExtra
+                        ),
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                         modifier = Modifier
@@ -399,7 +408,9 @@ fun PhotoSearchScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(bottom = 24.dp)
+                    // task: a11y-dock —— 手机档仍是 24dp（视觉零变化）；宽屏档由 LqResponsive 抬到
+                    // 「状态栏高度 + 8dp」，把胶囊放回 a11y 可见区（根节点少算一条状态栏）。
+                    .padding(bottom = dockBottomPadding)
             )
         }
 

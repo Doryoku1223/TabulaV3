@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 整理范围页（AlbumCleanupScopePage）文案 -->
+<!-- task: brand-unify 品牌名统一：写死品牌名改为 %1$s（传 app_name），避免改名后用户按提示找不到应用 -->
 <resources>
     <string name="scope_page_title">整理范围</string>
 
@@ -28,7 +29,7 @@
     <string name="scope_feature_scan_explain">「实况」「屏幕录制」由 App 后台自动全库扫描；没出结论也能先选，扫完自动回填</string>
     <string name="scope_rescan">重新扫描</string>
     <string name="scope_scan_all_library">扫描全库</string>
-    <string name="scope_videos_blocked">系统没有授予「照片和视频」里的视频权限，所以「视频」筛不出内容。到「设置 → 应用 → 两清 → 权限」里允许视频，回到本页会自动重查。</string>
+    <string name="scope_videos_blocked">系统没有授予「照片和视频」里的视频权限，所以「视频」筛不出内容。到「设置 → 应用 → %1$s → 权限」里允许视频，回到本页会自动重查。</string>
 
     <!-- NAS 段的扫描入口 -->
     <string name="scope_nas_scanning">正在扫描 NAS…</string>

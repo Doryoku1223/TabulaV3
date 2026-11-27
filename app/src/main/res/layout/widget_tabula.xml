@@ -13,7 +13,7 @@
         android:layout_alignParentTop="true"
         android:layout_alignParentStart="true"
         android:src="@mipmap/ic_launcher"
-        android:contentDescription="Tabula" />
+        android:contentDescription="@string/app_name" />
 
     <!-- Status Text -->
     <TextView
@@ -23,7 +23,7 @@
         android:layout_toEndOf="@id/widget_icon"
         android:layout_alignTop="@id/widget_icon"
         android:layout_marginStart="8dp"
-        android:text="Tabula"
+        android:text="@string/app_name"
         android:textColor="#FFFFFF"
         android:textSize="14sp"
         android:textStyle="bold" />

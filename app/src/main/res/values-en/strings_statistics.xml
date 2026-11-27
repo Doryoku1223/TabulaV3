@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Statistics screen (StatisticsScreen) -->
+<!-- task: brand-unify brand unify: Tabula -> Cull -->
 <resources>
     <!-- Top bar / circular chart -->
     <string name="statistics_title">Statistics</string>
@@ -17,7 +18,7 @@
     <!-- Export receipt / file name / SAF location -->
     <string name="statistics_export_saved_to">Saved to %1$s</string>
     <string name="statistics_export_failed">Save failed: the system gave no writable location</string>
-    <string name="statistics_export_filename">Tabula-cleanup-log-%1$s.csv</string>
+    <string name="statistics_export_filename">Cull-cleanup-log-%1$s.csv</string>
     <string name="statistics_saf_internal_storage_path">Internal storage/%1$s</string>
     <string name="statistics_saf_sd_card_path">SD card/%1$s</string>
     <string name="statistics_saf_fallback_location">Location chosen in the file picker</string>

@@ -38,9 +38,16 @@ class LqDateFormatTest {
 
     @Test
     fun `chinese day matches collection header`() {
+        // 显式传 locale：2026-11-27 起该函数跟随 locale，不能再依赖机器默认值
+        //（本类注释已写明「避免 CI 与真机 default 不同导致假红」）。
         assertEquals(
             "2026年11月1日",
-            LqDateFormat.chineseDay(millis, ZoneId.of("UTC"))
+            LqDateFormat.chineseDay(millis, ZoneId.of("UTC"), Locale.CHINA)
+        )
+        // 英文环境原来会显示「2026年11月1日」；现在必须是英文语序。
+        assertEquals(
+            "Nov 1, 2026",
+            LqDateFormat.chineseDay(millis, ZoneId.of("UTC"), Locale.US)
         )
     }
 

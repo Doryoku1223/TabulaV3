@@ -1789,7 +1789,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     // 「状态栏高度 + 8dp」：无障碍窗口根节点在底部少算一条状态栏高度，
                     // 胶囊贴 24dp 时在 720 / 810dp 上会整块落到可见区外（a11y 读到 [0,0][0,0]）。
                     .padding(
-                        bottom = com.tabula.v3.ui.components.LqResponsive.deckToggleBottomPadding()
+                        bottom = com.tabula.v3.ui.components.LqResponsive.bottomDockBottomPadding()
                     ),
                 contentAlignment = Alignment.Center
             ) {

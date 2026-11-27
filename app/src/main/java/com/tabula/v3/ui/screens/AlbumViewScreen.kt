@@ -1163,6 +1163,11 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
 
             val navBarInsets = WindowInsets.navigationBars
             val navBarHeight = with(LocalDensity.current) { navBarInsets.getBottom(this).toDp() }
+            // task: a11y-dock —— 宽屏档（≥600dp）筛选胶囊会被抬到「状态栏高 + 8dp」。
+            // 列表/宫格的底部预留与右侧时间轴都要同步 +Δ，否则最后一行会被抬起来的胶囊压住。
+            // 手机档 Δ 恒 0dp：所有 contentPadding / 时间轴位置与改造前逐像素一致。
+            val dockBottomPadding = com.tabula.v3.ui.components.LqResponsive.bottomDockBottomPadding()
+            val dockExtra = dockBottomPadding - 24.dp
 
             if (sortedImages.isEmpty()) {
                 // 这个筛选下没有内容：给出清除筛选的出口，别让人对着空网格以为照片丢了。
@@ -1173,7 +1178,14 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                 Box(Modifier.fillMaxSize()) {
                 androidx.compose.foundation.lazy.LazyColumn(
                     state = listState,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    // task: a11y-dock —— 原 vertical = 8dp 的上下对称写法拆开：底部要额外让出
+                    // 抬升后的筛选胶囊（手机档 dockExtra = 0dp ⇒ 与原来逐像素相同）。
+                    contentPadding = PaddingValues(
+                        start = 12.dp,
+                        end = 12.dp,
+                        top = 8.dp,
+                        bottom = 8.dp + dockExtra
+                    ),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
                         .fillMaxSize()
@@ -1283,7 +1295,8 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .navigationBarsPadding()
-                            .padding(bottom = 24.dp)
+                            // task: a11y-dock —— 手机档仍是 24dp；宽屏档抬到「状态栏高 + 8dp」。
+                            .padding(bottom = dockBottomPadding)
                     )
                 }
                 } // r414 列表 Box 闭合
@@ -1309,7 +1322,8 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                     top = 4.dp,
                     // 底部留出导航栏空间 + 多选模式下的操作栏空间
                     // r278：底部给筛选 Dock 留位（非多选时多让一截）。
-                    bottom = navBarHeight + if (local.isSelectionMode) 80.dp else 64.dp
+                    // task: a11y-dock —— 宽屏档胶囊抬升后同步 +dockExtra（手机档 = 0dp，逐像素不变）。
+                    bottom = navBarHeight + (if (local.isSelectionMode) 80.dp else 64.dp) + dockExtra
                 ),
                 state = gridState,
                 modifier = Modifier
@@ -1447,7 +1461,9 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                             // 配合 MonthTimelineRail「端点=拇指中心」语义，起/终点落在
                             // 第一行/最后一行照片中线。
                             top = railHalfRow,
-                            bottom = navBarHeight + 64.dp + railHalfRow
+                            // task: a11y-dock —— 与宫格 contentPadding 的底部同步：胶囊抬多少，轨道端点抬多少
+                            // （手机档 dockExtra = 0dp，端点位置逐像素不变）。
+                            bottom = navBarHeight + 64.dp + dockExtra + railHalfRow
                         )
                 )
             }
@@ -1478,7 +1494,10 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(bottom = 24.dp)  // r280：与首页「卡片/图库」胶囊同一放置（navigationBarsPadding+24）
+                        // r280：与首页「卡片/图库」胶囊同一放置（navigationBarsPadding + 底部内边距）
+                        // task: a11y-dock —— 底部内边距改由 LqResponsive 统一给：手机档 24dp 不变，
+                        // 宽屏档抬到「状态栏高 + 8dp」（a11y 根节点少算一条状态栏）。
+                        .padding(bottom = dockBottomPadding)
                 )
             }
             }

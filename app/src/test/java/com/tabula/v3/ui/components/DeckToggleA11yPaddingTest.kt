@@ -2,12 +2,13 @@ package com.tabula.v3.ui.components
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * task: a11y-720dp —— 牌堆底部「卡片 / 图库」胶囊的底部内边距（[LqResponsive.deckToggleBottomPadding]）。
+ * task: a11y-720dp —— 牌堆底部「卡片 / 图库」胶囊的底部内边距（[LqResponsive.bottomDockBottomPadding]）。
  *
  * ## 缺陷（备机 S10e，`wm density` 改档后 uiautomator 实测）
  * - 320dp（540dpi）`卡片` [365,2042][445,2107]，正常；
@@ -43,7 +44,7 @@ class DeckToggleA11yPaddingTest {
             listOf(24f, 34.7f, 46.4f, 77.3f).forEach { statusBar ->
                 assertDp(
                     24f,
-                    LqResponsive.deckToggleBottomPadding(width, statusBar.dp),
+                    LqResponsive.bottomDockBottomPadding(width, statusBar.dp),
                     "${width}dp / 状态栏 ${statusBar}dp 必须仍然是 24dp（已验收视觉，不许动）"
                 )
             }
@@ -56,7 +57,7 @@ class DeckToggleA11yPaddingTest {
         // 真机实测：720dp 档状态栏 116px / 1.5 = 77.3dp；810dp 档 116px / 1.333 = 87dp。
         listOf(600, 720, 810, 1024).forEach { width ->
             listOf(24f, 34.7f, 46.4f, 77.3f, 87f).forEach { statusBar ->
-                val padding = LqResponsive.deckToggleBottomPadding(width, statusBar.dp)
+                val padding = LqResponsive.bottomDockBottomPadding(width, statusBar.dp)
                 assertTrue(
                     "${width}dp / 状态栏 ${statusBar}dp：胶囊底部内边距 ${padding.value}dp " +
                         "必须 ≥ 状态栏高度（否则胶囊整块落到 a11y 可见区外 ⇒ [0,0][0,0]）",
@@ -75,7 +76,7 @@ class DeckToggleA11yPaddingTest {
     fun `720dp lands at status bar plus the a11y gap`() {
         assertDp(
             77.3f + LqResponsive.DECK_TOGGLE_A11Y_GAP_DP,
-            LqResponsive.deckToggleBottomPadding(720, 77.3.dp),
+            LqResponsive.bottomDockBottomPadding(720, 77.3.dp),
             "720dp 档的胶囊底部内边距"
         )
     }
@@ -96,7 +97,7 @@ class DeckToggleA11yPaddingTest {
     @Test
     fun `nas counter clearance tracks the lifted pill on expanded widths`() {
         listOf(600, 720, 810).forEach { width ->
-            val padding = LqResponsive.deckToggleBottomPadding(width, 77.3.dp)
+            val padding = LqResponsive.bottomDockBottomPadding(width, 77.3.dp)
             val clearance = LqResponsive.deckToggleClearance(width, 77.3.dp)
             assertDp(
                 68f,
@@ -106,6 +107,49 @@ class DeckToggleA11yPaddingTest {
             assertTrue(
                 "${width}dp：让位值必须跟着胶囊一起抬（$clearance ≤ 手机档的 92dp 就会压住计数条）",
                 clearance.value > 92f
+            )
+        }
+    }
+
+    // ==== task: a11y-dock（推广到相册/图集/搜索/重复项 5 处同款浮层）====
+
+    /**
+     * 宽屏档的**精确值**：状态栏 + 8dp（不只是「≥ 状态栏」）。
+     * 这 5 处浮层抬升后，配套 contentPadding 用的是 `bottomDockBottomPadding() - 24.dp`，
+     * 所以这条数值同时决定了列表底部要补多少 —— 钉死它才能保证"抬多高、补多少"对得上。
+     */
+    @Test
+    fun `expanded widths land exactly at status bar plus the a11y gap`() {
+        listOf(600, 720, 810, 1024).forEach { width ->
+            listOf(24f, 34.7f, 46.4f, 77.3f, 87f).forEach { statusBar ->
+                assertDp(
+                    statusBar + LqResponsive.DECK_TOGGLE_A11Y_GAP_DP,
+                    LqResponsive.bottomDockBottomPadding(width, statusBar.dp),
+                    "${width}dp / 状态栏 ${statusBar}dp：应为「状态栏 + 8dp」"
+                )
+            }
+        }
+    }
+
+    /**
+     * `LocalStatusBarTopDp` 未 provide 时的兜底契约（分两层钉）：
+     * 1. 未注入的哨兵值必须是 [Dp.Unspecified]（`isSpecified == false` ⇒ 无参重载走 inset 兜底）；
+     * 2. 连 inset 也被 consume 成 0 时，纯函数的 max 兜底保证不低于手机的 24dp ——
+     *    **绝不会**算出 `0 + 8 = 8dp` 把胶囊反向压下去。
+     *
+     * 局限：无参重载是 @Composable，纯单测调不到；这里钉的是它依赖的两个纯前提。
+     */
+    @Test
+    fun `unspecified local and consumed inset fall back safely`() {
+        assertTrue(
+            "LocalStatusBarTopDp 的默认值必须是 Dp.Unspecified（未注入哨兵）",
+            !Dp.Unspecified.isSpecified
+        )
+        listOf(600, 720, 810, 1024).forEach { width ->
+            assertDp(
+                LqResponsive.DECK_TOGGLE_BOTTOM_PADDING_DP.toFloat(),
+                LqResponsive.bottomDockBottomPadding(width, 0.dp),
+                "${width}dp / inset=0：宽屏档兜底也必须保持手机档的 24dp，不能掉到 8dp"
             )
         }
     }

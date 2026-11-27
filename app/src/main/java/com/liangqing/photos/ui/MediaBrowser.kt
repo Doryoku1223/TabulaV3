@@ -179,6 +179,10 @@ fun MediaBrowser(
     // r764：宫格 HDR 角标跟全 App 同一个偏好（手机图集/牌堆/回收站都读它）。
     // 不从形参传：这个函数的参数列表有历史 lint baseline 条目，改签名会把 baseline 顶掉。
     val showHdrBadges = com.tabula.v3.data.preferences.rememberAppPreferences().showHdrBadges
+    // task: a11y-dock —— 调用方（四清单页）底部挂筛选胶囊；宽屏档胶囊会被抬到「状态栏高 + 8dp」，
+    // 网格/列表的底部预留同步 +Δ，否则滚到尽头时最后一行压在胶囊下面。
+    // 手机档 Δ 恒 0dp：grid 的 4dp / list 的 8dp 与改造前逐像素一致。
+    val dockExtra = com.tabula.v3.ui.components.LqResponsive.bottomDockBottomPadding() - 24.dp
     // r294：gridState / listState 改为调用方注入（见参数），这里不再各自 remember 一份。
     val slackPx = with(LocalDensity.current) { 6.dp.toPx() }
     val columnsState by rememberUpdatedState(columns)
@@ -288,7 +292,13 @@ fun MediaBrowser(
                 // 与图集/系统相册页同一套几何：4dp 外边距、2dp 格间距、4dp 圆角。
                 // 这几处原来各写各的（12dp 外边距 + 8dp 间距 + 10dp 圆角），
                 // 从「图库」点进来会明显感觉换了一个 App。
-                contentPadding = PaddingValues(4.dp),
+                // task: a11y-dock —— 底部 +dockExtra（手机档 0dp ⇒ 仍是 4dp 四边等距）。
+                contentPadding = PaddingValues(
+                    start = 4.dp,
+                    end = 4.dp,
+                    top = 4.dp,
+                    bottom = 4.dp + dockExtra
+                ),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 state = gridState,
@@ -474,7 +484,13 @@ fun MediaBrowser(
 
         MediaViewMode.LIST -> {
             LazyColumn(
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                // task: a11y-dock —— 底部 +dockExtra（手机档 0dp ⇒ 上下仍各 8dp）。
+                contentPadding = PaddingValues(
+                    start = 12.dp,
+                    end = 12.dp,
+                    top = 8.dp,
+                    bottom = 8.dp + dockExtra
+                ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 state = listState,
                 // r479：同上——调用方 modifier 已透传 PullRefreshGrid，此处不能再复用。

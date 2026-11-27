@@ -4,6 +4,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeFormatterBuilder
+import java.time.format.FormatStyle
 import java.time.format.SignStyle
 import java.time.format.TextStyle
 import java.time.temporal.ChronoField
@@ -56,11 +57,24 @@ object LqDateFormat {
         zone: TimeZone = TimeZone.getDefault()
     ): String = format("HH:mm", millis, locale, zone)
 
-    /** 文件日期顶部信息：`2026年11月1日`。 */
-    fun chineseDay(millis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
-        DateTimeFormatter.ofPattern("yyyy年M月d日", Locale.CHINA)
-            .withZone(zone)
-            .format(Instant.ofEpochMilli(millis))
+    /**
+     * 文件日期顶部信息：**跟随系统语言**。
+     *
+     * zh：`2026年11月1日`；en：`Nov 1, 2026`；ja：`2026/11/01`。
+     *
+     * 名字沿用历史（`chineseDay`），输出已不再固定中文：原来写死
+     * `ofPattern("yyyy年M月d日", Locale.CHINA)`，英文环境下这一行（集合页顶部信息）
+     * 会显示中文年月日。改为 `ofLocalizedDate(MEDIUM)` —— 语序/分隔符/月份写法全部交给
+     * locale，第三种语言不会再崩。需要固定语言时显式传 `locale`。
+     */
+    fun chineseDay(
+        millis: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+        locale: Locale = Locale.getDefault()
+    ): String = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+        .withLocale(locale)
+        .withZone(zone)
+        .format(Instant.ofEpochMilli(millis))
 
     /** 时间未知就写「时间未知」；保留四清单原来的口径。 */
     fun isoDayOrUnknown(millis: Long?, zone: ZoneId = ZoneId.systemDefault()): String {

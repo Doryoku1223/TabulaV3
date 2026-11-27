@@ -50,6 +50,41 @@ sealed interface SyncUiState {
 }
 
 /**
+ * task: state-residue —— 批量隔离被「取消」且已有部分完成时，`state` 要落到的终态。
+ *
+ * 为什么必须有这一步：取消路径里协程已被取消，`cleanBacklog` 的收尾（`BacklogCleaned`）
+ * 永远走不到；以前只清了 `cleanProgress` / `cleanPhase` / `cleanJob` 三件进度态，没动
+ * `state` ⇒ 它一直停在 `Scanning(CLEANUP)`。后果是用户能直接撞到的：
+ * - 再点「批量隔离」被入口的 `if (state is Scanning) reject(SCANNING)` 拒掉；
+ * - `awaitScanSettled()` 永远等不到「非扫描」，挂到超时。
+ *
+ * 落点选「取消前那一页」而不是 `Idle`：`Planned` / `Executed` 承载着这次清理是**从哪来的**，
+ * 抹成 `Idle` 会让预览页/结果页整块消失。清单本身由调用方先 `applyPartialClean` 收敛到
+ * 真实剩量，这里只负责把载体换回去。
+ *
+ * 纯函数是有意为之：终态判断必须能被单测钉住（VM 内没有可注入的 client 缝，跑不到这条路径）。
+ */
+internal fun cancelledCleanTerminalState(
+    previous: SyncUiState,
+    remaining: com.liangqing.photos.sync.BacklogReport,
+    cancelMessage: String
+): SyncUiState = when (previous) {
+    // 预览页：换成本轮真实剩量，仍停在预览页（用户可以直接重试）。
+    is SyncUiState.Planned -> previous.copy(backlog = remaining)
+    // 结果页没有 backlog 字段，原样保留即可：清单载体（proposed / stickyBacklog）已更新。
+    is SyncUiState.Executed -> previous
+    is SyncUiState.BacklogCleaned -> previous
+    is SyncUiState.RebaseReported -> previous
+    // 错误页：保留原来那条原因（用户还要看），只把「上一份预览」换成真实剩量。
+    is SyncUiState.Failed ->
+        SyncUiState.Failed(previous.message, previous.previous?.copy(backlog = remaining))
+    // Idle / MissingConfiguration / 仍在 Scanning：没有可恢复的载体，给一条明确的取消回执，
+    // 唯一不能做的就是留在 Scanning。
+    SyncUiState.Idle, SyncUiState.MissingConfiguration, is SyncUiState.Scanning ->
+        SyncUiState.Failed(cancelMessage, null)
+}
+
+/**
  * 一次「隔离」给界面的回执。
  *
  * r486（用户报障「选中图片、打开图片进行手势操作，都没法操作成功」）：

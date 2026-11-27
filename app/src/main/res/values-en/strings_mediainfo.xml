@@ -2,6 +2,7 @@
 <!-- Media info panel + NAS scan report. task: mediainfo-i18n
      Key prefixes: mi_ = MediaInfo.kt, nsr_ = NasScanReport.kt. -->
 <resources>
+    <!-- task: brand-unify 品牌名统一：crash_diag_title 的 LiangQing → Cull -->
     <!-- ===== MediaInfo.kt: section titles ===== -->
     <string name="mi_section_shooting">Shooting</string>
     <string name="mi_section_image">Image</string>
@@ -103,7 +104,7 @@
     <string name="crash_field_version">Version: %1$s</string>
     <string name="crash_field_device">Device: %1$s</string>
     <string name="crash_field_thread">Thread: %1$s</string>
-    <string name="crash_diag_title">=== LiangQing diagnostics ===</string>
+    <string name="crash_diag_title">=== Cull diagnostics ===</string>
     <string name="crash_diag_webdav">WebDAV address: %1$s</string>
     <string name="crash_diag_account">Account: %1$s</string>
     <string name="crash_diag_password">Password: %1$s</string>

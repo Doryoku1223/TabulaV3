@@ -226,6 +226,12 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
         }
     }
 
+    // task: a11y-dock —— 宽屏档（≥600dp）筛选胶囊会被抬到「状态栏高 + 8dp」，
+    // 列表底部预留同步 +Δ，否则滚到尽头时最后一组压在胶囊下面。
+    // 手机档 Δ 恒 0dp：96 / 120dp 与改造前逐像素一致。
+    val dockBottomPadding = com.tabula.v3.ui.components.LqResponsive.bottomDockBottomPadding()
+    val dockExtra = dockBottomPadding - 24.dp
+
     Box(
         Modifier
             .fillMaxSize()
@@ -411,7 +417,8 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                         end = PageInsets.CONTENT_HORIZONTAL +
                             com.tabula.v3.ui.components.LqResponsive.wideSideGutter(),
                         top = 4.dp,
-                        bottom = if (selectionMode) 120.dp else 96.dp
+                        // task: a11y-dock —— 宽屏档胶囊抬升后同步 +dockExtra（手机档 0dp ⇒ 原值不变）。
+                        bottom = (if (selectionMode) 120.dp else 96.dp) + dockExtra
                     ),
                     // 底部留白：筛选胶囊 / 批量操作条都是悬浮的，列表要能滚到它们上方。
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -629,7 +636,8 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(bottom = 24.dp)
+                        // task: a11y-dock —— 手机档仍是 24dp；宽屏档抬到「状态栏高 + 8dp」。
+                        .padding(bottom = dockBottomPadding)
                 )
             }
         }

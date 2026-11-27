@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 使用教程页（TutorialScreen）文案 -->
+<!-- task: brand-unify 品牌名统一：Tabula → 两清 -->
 <resources>
     <!-- 页面框架 -->
     <string name="tutorial_title">使用教程</string>
@@ -56,7 +57,7 @@
 
     <!-- 个性化设置 -->
     <string name="tutorial_settings_title">个性化设置</string>
-    <string name="tutorial_settings_subtitle">打造属于你的 Tabula</string>
+    <string name="tutorial_settings_subtitle">打造属于你的两清</string>
     <string name="tutorial_settings_enter_title">进入设置</string>
     <string name="tutorial_settings_enter_desc">点击右上角的设置图标进入设置页面</string>
     <string name="tutorial_settings_display_title">显示设置</string>

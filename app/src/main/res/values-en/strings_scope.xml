@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Cleanup scope screen (AlbumCleanupScopePage) -->
+<!-- task: brand-unify brand unify: hardcoded brand name replaced by %1$s (app_name) so the Settings hint still matches after rename -->
 <resources>
     <string name="scope_page_title">Cleanup Scope</string>
 
@@ -28,7 +29,7 @@
     <string name="scope_feature_scan_explain">“Live Photo” and “Screen recording” are scanned across the whole library in the background. You can pick them before the result is ready; it fills in automatically when the scan finishes.</string>
     <string name="scope_rescan">Rescan</string>
     <string name="scope_scan_all_library">Scan library</string>
-    <string name="scope_videos_blocked">Photos &amp; videos access does not include the video permission, so the “Video” filter finds nothing. Allow videos in Settings → Apps → LiangQing → Permissions and come back — this page will re-check automatically.</string>
+    <string name="scope_videos_blocked">Photos &amp; videos access does not include the video permission, so the “Video” filter finds nothing. Allow videos in Settings → Apps → %1$s → Permissions and come back — this page will re-check automatically.</string>
 
     <!-- NAS scan entry -->
     <string name="scope_nas_scanning">Scanning NAS…</string>

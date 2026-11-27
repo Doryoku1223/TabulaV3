@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- task: i18n-support 支持开发者页（SupportScreen）与隐私政策页（PrivacyPolicyScreen）文案 -->
+<!-- task: brand-unify 品牌名统一：Tabula → 两清（本应用自称），上游归属文案不在此文件 -->
 <resources>
 
     <!-- ==================== 支持开发者页 SupportScreen ==================== -->
@@ -7,14 +8,14 @@
     <!-- 顶栏 / 感谢语卡片 -->
     <string name="support_title">支持开发者</string>
     <string name="support_thanks_title">感谢您的支持！</string>
-    <string name="support_thanks_body">您的支持是我持续开发的动力，每一份鼓励都让 Tabula 变得更好。</string>
+    <string name="support_thanks_body">您的支持是我持续开发的动力，每一份鼓励都让两清变得更好。</string>
 
     <!-- 作者寄语 -->
     <string name="support_letter_title">💌 作者寄语</string>
-    <string name="support_letter_p1">Tabula 的诞生源于一个简单的想法：在这个照片泛滥的时代，做一款纯粹、好用的相册整理工具，帮大家留住珍贵的回忆。</string>
-    <string name="support_letter_p2">令我受宠若惊的是，Tabula 至今已获得了超过 30,000 次浏览，见证了 500 多位用户的下载安装，以及 600 多份点赞与收藏。每一份数据的增长，都让我真切感受到 Tabula 正在帮助到更多的人。</string>
+    <string name="support_letter_p1">两清的诞生源于一个简单的想法：在这个照片泛滥的时代，做一款纯粹、好用的相册整理工具，帮大家留住珍贵的回忆。</string>
+    <string name="support_letter_p2">令我受宠若惊的是，两清至今已获得了超过 30,000 次浏览，见证了 500 多位用户的下载安装，以及 600 多份点赞与收藏。每一份数据的增长，都让我真切感受到两清正在帮助到更多的人。</string>
     <string name="support_letter_p3">作为独立开发者，我承诺这款软件永远不会走向订阅制或买断制，它将始终免费开放给每一位热爱生活的朋友。</string>
-    <string name="support_letter_p4">你们的每一次使用和反馈，都是我坚持打磨细节的动力。如果 Tabula 曾让你感到一丝便利，欢迎通过打赏支持我的后续开发，让这份美好持续迭代！</string>
+    <string name="support_letter_p4">你们的每一次使用和反馈，都是我坚持打磨细节的动力。如果两清曾让你感到一丝便利，欢迎通过打赏支持我的后续开发，让这份美好持续迭代！</string>
 
     <!-- 打赏二维码 -->
     <string name="support_donate_title">☕ 如果觉得有帮助，欢迎打赏</string>
@@ -27,9 +28,9 @@
 
     <!-- 感谢名单（整串加引号：保留用户名之间的双空格，避免 aapt 折叠空白） -->
     <string name="support_credits_title">🙏 感谢名单</string>
-    <string name="support_credits_intro">感谢以下用户对 Tabula 的支持与贡献：</string>
+    <string name="support_credits_intro">感谢以下用户对两清的支持与贡献：</string>
     <string name="support_credits_names">"@Summer_233  @WIdei  @柴郡  @k  @辰小筱  @Orion  @**豪  @**藩"</string>
-    <string name="support_credits_footer">无论是提交建议还是长期支持 Tabula 的用户，都会被记录在此，以表感谢！</string>
+    <string name="support_credits_footer">无论是提交建议还是长期支持两清的用户，都会被记录在此，以表感谢！</string>
 
     <!-- ==================== 隐私政策页 PrivacyPolicyScreen ==================== -->
 
@@ -39,7 +40,7 @@
 
     <!-- 概述 -->
     <string name="privacy_section_overview">概述</string>
-    <string name="privacy_overview_body">Tabula（以下简称\"本应用\"）是一款完全离线运行的相册管理应用。我们高度重视您的隐私保护，本隐私政策旨在向您说明本应用如何处理您的数据。\n\n简而言之：您的所有数据都仅存储在您的设备本地，我们不会收集、上传或分享您的任何个人信息。</string>
+    <string name="privacy_overview_body">两清（以下简称\"本应用\"）是一款完全离线运行的相册管理应用。我们高度重视您的隐私保护，本隐私政策旨在向您说明本应用如何处理您的数据。\n\n简而言之：您的所有数据都仅存储在您的设备本地，我们不会收集、上传或分享您的任何个人信息。</string>
 
     <!-- 数据收集 -->
     <string name="privacy_section_data_collection">数据收集</string>
@@ -78,6 +79,6 @@
     <string name="privacy_contact_body">如果您对本隐私政策有任何疑问或建议，欢迎通过应用内的\"支持与反馈\"功能与我们联系。</string>
 
     <!-- 底部声明 -->
-    <string name="privacy_footer">感谢您选择 Tabula。我们承诺始终尊重并保护您的隐私。</string>
+    <string name="privacy_footer">感谢您选择两清。我们承诺始终尊重并保护您的隐私。</string>
 
 </resources>

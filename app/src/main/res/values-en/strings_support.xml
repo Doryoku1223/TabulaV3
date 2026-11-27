@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- task: i18n-support Support screen (SupportScreen) and privacy policy screen (PrivacyPolicyScreen) -->
+<!-- task: brand-unify brand unify: Tabula -> Cull (self-reference); upstream attribution strings are in strings_about.xml and left untouched -->
 <resources>
 
     <!-- ==================== Support screen SupportScreen ==================== -->
@@ -7,14 +8,14 @@
     <!-- Top bar / thank-you card -->
     <string name="support_title">Support the Developer</string>
     <string name="support_thanks_title">Thank you for your support!</string>
-    <string name="support_thanks_body">Your support is what keeps me developing, and every bit of encouragement makes Tabula better.</string>
+    <string name="support_thanks_body">Your support is what keeps me developing, and every bit of encouragement makes Cull better.</string>
 
     <!-- A note from the author -->
     <string name="support_letter_title">💌 A note from the author</string>
-    <string name="support_letter_p1">Tabula began with a simple idea: in an age of photo overload, build a pure, easy-to-use photo organizing tool that helps people keep their precious memories.</string>
-    <string name="support_letter_p2">What humbles me is that Tabula has now been viewed more than 30,000 times, with over 500 downloads and installs and more than 600 likes and favorites. Every one of those numbers shows me that Tabula is truly helping more people.</string>
+    <string name="support_letter_p1">Cull began with a simple idea: in an age of photo overload, build a pure, easy-to-use photo organizing tool that helps people keep their precious memories.</string>
+    <string name="support_letter_p2">What humbles me is that Cull has now been viewed more than 30,000 times, with over 500 downloads and installs and more than 600 likes and favorites. Every one of those numbers shows me that Cull is truly helping more people.</string>
     <string name="support_letter_p3">As an independent developer, I promise this app will never move to a subscription or a paid-license model. It will always be free and open to everyone who loves life.</string>
-    <string name="support_letter_p4">Every time you use it and every piece of feedback you send is what keeps me polishing the details. If Tabula has ever made things a little easier for you, you are welcome to support my ongoing development with a tip so this work can keep improving!</string>
+    <string name="support_letter_p4">Every time you use it and every piece of feedback you send is what keeps me polishing the details. If Cull has ever made things a little easier for you, you are welcome to support my ongoing development with a tip so this work can keep improving!</string>
 
     <!-- Tip QR codes -->
     <string name="support_donate_title">☕ If you find this helpful, a tip is welcome</string>
@@ -27,9 +28,9 @@
 
     <!-- Credits (quoted as a whole to preserve the double spaces between names) -->
     <string name="support_credits_title">🙏 Thanks</string>
-    <string name="support_credits_intro">Thanks to the following users for supporting and contributing to Tabula:</string>
+    <string name="support_credits_intro">Thanks to the following users for supporting and contributing to Cull:</string>
     <string name="support_credits_names">"@Summer_233  @WIdei  @柴郡  @k  @辰小筱  @Orion  @**豪  @**藩"</string>
-    <string name="support_credits_footer">Whether you have submitted suggestions or supported Tabula over the long term, you will be recorded here in thanks!</string>
+    <string name="support_credits_footer">Whether you have submitted suggestions or supported Cull over the long term, you will be recorded here in thanks!</string>
 
     <!-- ==================== Privacy policy screen PrivacyPolicyScreen ==================== -->
 
@@ -39,7 +40,7 @@
 
     <!-- Overview -->
     <string name="privacy_section_overview">Overview</string>
-    <string name="privacy_overview_body">Tabula (hereinafter “this app”) is a photo management app that runs entirely offline. We take your privacy very seriously, and this privacy policy explains how this app handles your data.\n\nIn short: all of your data is stored only locally on your device. We do not collect, upload or share any of your personal information.</string>
+    <string name="privacy_overview_body">Cull (hereinafter “this app”) is a photo management app that runs entirely offline. We take your privacy very seriously, and this privacy policy explains how this app handles your data.\n\nIn short: all of your data is stored only locally on your device. We do not collect, upload or share any of your personal information.</string>
 
     <!-- Data collection -->
     <string name="privacy_section_data_collection">Data collection</string>
@@ -78,6 +79,6 @@
     <string name="privacy_contact_body">If you have any questions or suggestions about this privacy policy, you are welcome to contact us through the “Support &amp; Feedback” feature in the app.</string>
 
     <!-- Footer notice -->
-    <string name="privacy_footer">Thank you for choosing Tabula. We are committed to always respecting and protecting your privacy.</string>
+    <string name="privacy_footer">Thank you for choosing Cull. We are committed to always respecting and protecting your privacy.</string>
 
 </resources>

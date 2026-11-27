@@ -57,4 +57,4 @@ com/tabula/v3/ui/screens/SettingsRowEnv.kt 117
 com/tabula/v3/ui/screens/StatisticsScreen.kt 1
 com/tabula/v3/ui/screens/WidgetGuideBottomSheet.kt 14
 com/tabula/v3/ui/util/AlbumCountLabel.kt 6
-com/tabula/v3/ui/util/LqDateFormat.kt 2
+com/tabula/v3/ui/util/LqDateFormat.kt 1

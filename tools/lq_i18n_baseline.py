@@ -14,6 +14,23 @@
 
 统计口径：字符串字面量里含 CJK 字符。**注释、KDoc、日志格式串也算**（日志不该进 strings.xml，
 但统计它们能让基线更保守 —— 误报比漏报安全）。
+
+## 三个数字（别再只看 literals）
+
+`literals` 是「全仓还剩多少中文字面量」，不是「还要迁多少」。其中相当一部分**根本不该进
+strings.xml**（contains/startsWith 判据、NAS 服务端路径、Log/error/require 开发者消息、
+必须走 locale 格式器的日期模式串）。`docs/i18n-locked.txt` 按文件登记这些处数，本脚本扣掉后
+才输出：
+
+    files=56  literals=391
+    locked=301  (D 判据/路径 209 + E 开发者消息 75 + F 日期格式 17)
+    migratable=90   ← 这个才是真债
+
+（r911 起点是 392 / 303 / 89；本轮把 `LqDateFormat` 的「yyyy年M月d日」换成
+`ofLocalizedDate(MEDIUM)`，literals -1、F -2，剩下的「时间未知」转入 migratable ⇒ 90。）
+
+**漂移检测**：某文件的实际处数 ≠ 登记处数就报警并退出 1。白名单过期时这两个数字必然
+失真（可能把 303 里的某几条又算成债，也可能反过来把真债藏进 locked），所以宁可红。
 """
 import argparse
 import pathlib
@@ -76,6 +93,9 @@ def strip_comments(src: str) -> str:
 CJK = re.compile(r'"([^"\\\n]*[\u4e00-\u9fff][^"\\\n]*)"')
 ROOT = pathlib.Path("app/src/main/java")
 BASELINE = pathlib.Path("docs/i18n-baseline.txt")
+LOCKED = pathlib.Path("docs/i18n-locked.txt")
+LOCK_LINE = re.compile(r"^(?P<path>[^:#\s][^:]*):(?P<n>\d+)\s*(?:#.*)?$")
+LOCK_SECTION = re.compile(r"^#\s*@@\s*(?P<cls>[A-Za-z]+)\s*(?P<name>.*)$")
 
 
 def scan() -> dict[str, int]:
@@ -85,6 +105,77 @@ def scan() -> dict[str, int]:
         if n:
             out[str(p.relative_to(ROOT)).replace("\\", "/")] = n
     return out
+
+
+def load_locked() -> tuple[dict[str, int], dict[str, tuple[str, int]]]:
+    """
+    读 docs/i18n-locked.txt，返回：
+      per_file: 路径 -> 登记处数（同一文件若在多个分区出现会累加，便于整文件比对）
+      classes:  分区名 -> (说明, 处数)
+    """
+    per_file: dict[str, int] = {}
+    classes: dict[str, tuple[str, int]] = {}
+    if not LOCKED.is_file():
+        return per_file, classes
+    cls: str | None = None
+    for raw in LOCKED.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith("#"):
+            m = LOCK_SECTION.match(line)
+            if m:
+                cls = m.group("cls")
+                classes.setdefault(cls, (m.group("name").strip(), 0))
+            continue
+        m = LOCK_LINE.match(line)
+        if not m:
+            print(f"[lock] 无法解析的行：{raw}", file=sys.stderr)
+            continue
+        path, n = m.group("path").strip(), int(m.group("n"))
+        per_file[path] = per_file.get(path, 0) + n
+        if cls is not None:
+            name, total_n = classes[cls]
+            classes[cls] = (name, total_n + n)
+    return per_file, classes
+
+
+def report_locked(cur: dict[str, int]) -> int:
+    """打印 locked / migratable，返回漂移条数。"""
+    locked, classes = load_locked()
+    total = sum(cur.values())
+    locked_total = sum(locked.values())
+
+    print(f"files={len(cur)} literals={total}")
+    if not locked:
+        print("locked=0  (缺 docs/i18n-locked.txt —— migratable 会把判据/日志全算成债)")
+    else:
+        parts = [f"{c} {name} {n}" for c, (name, n) in sorted(classes.items())]
+        print(f"locked={locked_total}  (" + " + ".join(parts) + ")")
+    if locked_total > total:
+        print(f"  !! 锁定 {locked_total} > 实际 {total}：白名单必然过期")
+    print(f"migratable={total - locked_total}   ← 这个才是真债")
+
+    # 漂移检测：整文件比对。少 => 登记了已经不存在的处数（迁走了 / 文件拆分）；
+    # 多 => 锁定的文件里又写进了中文字面量（新判据？新日志？都该人工看一眼）。
+    drifted = []
+    for path, want in sorted(locked.items()):
+        got = cur.get(path, 0)
+        if got != want:
+            drifted.append((path, want, got))
+    zeroed = [path for path, _want, got in drifted if got == 0]
+    if drifted:
+        print(f"\n[drift] 白名单过期 {len(drifted)} 个文件（实际处数 ≠ 登记处数）：")
+        for path, want, got in drifted:
+            if got == 0:
+                print(f"  {path}: 登记 {want} -> 实际 0（已迁走或文件已拆分/改名）")
+            else:
+                mark = "少了" if got < want else "多了"
+                print(f"  {path}: 登记 {want} -> 实际 {got}（{mark} {abs(got - want)}）")
+        print("  → 改 docs/i18n-locked.txt（或确认真债又长了），不要改基线来消警")
+        print(f"  → migratable={total - locked_total} 在漂移修好前不可信"
+              f"（其中 {len(zeroed)} 个文件已归零）")
+    return len(drifted)
 
 
 def load() -> dict[str, int]:
@@ -108,8 +199,7 @@ def main() -> int:
     args = ap.parse_args()
 
     cur = scan()
-    total = sum(cur.values())
-    print(f"files={len(cur)} literals={total}")
+    drift = report_locked(cur)
 
     if not args.write:
         base = load()
@@ -123,7 +213,7 @@ def main() -> int:
             print("超出基线的文件:")
             for k, (b, v) in sorted(grown.items()):
                 print(f"  {b} -> {v}  {k}")
-        return 0 if not (new_files or grown) else 1
+        return 0 if not (new_files or grown or drift) else 1
 
     base = load()
     if args.file:

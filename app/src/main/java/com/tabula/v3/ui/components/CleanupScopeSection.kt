@@ -225,7 +225,8 @@ internal fun CleanupScopeSection(
             // 「视频」筛不出东西有两种原因：库里确实没有，或者压根没给视频权限。
             // 后者从界面上完全看不出来（MediaStore 只是安静地返回 0 行），必须写明。
             Text(
-                text = stringResource(R.string.scope_videos_blocked),
+                // task: brand-unify 品牌名走 app_name，避免改名后提示里写的应用名与系统里对不上
+                text = stringResource(R.string.scope_videos_blocked, stringResource(R.string.app_name)),
                 color = secondaryTextColor,
                 fontSize = LqFont.Caption,
                 modifier = Modifier.padding(top = 10.dp)

@@ -1442,6 +1442,9 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             proposal.backlog.nasOnly.map { it.identity.key }.toSet()
         }
         lastCleanSelection = selectedNasIdentities
+        // task: state-residue —— 取消后要落回「取消前那一页」（保留 Planned/Executed 语义），
+        // 先把这一页记下来；下面 updateState 会把 state 换成 Scanning(CLEANUP)。
+        val stateBeforeClean = state
         updateState(SyncUiState.Scanning(SyncPhase.CLEANUP))
         // r524（⑦批量进度+取消）：批量隔离上千项耗时以分钟计——存 Job 供「取消」按钮，
         // 进度逐条上报（已处理/总数），已兑现身份的 key 由 executor 构造注入的
@@ -1471,6 +1474,22 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                         cleanPhase = false
                         if (cleanCompletedKeys.isNotEmpty()) {
                             applyPartialClean(proposal, cleanCompletedKeys.toSet())
+                            // task: state-residue —— 以前只清进度三件套、state 仍停在
+                            // Scanning(CLEANUP)：再点「批量隔离」会被「正在扫描」拒掉，
+                            // awaitScanSettled() 也会一直等。这里落回取消前那一页，
+                            // 清单已由 applyPartialClean 收敛到真实剩量。
+                            val moved = cleanCompletedKeys.toSet()
+                            updateState(
+                                cancelledCleanTerminalState(
+                                    previous = stateBeforeClean,
+                                    remaining = proposed?.backlog
+                                        ?: proposal.backlog.hidingQuarantinedNas(moved),
+                                    cancelMessage = ui(
+                                        R.string.nasx_clean_cancelled_done,
+                                        moved.size
+                                    )
+                                )
+                            )
                         } else {
                             updateState(failedState(ui(R.string.nasx_clean_cancelled_none)))
                         }

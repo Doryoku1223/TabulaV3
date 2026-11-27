@@ -10,6 +10,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.ViewCompat
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalDensity
 
 /**
  * r783（用户报障「备用机屏幕小，界面打挤，尤其牌堆顶部」+ 追加「其他页面也要做窄屏自适应，
@@ -45,7 +50,10 @@ object LqResponsive {
     /** 宽屏正文最大宽度：再宽就不好读了。 */
     const val WIDE_CONTENT_MAX_DP = 640
 
-    /** 牌堆底部「卡片 / 图库」胶囊的底部内边距（手机档）。r280 定稿值，改动即用户可见。 */
+    /**
+     * 底部浮层（牌堆切换器 / 各页筛选 Dock）的底部内边距。
+     * r280 定稿值，改动即用户可见：手机档恒用它，宽屏档把它当下限。
+     */
     const val DECK_TOGGLE_BOTTOM_PADDING_DP = 24
 
     /** 宽屏档胶囊与无障碍可见区下缘之间还留的余量（像素取整 / 圆角裁切用）。 */
@@ -173,7 +181,8 @@ object LqResponsive {
         if (widthClass() == LqWidthClass.EXPANDED) 520.dp else null
 
     /**
-     * 牌堆底部「卡片 / 图库」胶囊的底部内边距（task: a11y-720dp）。
+     * **所有**底部悬浮胶囊（牌堆「卡片 / 图库」切换器、相册/图集/搜索/重复项的筛选 Dock）
+     * 的底部内边距（task: a11y-dock，原名 `deckToggleBottomPadding` —— 它本来就是通用的）。
      *
      * 手机档（COMPACT / REGULAR）**原样 24dp** —— 320 / 360 / 432dp 上是已验收的视觉，一个 dp 都不许动。
      *
@@ -186,38 +195,69 @@ object LqResponsive {
      * 整枚胶囊就落到可见区外，uiautomator / TalkBack 读到 `[0,0][0,0]`
      * —— 视觉正常、手指也点得动，只有无障碍树是塌的。抬到「状态栏高度」正好把它放回可见区内。
      *
-     * 纯函数，便于单测；调用点请用无参重载（自己算会跟 [deckToggleClearance] 的口径漂开）。
+     * 纯函数，便于单测；调用点请用无参重载（自己算会跟 [deckToggleClearance] 的口径漂开，
+     * 也会漏掉 [LocalStatusBarTopDp] 的注入值）。
      */
-    fun deckToggleBottomPadding(widthDp: Int, statusBarTop: Dp): Dp =
+    fun bottomDockBottomPadding(widthDp: Int, statusBarTop: Dp): Dp =
         if (of(widthDp) == LqWidthClass.EXPANDED) {
-            // max 兜底：状态栏 inset 若被上层 consume 掉（读到 0），不能把胶囊反而压到 8dp。
+            // max 兜底：状态栏高度若被上层 consume 掉或未注入（读到 0），不能把胶囊反而压到 8dp。
             maxOf(DECK_TOGGLE_BOTTOM_PADDING_DP.dp, statusBarTop + DECK_TOGGLE_A11Y_GAP_DP.dp)
         } else {
             DECK_TOGGLE_BOTTOM_PADDING_DP.dp
         }
 
-    /** [deckToggleBottomPadding] 的取数版本：宽度与状态栏高度现取。 */
+    /**
+     * [bottomDockBottomPadding] 的取数版本：宽度现取，状态栏高度取根作用域注入的
+     * [LocalStatusBarTopDp]。
+     *
+     * 为什么读 CompositionLocal 而不是 `WindowInsets.statusBars`：4/5 处浮层在已
+     * `statusBarsPadding()` 的子树里，inset 被 consume ⇒ 读出来恒 0 ⇒ 宽屏档静默退化成 24dp。
+     * 只在**未注入**时才退回直接读 inset（那是改造前的口径，最坏也只等于旧值）；
+     * 这样手机档不可能被改到，也不会在拿不到真值时反而把胶囊压到 8dp。
+     */
     @Composable
-    fun deckToggleBottomPadding(): Dp = deckToggleBottomPadding(
-        LocalConfiguration.current.screenWidthDp,
-        WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    )
+    fun bottomDockBottomPadding(): Dp =
+        bottomDockBottomPadding(LocalConfiguration.current.screenWidthDp, rootStatusBarTopDp())
 
     /**
-     * 底部内容要给胶囊让出的总高（NAS 牌堆 `bottom = ...`）。
+     * 窗口级状态栏高度。
+     *
+     * 为什么不用 `WindowInsets.statusBars`：4/5 处浮层在已 `statusBarsPadding()` 的子树里，
+     * Compose 的 inset 会被 consume ⇒ 子树里读出来恒 0 ⇒ 宽屏档静默退化成 24dp（一行不动、也不报错）。
+     *
+     * 为什么不用 CompositionLocal 把它从根作用域带下来：能做，但 detekt 的
+     * `CompositionLocalCreation` 会拦（且实测成员级/文件级 @Suppress 都不认），
+     * 为了一个只读的系统值在全局新增一个隐式依赖、还要在多处 provide，代价大于收益。
+     *
+     * `ViewCompat.getRootWindowInsets` 读的是**窗口**的 insets，不经过 Compose 的消费链，
+     * 所以在任何子树深度都拿到真值。它反映的是窗口当前状态，不是"被谁 padding 过"。
+     */
+    @Composable
+    private fun rootStatusBarTopDp(): Dp {
+        val view = LocalView.current
+        val density = LocalDensity.current
+        val insets = ViewCompat.getRootWindowInsets(view)
+        return with(density) {
+            (insets?.getInsets(WindowInsetsCompat.Type.statusBars())?.top ?: 0).toDp()
+        }
+    }
+
+    /**
+     * 底部内容要给**牌堆胶囊**让出的总高（NAS 牌堆 `bottom = ...`）。
      * 手机档 = 24 + 44 + 24 = **92dp**（与 r657 定稿逐位相同）；宽屏档跟着胶囊一起抬，
      * 否则抬起来的胶囊会压住「N 张待整理」计数。
+     *
+     * 保留原名：这里的 68dp（44 胶囊 + 24 间隔）是牌堆计数条专有语义，
+     * 与通用的 [bottomDockBottomPadding] 不是一回事，不能合并。
      */
     fun deckToggleClearance(widthDp: Int, statusBarTop: Dp): Dp =
-        deckToggleBottomPadding(widthDp, statusBarTop) +
+        bottomDockBottomPadding(widthDp, statusBarTop) +
             (DECK_TOGGLE_HEIGHT_DP + DECK_TOGGLE_COUNTER_GAP_DP).dp
 
-    /** [deckToggleClearance] 的取数版本。 */
+    /** [deckToggleClearance] 的取数版本：= 抬升后的胶囊内边距 + 68dp（同一份口径，不重复取 inset）。 */
     @Composable
-    fun deckToggleClearance(): Dp = deckToggleClearance(
-        LocalConfiguration.current.screenWidthDp,
-        WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    )
+    fun deckToggleClearance(): Dp =
+        bottomDockBottomPadding() + (DECK_TOGGLE_HEIGHT_DP + DECK_TOGGLE_COUNTER_GAP_DP).dp
 
     /**
      * 图库首页（图集瓦片）列数（r784）。

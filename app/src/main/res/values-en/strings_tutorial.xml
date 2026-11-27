@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Tutorial screen (TutorialScreen) -->
+<!-- task: brand-unify brand unify: Tabula -> Cull -->
 <resources>
     <!-- Screen chrome -->
     <string name="tutorial_title">Tutorial</string>
@@ -56,7 +57,7 @@
 
     <!-- Settings -->
     <string name="tutorial_settings_title">Personalization</string>
-    <string name="tutorial_settings_subtitle">Make Tabula your own</string>
+    <string name="tutorial_settings_subtitle">Make Cull your own</string>
     <string name="tutorial_settings_enter_title">Open Settings</string>
     <string name="tutorial_settings_enter_desc">Tap the settings icon in the top-right corner</string>
     <string name="tutorial_settings_display_title">Display Settings</string>

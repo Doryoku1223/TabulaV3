@@ -1,0 +1,56 @@
+# i18n 锁定清单
+#
+# 用途：把「不该靠迁 strings.xml 解决」的中文字面量从基线里扣掉，让
+# tools/lq_i18n_baseline.py 报出真正的待迁量：
+#
+#   files / literals  全仓中文字面量（含判据、开发者消息、格式串）
+#   locked            本文件登记的总数
+#   migratable        literals - locked   ← 这个才是要迁的债
+#
+# 行格式：<相对 app/src/main/java 的路径>:<处数>   # 原因
+# 分区标记：# @@ <D|E|F> <说明>
+#
+# 口径（重要，别按自己的想法改）：
+#  1. **整文件锁定**。同一文件里既有该锁的、又有该迁的（例如 AlbumManager 的 6 条用户文案
+#     + 2 条 @Deprecated 说明、SystemTrashCheck 的 2 条判据 + 18 条自检报文），一律不锁、
+#     整份算作可迁 —— 宁可高估债，也不做部分锁：部分锁会让「实际处数 ≠ 登记处数」的漂移
+#     检测失去意义（迁掉一条可迁的也会误报白名单过期）。
+#  2. 「锁定」= 不通过迁 strings.xml 清零，不是「永远不许动」：
+#     D 类要等产品决定（英文搜索别名 / 品牌名），F 类要换成 locale 格式器。
+#  3. 某文件实际处数 ≠ 登记处数 ⇒ 脚本报「白名单过期」并退出 1。代码变了就来改这里，
+#     不要去改基线（docs/i18n-baseline.txt 是「只减不增」的护栏，锁定清单是它的口径补充）。
+
+# @@ D 判据耦合/NAS路径
+com/tabula/v3/ui/screens/SettingsRowEnv.kt:117  # 搜索别名表：SettingsRowSpec 第二参 + matching() 分组别名，contains 匹配用户输入；迁成资源后中文环境按别名搜不到（英文别名要不要补是产品决定）
+com/liangqing/photos/vision/VisionQueryMap.kt:61  # 中文搜索词 → ML Kit 英文标签展开表（"海" → sea/ocean），查询输入侧的词典；翻了检索就废
+com/liangqing/photos/trash/SystemTrashCheck.kt:20  # 2 处 "照片"/"视频" 兼作 MediaStore 分类判据（kind == "照片"），整文件另有 18 条自检报文；判据拆不出来 ⇒ 整份锁定
+com/liangqing/photos/ui/NasReceiptPolicy.kt:4  # startsWith("已撤销")/contains("移入隔离区") 决定回执类型与撤销胶囊停留时长；迁了英文环境全退化成默认值，且没有任何测试会红
+com/tabula/v3/data/model/MediaClassification.kt:3  # 截图/全景的路径提示词（"截屏"/"截图"/"全景"），contains 判据
+com/tabula/v3/data/media/MediaFeatureScanner.kt:2  # 录屏路径提示词（"屏幕录制"/"录屏"），contains 判据
+com/liangqing/photos/app/NasPreferences.kt:2  # NAS 默认目录名，要真去服务端找的路径；翻译 = 去找一个不存在的目录
+
+# @@ E 开发者消息
+com/tabula/v3/data/repository/CardPlaceResolver.kt:34  # 「为什么没有地点」的诊断面板正文（EXIF 各阶段），只进信息面板/崩溃导出；其中 4 处净噪声来自 KDoc 里的引号被扫描器误计（状态机对 ${...} 内嵌套引号的已知误差）
+com/tabula/v3/ui/screens/WidgetGuideBottomSheet.kt:14  # 14 条 Log.d/w/e（桌面小组件 pin 流程）
+com/tabula/v3/data/preferences/AppPreferences.kt:5  # 5 条 Log.w：偏好读取失败回默认
+com/liangqing/photos/app/CrashLog.kt:4  # 看门狗去重标记 + 崩溃日志正文
+com/liangqing/photos/vision/VisionIndexer.kt:3  # 3 条 Log.i/w（标签清理/失败）
+com/liangqing/photos/ocr/OcrIndexer.kt:3  # 3 条 Log.i/w（OCR 索引清理/失败）
+com/liangqing/photos/nas/NasScanner.kt:2  # DirListing.Failed 诊断串（单目录超时 / 缺 getcontentlength）
+com/tabula/v3/data/repository/RecycleBinManager.kt:2  # Log.w 回收站记账读写失败
+com/tabula/v3/di/PreloadingManager.kt:2  # Log.d/w 预加载
+com/tabula/v3/ui/screens/PlaceIndexBuilder.kt:2  # Log.i/w 坐标缓存读写
+com/tabula/v3/ui/components/MotionPhotoPlayer.kt:1  # logTiming 诊断串
+com/liangqing/photos/nas/MultiStatusParser.kt:1  # IllegalStateException 诊断（PROPFIND 响应被截断）
+com/tabula/v3/ui/screens/RecycleClearSummary.kt:1  # require() 断言（maxLines 至少为 1）
+com/tabula/v3/ui/screens/StatisticsScreen.kt:1  # error() 断言（openOutputStream 返回 null）
+
+# @@ F 日期格式串
+com/tabula/v3/ui/screens/GalleryGrouping.kt:8  # "%d年%d月"/"%d年" 模式串 + 未知时间/未知地点/（无路径）；日期必须走 locale 格式器，真文案待结构改造
+com/liangqing/photos/ui/CollectionViewInfo.kt:2  # "文件日期 " + "${year}年${month}月"
+com/tabula/v3/ui/components/MonthTimelinePolicy.kt:2  # "${month}月" / "${year}年${month}月"
+com/tabula/v3/ui/screens/NasSyncNote.kt:2  # "上次扫描 $hm" / "上次扫描 "（跨天时拼日期）
+com/liangqing/photos/nas/NasSchedulePolicy.kt:2  # "全天" / "每 $hours 小时"
+com/tabula/v3/data/model/TimePeriod.kt:1  # "${year}年${month}月"
+# LqDateFormat.kt 原有 2 处：「yyyy年M月d日」模式串已换成 ofLocalizedDate(MEDIUM)（r911），
+# 剩的「时间未知」是真 UI 文案（缺 Context，属结构改造）⇒ 移出锁定，计入 migratable。

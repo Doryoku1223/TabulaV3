@@ -525,6 +525,11 @@ fun CollectionScreen(
     val railNavBarHeight = with(LocalDensity.current) {
         androidx.compose.foundation.layout.WindowInsets.navigationBars.getBottom(this).toDp()
     }
+    // task: a11y-dock —— 宽屏档（≥600dp）筛选胶囊会被抬到「状态栏高 + 8dp」，
+    // 右侧时间轴的端点要跟宫格底部预留一起抬（手机档 dockExtra = 0dp，逐像素不变）。
+    // 宫格/列表本身的底部预留由 MediaBrowser 内部读同一个 token 处理。
+    val dockBottomPadding = com.tabula.v3.ui.components.LqResponsive.bottomDockBottomPadding()
+    val dockExtra = dockBottomPadding - 24.dp
     // r303：右缘滚动条跟着页面滚（与手机图集页同一口径，用 ScrollbarProgress 算进度）。
     val railProgress by remember(local.mode) {
         derivedStateOf {
@@ -776,7 +781,9 @@ fun CollectionScreen(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .navigationBarsPadding()
-                            .padding(bottom = 24.dp)  // r280：与首页「卡片/图库」胶囊同一放置（navigationBarsPadding+24）
+                            // task: a11y-dock —— 手机档仍是 24dp；宽屏档抬到「状态栏高 + 8dp」
+                            // （a11y 根节点少算一条状态栏，胶囊贴 24dp 时会整块落到可见区外）。
+                            .padding(bottom = dockBottomPadding)
                     )
                 }
 
@@ -821,7 +828,8 @@ fun CollectionScreen(
                                 // 「端点=拇指中心」语义，frac=0/1 时拇指中心正好落在第一行/
                                 // 最后一行照片中线；底部让出导航栏 + 筛选 Dock。
                                 top = railHalfRow,
-                                bottom = railNavBarHeight + 64.dp + railHalfRow
+                                // task: a11y-dock —— 与胶囊同步抬升（手机档 dockExtra = 0dp，端点不动）。
+                                bottom = railNavBarHeight + 64.dp + dockExtra + railHalfRow
                             )
                     )
                 }
