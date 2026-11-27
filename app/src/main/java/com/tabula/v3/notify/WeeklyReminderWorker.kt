@@ -8,6 +8,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.liangqing.photos.hash.HashBackfillNotifier
 import com.liangqing.photos.nas.NasNotifier
+import com.tabula.v3.R
 import com.tabula.v3.data.cache.ImageHashCache
 import com.tabula.v3.data.preferences.AppPreferences
 import com.tabula.v3.data.repository.LocalImageRepository
@@ -101,11 +102,16 @@ object WeeklyReminderNotifier {
     fun notify(context: Context, groupCount: Int) {
         if (!NasNotifier.canNotify(context)) return
         HashBackfillNotifier.ensureChannel(context)
-        val count = if (groupCount > 0) "$groupCount 组" else "一些"
-        val body = "发现 $count 疑似重复照片。打开 App 的「重复照片清理」可以整理并释放空间。"
+        // task: i18n-tail-2
+        val count = if (groupCount > 0) {
+            context.getString(R.string.wkr_group_count, groupCount)
+        } else {
+            context.getString(R.string.wkr_some_groups)
+        }
+        val body = context.getString(R.string.wkr_body, count)
         val builder = androidx.core.app.NotificationCompat.Builder(context, HashBackfillNotifier.CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("本周重复照片提醒")
+            .setContentTitle(context.getString(R.string.wkr_title))
             .setContentText(body)
             .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(NotificationLauncher.openApp(context))

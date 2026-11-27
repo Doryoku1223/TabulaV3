@@ -70,3 +70,68 @@ sealed interface NasActionOutcome {
         override val keys: Set<String> = emptySet()
     }
 }
+
+// task: split-nassync-helpers —— 以下 UI 状态载体从 NasSyncViewModel 原位搬出，字段与默认值一字未改。
+
+/**
+ * r690（用户拍板）：牌堆上滑隔离的撤销窗口——记录最近一次「原路径→隔离路径」的 MOVE。
+ * 撤销 = 反向 MOVE（隔离区 → 原位），不重扫、不动当前牌堆；下一次扫描自然恢复清单。
+ * null = 没有待撤销的隔离（或已撤销/已过期）。
+ */
+data class LastNasQuarantine(val originPath: String, val quarantinePath: String)
+
+/** 内容校验进度与结论计数。**分组按单份字节数做键**（快照分组本就按 size 唯一）。 */
+data class DupVerifyState(
+    val running: Boolean = false,
+    val done: Int = 0,
+    val total: Int = 0,
+    val same: Int = 0,
+    val differs: Int = 0,
+    val unknown: Int = 0,
+    val note: String? = null
+)
+
+/** 抽查进度与结论。文献口径与重复页的 r644 校验一致：抽样一致 / 内容不同 / 未知。 */
+data class AlignmentAuditUi(
+    val running: Boolean = false,
+    val done: Int = 0,
+    val total: Int = 0,
+    val same: Int = 0,
+    val differs: Int = 0,
+    val unknown: Int = 0,
+    val suspects: List<com.liangqing.photos.sync.AlignmentAudit.Suspect> = emptyList(),
+    val note: String? = null
+)
+
+data class CleanProgress(val done: Int, val total: Int)
+
+/**
+ * 牌堆里对一张 NAS 清单条目做处置。
+ *
+ * 返回值带 `ok`：**界面要据此回滚乐观移除** —— r663 用户报障「上滑了照片，照片还在」
+ * 的根因之一就是处置被拒后界面没有任何还原/反馈。这里把「成功」与「拒绝」分成结构化结果，
+ * 文案仍然由界面直接展示。
+ *
+ * **按来源分派**（见 DeckDisposal）：NAS 独有/大小不同 → 把 NAS 那份移进隔离区；
+ * 手机独有 → 移入系统回收站；隔离区 → **放回原位**（永不做永久删除）。
+ */
+data class DeckDisposeOutcome(val ok: Boolean, val message: String)
+
+/** r487：失效条目核对进度（按父目录 PROPFIND，不是逐文件请求）。 */
+data class PruneProgress(val running: Boolean = false, val done: Int = 0, val total: Int = 0)
+
+/**
+ * r196 内容探针的抽样自检状态。
+ *
+ * 为什么先抽样而不是全量：命名规则判不出的 jpg/jpeg 实测有 18783 项，全量就是 1.8 万次
+ * Range 下载，而收益未知 —— 命中率出来才值得开"浏览到哪测到哪"。
+ * 只读：一个字节都不往 NAS 写。
+ */
+data class TailProbeState(
+    val running: Boolean = false,
+    val done: Int = 0,
+    val total: Int = 0,
+    val hits: Int = 0,
+    val failed: Int = 0,
+    val note: String? = null
+)

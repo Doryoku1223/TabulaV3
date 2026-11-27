@@ -41,10 +41,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.data.model.Album
+import com.tabula.v3.R
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
@@ -102,8 +104,9 @@ fun FixedTagBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 新建按钮 (索引 0)
+            // task: i18n-tail-2
             FixedTagChip(
-                text = "新建",
+                text = stringResource(R.string.album_select_create_desc),
                 isCreateNew = true,
                 onClick = onCreateNewAlbumClick,
                 onPositioned = { coordinates ->
@@ -268,7 +271,7 @@ private fun FixedTagChip(
                     Spacer(modifier = Modifier.width(3.dp))
                     androidx.compose.material3.Icon(
                         imageVector = androidx.compose.material.icons.Icons.Default.Check,
-                        contentDescription = "已在该图集",
+                        contentDescription = stringResource(R.string.album_select_already_in),
                         tint = chipText,
                         modifier = Modifier.size(13.dp)
                     )
@@ -366,7 +369,7 @@ private fun FixedTagChip(
                 Spacer(modifier = Modifier.width(3.dp))
                 Icon(
                     imageVector = Icons.Default.Check,
-                    contentDescription = "已在该图集",
+                    contentDescription = stringResource(R.string.album_select_already_in),
                     tint = chipTextColor,
                     modifier = Modifier.size(13.dp)
                 )

@@ -1,22 +1,13 @@
 package com.tabula.v3.ui.screens
 
-import android.graphics.Bitmap
 import com.tabula.v3.ui.components.imageOrNull
 import com.tabula.v3.ui.components.asViewerItem
 import com.tabula.v3.ui.util.LqSizeFormat
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import com.tabula.v3.ui.components.lqScreenBackground
-import androidx.compose.foundation.clickable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -31,22 +22,16 @@ import com.tabula.v3.ui.components.MonthTimelineRail
 import com.tabula.v3.ui.components.ScrollbarProgress
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
@@ -55,52 +40,27 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.foundation.Image
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.FilterAlt
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DriveFileMove
-import androidx.compose.material.icons.rounded.FileCopy
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.ImmutableList
@@ -110,24 +70,18 @@ import androidx.compose.runtime.LaunchedEffect
 import com.tabula.v3.ui.theme.LqFont
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
@@ -136,12 +90,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import coil.request.CachePolicy
 import coil.request.ImageRequest
-import coil.size.Precision
-import coil.size.Size
 import com.tabula.v3.R
 import com.liangqing.photos.ui.CollectionFilter
 import com.liangqing.photos.ui.CollectionFilters
@@ -152,32 +102,26 @@ import com.liangqing.photos.ui.SelectionBadge
 import com.liangqing.photos.ui.DurationBucket
 import com.liangqing.photos.ui.SizeBucket
 import com.liangqing.photos.ui.TimeBucket
-import com.liangqing.photos.ui.ViewModeToggle
 import com.liangqing.photos.ui.detectPinchToZoom
 import com.liangqing.photos.ui.formatStamp
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.data.model.MediaClassification
 import com.tabula.v3.data.model.MediaFilter
-import com.tabula.v3.data.model.SyncMode
-import com.tabula.v3.di.CoilSetup
 import com.tabula.v3.ui.components.AlbumEditDialog
 import com.tabula.v3.ui.components.ShareIntents
 import com.tabula.v3.ui.components.rememberShareLauncher
 import com.tabula.v3.ui.components.SourceRect
 import com.tabula.v3.ui.components.SwipeableViewerOverlay
 import com.tabula.v3.ui.components.SwipeableViewerState
-import com.tabula.v3.ui.components.VideoTileFrame
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.util.AlbumCountLabel
 import com.tabula.v3.ui.util.StringDragSelectState
 import com.tabula.v3.ui.util.gridDragHandlerString
-import com.tabula.v3.ui.util.gridDragHandlerLongPress
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.util.ItemBounds
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import com.tabula.v3.ui.components.liquidglass.recordBackdrop
-import com.tabula.v3.ui.components.rememberReduceMotion
 import com.tabula.v3.ui.theme.LqColor
 
 /**
@@ -592,7 +536,7 @@ fun AlbumViewScreen(
             albums = albums,
             allImages = allImages,
             title = stringResource(R.string.gallery_classify_picker_title),
-            onAlbumSelected = { targetAlbumId ->
+            onAlbumSelect = { targetAlbumId ->
                 pendingClassifyImage?.let { onCopyToAlbum?.invoke(listOf(it.key), targetAlbumId) }
                 pendingClassifyImage = null
                 showClassifyPicker = false
@@ -1669,7 +1613,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                 } else {
                     stringResource(R.string.gallery_action_move_to_album)
                 },
-                onAlbumSelected = { targetAlbumId ->
+                onAlbumSelect = { targetAlbumId ->
                     // 根据模式执行复制或移动操作
                     if (local.isCopyMode) {
                         p.onCopyToAlbum?.invoke(local.selectedImageIds.toList(), targetAlbumId)
@@ -1710,491 +1654,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
     }
 }
 
-/**
- * 照片网格项
- * 
- * 支持显示 HDR/Live 标识、长按设置封面、多选模式
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun PhotoGridItem(
-    image: ImageFile,
-    // r835：按 ComposeParameterOrder 真修 —— 两个带默认值的开关原来排在无默认值的 onClick 之前
-    //（老债，r833 改这个函数时行号失位暴露）。调用点全命名参数，挪位置零影响。
-    onClick: (SourceRect) -> Unit,
-    showHdrBadge: Boolean = false,
-    showMotionBadge: Boolean = false,
-    onSetCover: (() -> Unit)? = null,
-    isSelectionMode: Boolean = false,
-    isSelected: Boolean = false,
-    onLongPress: () -> Unit = {},
-    onToggleSelect: () -> Unit = {},
-    /** r833（无障碍）：朗读用的序号与总数（0 = 不报位置）。 */
-    ordinal: Int = 0,
-    total: Int = 0
-) {
-    val context = LocalContext.current
-    val imageLoader = remember { CoilSetup.getImageLoader(context) }
-    val coordinatesHolder = remember { AlbumLayoutCoordinatesHolder() }
-    var showCoverMenu by remember { mutableStateOf(false) }
-    
-    // 选中状态的动画
-    val selectionScale by animateFloatAsState(
-        targetValue = if (isSelected) 0.85f else 1f,
-        animationSpec = if (com.tabula.v3.ui.components.rememberReduceMotion()) {
-            androidx.compose.animation.core.snap()
-        } else spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
-        label = "selectionScale"
-    )
-
-    Box(
-        modifier = Modifier
-            .aspectRatio(1f)
-            .padding(2.dp)
-            .scale(selectionScale)
-            .clip(RoundedCornerShape(4.dp))
-            .onGloballyPositioned { coordinates ->
-                coordinatesHolder.value = coordinates
-            }
-            // r833（无障碍）：宫格原来只有图片、没有可读文案，TalkBack 只能念「按钮」。
-            // 这里补位置朗读（与牌堆同口径：只报位置，不报文件名）；点击/长按语义由 combinedClickable 提供。
-            .semantics(mergeDescendants = true) {
-                // semantics {} 不是 @Composable 作用域，取文案走 context.getString。
-                if (ordinal > 0) {
-                    contentDescription = context.getString(R.string.gallery_tile_position, ordinal, total)
-                }
-            }
-            .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, 
-                onClick = {
-                    if (isSelectionMode) {
-                        // 多选模式下，点击切换选中状态
-                        HapticFeedback.lightTap(context)
-                        onToggleSelect()
-                    } else {
-                        // 普通模式下，点击查看大图
-                        HapticFeedback.lightTap(context)
-                        val rect = coordinatesHolder.value?.takeIf { it.isAttached }?.boundsInRoot()
-                        val sourceRect = if (rect != null) {
-                            SourceRect(
-                                x = rect.left,
-                                y = rect.top,
-                                width = rect.width,
-                                height = rect.height,
-                                cornerRadius = 4f
-                            )
-                        } else {
-                            SourceRect()
-                        }
-                        onClick(sourceRect)
-                    }
-                },
-                onLongClick = {
-                    HapticFeedback.heavyTap(context)
-                    if (!isSelectionMode) {
-                        // 长按进入多选模式
-                        onLongPress()
-                    }
-                    // r339：移除「多选模式长按设封面」分支——r292 起拖选处理器在多选模式
-                    // 消费 down，该分支本就不可达；r334 门控不再吃 down 后它会在拖选
-                    // 起手时误弹封面菜单。多选中的长按现在只属于拖选起手。
-                }
-            )
-    ) {
-        // 使用稳定的缓存键 —— 按 URI：照片与视频两张表的 `_ID` 同号是必然，
-        // 共用一个缓存键会让视频拿到同号照片的缩略图。
-        val cacheKey = remember(image.key) { "album_grid_${image.key}" }
-
-        // 占位符背景色 - 在图片加载前显示，避免空白闪烁
-        val isDarkTheme = LocalIsDarkTheme.current
-        val placeholderColor = LqColor.fillStrong(isDarkTheme)
-
-        // 先绘制占位符背景
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(placeholderColor)
-        )
-
-        if (image.isVideo) {
-            // r193：视频混排 —— 首帧 + 居中播放角标，与系统相册页、回收站共用同一份构件。
-            VideoTileFrame(image.uri, image.displayName)
-        } else AsyncImage(
-            model = ImageRequest.Builder(context)
-                .data(image.uri)
-                .size(Size(240, 240))
-                .precision(Precision.INEXACT)
-                .bitmapConfig(Bitmap.Config.RGB_565)
-                // 启用硬件位图加速（Android 8.0+）- 更快的渲染
-                .allowHardware(true)
-                .memoryCacheKey(cacheKey)
-                .diskCacheKey(cacheKey)
-                .memoryCachePolicy(CachePolicy.ENABLED)
-                .diskCachePolicy(CachePolicy.ENABLED)
-                // 禁用 crossfade 动画 - 直接显示，减少视觉延迟
-                .crossfade(false)
-                .build(),
-            contentDescription = image.displayName,
-            imageLoader = imageLoader,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
-        
-        // 选中状态遮罩和勾选标记
-        if (isSelectionMode) {
-            // 半透明遮罩
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        if (isSelected) Color.Black.copy(alpha = 0.3f)
-                        else Color.Transparent
-                    )
-            )
-            
-            // 勾选图标
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(6.dp)
-                    .size(24.dp)
-                    .shadow(2.dp, CircleShape)
-                    .background(
-                        color = if (isSelected) LqColor.AccentBlue else Color.White.copy(alpha = 0.9f),
-                        shape = CircleShape
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                if (isSelected) {
-                    Icon(
-                        imageVector = Icons.Rounded.CheckCircle,
-                        contentDescription = stringResource(R.string.gallery_tile_selected),
-                        tint = Color.White,
-                        modifier = Modifier.size(24.dp)
-                    )
-                } else {
-                    // 空心圆
-                    Box(
-                        modifier = Modifier
-                            .size(20.dp)
-                            .background(Color.Transparent, CircleShape)
-                            .clip(CircleShape)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(2.dp)
-                                .background(Color.White, CircleShape)
-                        )
-                    }
-                }
-            }
-        }
-        
-        // HDR 标识 + 实况小徽标（r277 方案 B：Live 文字方签退役，改右下角同心圆）
-        // r798：改用共用实现，本页那份私有副本已删（同一口径只留一处，防「改一边另一边不跟」）。
-        val badgeInfo = com.tabula.v3.ui.components.rememberImageBadges(
-            image = image,
-            showHdr = showHdrBadge,
-            showMotion = showMotionBadge
-        )
-        val badges = badgeInfo.textBadges
-        
-        if (badges.isNotEmpty() && !isSelectionMode) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                badges.forEach { badge ->
-                    Box(
-                        modifier = Modifier
-                            .background(
-                                color = Color.Black.copy(alpha = 0.6f),
-                                shape = RoundedCornerShape(3.dp)
-                            )
-                            .padding(horizontal = 4.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = badge,
-                            color = Color.White,
-                            fontSize = LqFont.Micro,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-        }
-        
-        // r396：LIVE 小圆点回到右下角，左上角留给 24dp 选择勾选圈。
-        // 分处对角后不再冲突 ⇒ 撤销 r388 的 !isSelectionMode 隐藏，选择模式下照常显示。
-        if (badgeInfo.isLive) {
-            com.tabula.v3.ui.components.LivePhotoMiniBadge(
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(5.dp)
-            )
-        }
-        
-        // 设置封面菜单（非多选模式）
-        if (showCoverMenu && onSetCover != null && !isSelectionMode) {
-            // r759：同一处「圆角叠层」毛病（照片长按菜单）。落点在照片上，所以保留深色底，
-            // 只把圆角交给内部 Surface —— 四角不再露出直角那一层。
-            com.tabula.v3.ui.components.LqDropdownMenu(
-                expanded = showCoverMenu,
-                onDismissRequest = { showCoverMenu = false },
-                cornerRadius = 12.dp,
-                containerColor = Color(0xFF2C2C2E)
-            ) {
-                DropdownMenuItem(
-                    text = { 
-                        Text(
-                            stringResource(R.string.gallery_action_set_cover),
-                            color = Color.White,
-                            fontWeight = FontWeight.Medium
-                        ) 
-                    },
-                    onClick = {
-                        showCoverMenu = false
-                        onSetCover()
-                    },
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
-            }
-        }
-    }
-}
-
-private class AlbumLayoutCoordinatesHolder(var value: LayoutCoordinates? = null)
-
-/**
- * 图集选择弹窗
- */
-@Composable
-internal fun AlbumPickerDialog(
-    // r813（性能审计 §五）：图集选择弹窗的封面池是图集级（几百张），改不可变后父层可跳过。
-    albums: ImmutableList<Album>,
-    allImages: ImmutableList<ImageFile>,
-    onAlbumSelected: (String) -> Unit,
-    onDismiss: () -> Unit,
-    isDarkTheme: Boolean,
-    // r814：按 `ComposeParameterOrder` 真修 —— 带默认值的 title 原来排在无默认值参数之前
-    // （既有违规，被 baseline 压着；r813 改类型后行号失位暴露）。调用点全命名参数，挪末尾零影响。
-    // i18n：默认参数值不能调 stringResource ⇒ 默认改 null，进函数后解析为「移动到图集」。
-    title: String? = null
-) {
-    val context = LocalContext.current
-    val dialogTitle = title ?: stringResource(R.string.gallery_action_move_to_album)
-    val imageLoader = remember { CoilSetup.getImageLoader(context) }
-    val backgroundColor = com.tabula.v3.ui.components.lqSheetColor(isDarkTheme)
-    val textColor = LqColor.primaryText(isDarkTheme)
-    val secondaryTextColor = LqColor.secondaryText()
-    
-    // 每个图集项高度约 72dp，最多显示 3.5 个（可以看到下面还有内容）
-    val maxListHeight = 72.dp * 3.5f
-
-    // r314：封面查找从逐项 find 改为一次遍历建索引。真机 500+ 图集 × 上万张图，
-    // 弹窗每次重组都要跑 O(相册×图) 次比较（下滑归类时能感知的卡顿）；
-    // 只需覆盖被引用到的 coverImageId，一次 filter+associateBy 搞定。
-    // 封面 id 来自照片表，池子里现在混着视频，不限定就可能拿同号的视频当封面画。
-    val coverImagesById = remember(albums, allImages) {
-        val coverIds = albums.mapNotNull { it.coverImageId }.toSet()
-        allImages.filter { !it.isVideo && it.id in coverIds }.associateBy { it.id }
-    }
-
-    // r202：下滑归类弹窗淡入 + 轻微上移，接住查看器卡片让位的那段动画。
-    // 原来 Dialog 是"啪"地整块出现，与查看器的飞出过渡接不上。
-    var appeared by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { appeared = true }
-    val appearProgress by animateFloatAsState(
-        targetValue = if (appeared) 1f else 0f,
-        animationSpec = tween(durationMillis = 160),
-        label = "albumPickerAppear"
-    )
-
-    androidx.compose.ui.window.Dialog(
-        onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(
-            usePlatformDefaultWidth = false
-        )
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    alpha = appearProgress
-                    translationY = (1f - appearProgress) * 48f
-                }
-                .background(Color.Black.copy(alpha = 0.5f))
-                .clickable(
-                    indication = null,
-                    interactionSource = remember { MutableInteractionSource() }
-                ) { onDismiss() },
-            contentAlignment = Alignment.BottomCenter
-        ) {
-            // 获取导航栏高度
-            val navBarInsets = WindowInsets.navigationBars
-            val navBarHeight = with(LocalDensity.current) { navBarInsets.getBottom(this).toDp() }
-            
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                    .background(backgroundColor)
-                    .clickable(
-                        indication = null,
-                        interactionSource = remember { MutableInteractionSource() }
-                    ) { /* 阻止点击穿透 */ }
-                    .padding(bottom = navBarHeight)  // 底部留出导航栏空间
-            ) {
-                // 顶部拖拽指示器
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 10.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp, 4.dp)
-                            .background(
-                                color = Color.Gray.copy(alpha = 0.4f),
-                                shape = RoundedCornerShape(2.dp)
-                            )
-                    )
-                }
-                
-                // 标题
-                Text(
-                    text = dialogTitle,
-                    color = textColor,
-                    fontSize = LqFont.Title,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
-                )
-                
-                if (albums.isEmpty()) {
-                    // 空状态
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(100.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = stringResource(R.string.gallery_picker_empty),
-                            color = secondaryTextColor,
-                            fontSize = LqFont.Body
-                        )
-                    }
-                } else {
-                    // 图集列表 - 最多显示约 3.5 个
-                    androidx.compose.foundation.lazy.LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = maxListHeight)
-                    ) {
-                        items(albums.size, key = { albums[it].id }) { index ->
-                            val album = albums[index]
-                            val coverImage = album.coverImageId?.let { coverImagesById[it] }
-                            
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                                        onAlbumSelected(album.id)
-                                    }
-                                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                // 封面图片或 Emoji
-                                Box(
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(
-                                            color = if (album.color != null) 
-                                                Color(album.color).copy(alpha = 0.2f) 
-                                            else LqColor.AccentBlue.copy(alpha = 0.15f)
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (coverImage != null) {
-                                        // 显示封面图片
-                                        AsyncImage(
-                                            model = ImageRequest.Builder(context)
-                                                .data(coverImage.uri)
-                                                .size(coil.size.Size(144, 144))
-                                                .precision(Precision.INEXACT)
-                                                .crossfade(true)
-                                                .build(),
-                                            contentDescription = album.name,
-                                            imageLoader = imageLoader,
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    } else {
-                                        // 显示 Emoji 或默认图标
-                                        Text(
-                                            text = album.emoji ?: "📁",
-                                            fontSize = LqFont.Headline
-                                        )
-                                    }
-                                }
-                                
-                                Spacer(modifier = Modifier.width(14.dp))
-                                
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = album.name,
-                                        color = textColor,
-                                        fontSize = LqFont.Callout,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    Text(
-                                        // 「张」而不是「张照片」：这里只有总数、没有照片/视频的拆分，
-                                        // 而总数现在含视频 —— 与图库瓦片同一写法。
-                                        text = stringResource(R.string.gallery_album_count, album.imageCount),
-                                        color = secondaryTextColor,
-                                        fontSize = LqFont.Caption
-                                    )
-                                }
-                                
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = null,
-                                    tint = secondaryTextColor,
-                                    modifier = Modifier
-                                        .size(20.dp)
-                                        .scale(scaleX = -1f, scaleY = 1f)  // 翻转成向右箭头
-                                )
-                            }
-                        }
-                    }
-                }
-                
-                // 取消按钮
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss() }
-                        .padding(vertical = 16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.gallery_action_cancel),
-                        color = LqColor.AccentBlue,
-                        fontSize = LqFont.Callout,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-        }
-    }
-}
+internal class AlbumLayoutCoordinatesHolder(var value: LayoutCoordinates? = null)
 
 /**
  * 通过 URI 从 MediaStore 查条目信息
@@ -2254,146 +1714,6 @@ private fun queryImageFromUri(
     } catch (e: Exception) {
         android.util.Log.w("AlbumViewScreen", "Failed to query image from URI: $uri", e)
         null
-    }
-}
-
-/**
- * r428：相册浏览页「⋯」下拉菜单——从 AlbumContentView 抽出（dex 红线：原函数寄存器 256 超 255）。
- * 菜单项：编辑 / 屏蔽推荐 / 隐藏（走确认框）/ 取消隐藏（可选回调 null 时对应项不显示）。
- */
-@Composable
-private fun AlbumViewDropdownMenu(
-    expanded: Boolean,
-    onDismiss: () -> Unit,
-    textColor: Color,
-    secondaryTextColor: Color,
-    isExcludedFromRecommend: Boolean,
-    onEditClick: () -> Unit,
-    onExcludeRecommend: (() -> Unit)?,
-    onHideConfirm: (() -> Unit)?,
-    onUnhideClick: (() -> Unit)?
-) {
-    val context = LocalContext.current
-    // r759（用户报障「卡片切了圆角，但底下还有一层没切圆角」）：圆角改成交给 M3 的 shape 参数，
-    // 不再用 modifier.background 叠一层（那层会被内部 Surface 的四角盖住）。与回收站共用 LqDropdownMenu。
-    com.tabula.v3.ui.components.LqDropdownMenu(
-        expanded = expanded,
-        onDismissRequest = onDismiss,
-        width = 180.dp
-    ) {
-        // 编辑相册
-        DropdownMenuItem(
-            text = {
-                Text(
-                    stringResource(R.string.gallery_action_edit),
-                    color = textColor,
-                    fontWeight = FontWeight.Medium
-                )
-            },
-            onClick = {
-                onDismiss()
-                onEditClick()
-            },
-            leadingIcon = {
-                Icon(
-                    Icons.Outlined.Edit,
-                    contentDescription = null,
-                    tint = secondaryTextColor,
-                    modifier = Modifier.size(20.dp)
-                )
-            },
-            modifier = Modifier.padding(horizontal = 4.dp)
-        )
-
-        // 屏蔽/取消屏蔽推荐（如果回调存在）
-        if (onExcludeRecommend != null) {
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        if (isExcludedFromRecommend) stringResource(R.string.gallery_action_unexclude)
-                        else stringResource(R.string.gallery_action_exclude),
-                        color = textColor,
-                        fontWeight = FontWeight.Medium
-                    )
-                },
-                onClick = {
-                    onDismiss()
-                    HapticFeedback.lightTap(context)
-                    onExcludeRecommend()
-                },
-                leadingIcon = {
-                    Icon(
-                        if (isExcludedFromRecommend) Icons.Outlined.CheckCircle else Icons.Outlined.Block,
-                        contentDescription = null,
-                        tint = if (isExcludedFromRecommend) Color(0xFF34C759) else secondaryTextColor,
-                        modifier = Modifier.size(20.dp)
-                    )
-                },
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
-        }
-
-        // 隐藏相册（如果确认回调存在）
-        if (onHideConfirm != null) {
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        stringResource(R.string.gallery_action_hide),
-                        color = textColor,
-                        fontWeight = FontWeight.Medium
-                    )
-                },
-                onClick = {
-                    onDismiss()
-                    onHideConfirm()
-                },
-                leadingIcon = {
-                    Icon(
-                        Icons.Outlined.VisibilityOff,
-                        contentDescription = null,
-                        tint = secondaryTextColor,
-                        modifier = Modifier.size(20.dp)
-                    )
-                },
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
-        }
-
-        // 取消隐藏相册（如果相册已隐藏）
-        if (onUnhideClick != null) {
-            // 分隔线
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                    .height(0.5.dp)
-                    .background(secondaryTextColor.copy(alpha = 0.2f))
-            )
-
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        stringResource(R.string.gallery_action_unhide),
-                        color = textColor,
-                        fontWeight = FontWeight.Medium
-                    )
-                },
-                onClick = {
-                    onDismiss()
-                    onUnhideClick()
-                    HapticFeedback.lightTap(context)
-                },
-                leadingIcon = {
-                    Icon(
-                        Icons.Outlined.Visibility,
-                        contentDescription = null,
-                        tint = Color(0xFF34C759),
-                        modifier = Modifier.size(20.dp)
-                    )
-                },
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
-        }
     }
 }
 
@@ -2478,332 +1798,5 @@ private fun TataEmptyAlbumState(
         }
     }
         }
-    }
-}
-
-// r573：顶部栏（多选/普通双态）+ 搜索输入行——从 AlbumContentView 抽顶层（寄存器降压）。
-// 原内联块；状态写入全部改为回调，块内不持有任何状态。
-@Composable
-private fun AlbumTopBarArea(
-    isSelectionMode: Boolean,
-    // r812：顶栏三份集合（已选 / 月份轴 / 地点缓存）同改不可变。
-    selectedImageIds: ImmutableSet<String>,
-    exitSelectionMode: () -> Unit,
-    toggleSelectAll: () -> Unit,
-    onNavigateBack: () -> Unit,
-    album: Album,
-    filter: CollectionFilter,
-    timelineMonth: java.time.YearMonth?,
-    onFilterReset: () -> Unit,
-    viewMode: MediaViewMode,
-    onViewModeChange: (MediaViewMode) -> Unit,
-    searchActive: Boolean,
-    onSearchActiveChange: (Boolean) -> Unit,
-    searchText: String,
-    onSearchTextChange: (String) -> Unit,
-    showMenu: Boolean,
-    onShowMenuChange: (Boolean) -> Unit,
-    onHideMenuConfirm: () -> Unit,
-    onEditClick: () -> Unit,
-    isExcludedFromRecommend: Boolean,
-    onExcludeFromRecommend: ((Boolean) -> Unit)?,
-    onUnhideClick: (() -> Unit)?,
-    imagesCount: Int,
-    sortedImagesCount: Int,
-    photoCount: Int,
-    videoCount: Int,
-    scrollInfoVisible2: Boolean,
-    currentMonthIndex: Int,
-    timelineMonths: ImmutableList<Int>,
-    monthPlaceCache: ImmutableMap<Int, String>,
-    firstVisibleMillis: Long?,
-    listState: androidx.compose.foundation.lazy.LazyListState,
-    gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
-    pageScope: kotlinx.coroutines.CoroutineScope,
-    textColor: Color,
-    secondaryTextColor: Color,
-    modifier: Modifier = Modifier
-) {
-    val context = LocalContext.current
-    Column(modifier) {
-// 顶部栏 - 根据多选模式切换显示内容
-AnimatedContent(
-    targetState = isSelectionMode,
-    transitionSpec = {
-        fadeIn(animationSpec = tween(200)) togetherWith
-        fadeOut(animationSpec = tween(200))
-    },
-    label = "topBarTransition"
-) { selectionMode ->
-    if (selectionMode) {
-        // r750：统一选择态顶栏（本页原本字号更大、Close 无偏移，参数保留原观感）。
-        com.tabula.v3.ui.components.LqSelectionTopBar(
-            selectedCount = selectedImageIds.size,
-            onCancel = { exitSelectionMode() },
-            textColor = textColor,
-            titleFontSize = LqFont.Title,
-            closeIconOffset = 0.dp,
-            selectAllLabel = if (selectedImageIds.size == imagesCount) {
-                stringResource(R.string.gallery_action_deselect_all)
-            } else {
-                stringResource(R.string.gallery_action_select_all)
-            },
-            onToggleSelectAll = { toggleSelectAll() }
-        )
-    } else {
-        // 普通模式顶部栏
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                // r856（P2-05 余量）：死高 56dp 在字体 2.0 下把「Camera / 6 张照片 · 6 个视频」
-                // 两行压扁（实测副标题 bounds 只剩 39px = 15dp，与宫格贴在一起）。改高度下限。
-                .heightIn(min = 56.dp)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onNavigateBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = stringResource(R.string.gallery_action_back),
-                    tint = textColor
-                )
-            }
-
-            Column(modifier = Modifier.weight(1f).clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) {
-                // r287：点顶部固定区（标题/统计）同样回最新照片，与右侧切换行一致。
-                if ((if (viewMode == MediaViewMode.LIST) listState.firstVisibleItemIndex else gridState.firstVisibleItemIndex) > 0) {
-                    pageScope.launch { if (viewMode == MediaViewMode.LIST) listState.animateScrollToItem(0) else gridState.animateScrollToItem(0) }
-                }
-            }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (album.emoji != null) {
-                        Text(text = album.emoji, fontSize = LqFont.Title)
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
-                    Text(
-                        text = album.name,
-                        color = textColor,
-                        fontSize = LqFont.Title,
-                        fontWeight = FontWeight.Bold,
-                        // r859：320dp + 字体 2.0 实测标题被折成「Camer / a」——中文按字断行会留孤字。
-                        // 与共享顶栏 `LqTopBar.TitleText` 同一口径：单行 + 省略号。
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-// r278：有筛选（含时间轴只看这月）时头部如实给结果数，点一下全清。
-                val filterActive = filter.isActive || timelineMonth != null
-                // r282：滚动/拖时间轴时统计行**原位**显示「时间 · 地点」（高度零变化，蓝字无底色）。
-                val scrollInfoActive = scrollInfoVisible2 && !filterActive
-                val scrollInfoText = if (scrollInfoActive && currentMonthIndex >= 0) {
-                    val mk = timelineMonths[currentMonthIndex]
-                    val place = monthPlaceCache[mk]?.takeIf { it.isNotBlank() }
-                    // r292：优先用「年·月·日」（滚动时逐日变化）；取不到时间戳退回月份。
-                    val stampDate = firstVisibleMillis?.let { millis ->
-                        java.time.Instant.ofEpochMilli(millis)
-                            .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                    }
-                    val stamp = if (stampDate != null) {
-                        stringResource(
-                            R.string.gallery_date_ymd,
-                            stampDate.year,
-                            stampDate.monthValue,
-                            stampDate.dayOfMonth
-                        )
-                    } else {
-                        MonthTimelinePolicy.label(mk, java.time.YearMonth.now().year)
-                    }
-                    stamp + (place?.let { " · $it" } ?: "")
-                } else null
-                Text(
-                    text = when {
-                        scrollInfoActive -> scrollInfoText ?: ""
-                        filterActive ->
-                            AlbumCountLabel.filtered(sortedImagesCount, imagesCount, videoCount) +
-                                stringResource(R.string.gallery_count_tap_to_clear)
-                        else -> AlbumCountLabel.summary(photoCount, videoCount)
-                    },
-                    color = if (scrollInfoActive || filterActive) LqColor.AccentBlue else secondaryTextColor,
-                    fontWeight = if (scrollInfoActive) FontWeight.SemiBold else FontWeight.Normal,
-                    fontSize = LqFont.Caption,
-                    // r859：320dp + 字体 2.0 实测这行折成「11 张照片 / · 6 个视频」并顶到宫格；
-                    // 411dp + 2.0 则把「频」挤成孤字一行。与共享顶栏 `LqTopBar.SubtitleText` 同口径：
-                    // 单行 + 省略号，宁可少显示一个词，也不留孤字、不撑高顶栏。
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = if (filterActive && !scrollInfoActive) Modifier.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {
-                        onFilterReset()
-                    } else Modifier
-                )
-            }
-
-            // r771：组合期只读一个布尔（derivedStateOf），避免每次跨项滚动都重组本行。
-            val canBackToTop by remember(viewMode) {
-                derivedStateOf {
-                    (if (viewMode == MediaViewMode.LIST) listState.firstVisibleItemIndex
-                    else gridState.firstVisibleItemIndex) > 0
-                }
-            }
-            // r282：点顶部空白区回最新照片（已滚动过才响应，防误触）。
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = if (canBackToTop) Modifier.clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) {
-                    pageScope.launch { if (viewMode == MediaViewMode.LIST) listState.animateScrollToItem(0) else gridState.animateScrollToItem(0) }
-                } else Modifier
-            ) {
-                // 宫格/列表切换：与四清单页同一枚构件
-                // r303：与同一行最右「⋯」的**字形**同口径（20dp 盒 × 83% 光学内缩）。
-                // r525（⑨）：搜索开关——与四清单页同一形态。
-                IconButton(onClick = {
-                    onSearchActiveChange(!searchActive)
-                    if (!searchActive) onSearchTextChange("")
-                }) {
-                    Icon(
-                        if (searchActive) Icons.Rounded.Close else Icons.Rounded.Search,
-                        contentDescription = if (searchActive) {
-                            stringResource(R.string.gallery_action_close_search)
-                        } else {
-                            stringResource(R.string.gallery_action_search)
-                        },
-                        tint = textColor,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                ViewModeToggle(viewMode, textColor) { onViewModeChange(it) }
-                Spacer(modifier = Modifier.width(4.dp))
-                Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
-                    IconButton(onClick = { onShowMenuChange(true) }) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreVert,
-                            contentDescription = stringResource(R.string.gallery_action_more),
-                            tint = textColor
-                        )
-                    }
-
-                // r621：菜单装配块（6 个 lambda）抽顶层降寄存器。
-                AlbumTopBarMenu(
-                    expanded = showMenu,
-                    onShowMenuChange = onShowMenuChange,
-                    textColor = textColor,
-                    secondaryTextColor = secondaryTextColor,
-                    isExcludedFromRecommend = isExcludedFromRecommend,
-                    onEditClick = onEditClick,
-                    onExcludeFromRecommend = onExcludeFromRecommend,
-                    onHideMenuConfirm = onHideMenuConfirm,
-                    onUnhideClick = onUnhideClick
-                )
-                }
-            }
-        }
-    }
-}
-
-// r525（⑨）：搜索输入框——只在 searchActive 时渲染（与四清单页同一形态）。
-// r621：整行抽顶层降寄存器。
-if (searchActive) {
-    AlbumSearchRow(
-        searchText = searchText,
-        onSearchTextChange = onSearchTextChange,
-        textColor = textColor,
-        secondaryTextColor = secondaryTextColor
-    )
-}
-    }
-}
-
-/**
- * r621：相册页顶栏「⋯」菜单装配块（6 个 lambda）从 [AlbumTopBarArea] 抽出降寄存器。
- * 行为一字未改；菜单开关状态仍由调用方持有（onShowMenuChange）。
- */
-@Composable
-private fun AlbumTopBarMenu(
-    expanded: Boolean,
-    onShowMenuChange: (Boolean) -> Unit,
-    textColor: Color,
-    secondaryTextColor: Color,
-    isExcludedFromRecommend: Boolean,
-    onEditClick: () -> Unit,
-    onExcludeFromRecommend: ((Boolean) -> Unit)?,
-    onHideMenuConfirm: () -> Unit,
-    onUnhideClick: (() -> Unit)?
-) {
-    val context = LocalContext.current
-    AlbumViewDropdownMenu(
-        expanded = expanded,
-        onDismiss = { onShowMenuChange(false) },
-        textColor = textColor,
-        secondaryTextColor = secondaryTextColor,
-        isExcludedFromRecommend = isExcludedFromRecommend,
-        onEditClick = {
-            onShowMenuChange(false)
-            onEditClick()
-        },
-        onExcludeRecommend = onExcludeFromRecommend?.let { cb ->
-            {
-                onShowMenuChange(false)
-                HapticFeedback.lightTap(context)
-                cb(!isExcludedFromRecommend)
-            }
-        },
-        onHideConfirm = {
-            onShowMenuChange(false)
-            onHideMenuConfirm()
-        },
-        onUnhideClick = onUnhideClick?.let { cb ->
-            {
-                onShowMenuChange(false)
-                cb()
-                HapticFeedback.lightTap(context)
-            }
-        }
-    )
-}
-
-/**
- * r621：相册页搜索输入行（r525 形态）从 [AlbumTopBarArea] 抽出降寄存器。
- */
-@Composable
-private fun AlbumSearchRow(
-    searchText: String,
-    onSearchTextChange: (String) -> Unit,
-    textColor: Color,
-    secondaryTextColor: Color
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            Icons.Rounded.Search,
-            contentDescription = null,
-            tint = secondaryTextColor,
-            modifier = Modifier.size(18.dp)
-        )
-        Spacer(Modifier.width(8.dp))
-        androidx.compose.material3.OutlinedTextField(
-            value = searchText,
-            onValueChange = { onSearchTextChange(it) },
-            placeholder = {
-                Text(
-                    stringResource(R.string.gallery_search_hint),
-                    color = secondaryTextColor,
-                    fontSize = LqFont.Caption
-                )
-            },
-            singleLine = true,
-            textStyle = androidx.compose.ui.text.TextStyle(color = textColor, fontSize = LqFont.Body),
-            modifier = Modifier.weight(1f)
-        )
     }
 }

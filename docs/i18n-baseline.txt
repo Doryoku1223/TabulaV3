@@ -14,7 +14,6 @@ com/liangqing/photos/deck/DeckBulkGate.kt 2
 com/liangqing/photos/deck/NasDuplicateKeepPlan.kt 3
 com/liangqing/photos/deck/NasDuplicateSort.kt 3
 com/liangqing/photos/deck/NasDuplicateTypeFilter.kt 3
-com/liangqing/photos/hash/HashBackfillNotifier.kt 4
 com/liangqing/photos/index/LocalIndexRunner.kt 3
 com/liangqing/photos/nas/MultiStatusParser.kt 1
 com/liangqing/photos/nas/NasConnectivityProbe.kt 2
@@ -36,7 +35,6 @@ com/liangqing/photos/ui/CollectionPages.kt 10
 com/liangqing/photos/ui/CollectionScreen.kt 2
 com/liangqing/photos/ui/CollectionViewInfo.kt 2
 com/liangqing/photos/ui/MediaBrowser.kt 2
-com/liangqing/photos/ui/NasHistoryScreen.kt 7
 com/liangqing/photos/ui/NasReceiptPolicy.kt 4
 com/liangqing/photos/ui/NasThumbnails.kt 2
 com/liangqing/photos/ui/ViewModeTogglePolicy.kt 4
@@ -58,21 +56,13 @@ com/tabula/v3/data/repository/RecycleBinManager.kt 2
 com/tabula/v3/data/repository/SimilarPairPolicy.kt 7
 com/tabula/v3/data/repository/StorageStatsManager.kt 1
 com/tabula/v3/di/PreloadingManager.kt 2
-com/tabula/v3/notify/WeeklyReminderWorker.kt 4
 com/tabula/v3/permission/NotificationPermissionPolicy.kt 2
-com/tabula/v3/ui/components/AlbumDropTarget.kt 3
-com/tabula/v3/ui/components/FixedTagBar.kt 3
-com/tabula/v3/ui/components/LqSelectionTopBar.kt 3
 com/tabula/v3/ui/components/MonthTimelinePolicy.kt 2
 com/tabula/v3/ui/components/MotionPhotoPlayer.kt 1
 com/tabula/v3/ui/components/ShareIntents.kt 2
-com/tabula/v3/ui/components/SwipeableViewerOverlay.kt 1
 com/tabula/v3/ui/components/ViewerSwipeHints.kt 6
-com/tabula/v3/ui/screens/DeckScreenStates.kt 5
-com/tabula/v3/ui/screens/DuplicateListScreen.kt 2
 com/tabula/v3/ui/screens/GalleryGrouping.kt 8
 com/tabula/v3/ui/screens/NasSyncNote.kt 2
-com/tabula/v3/ui/screens/OtherAlbumsScreen.kt 5
 com/tabula/v3/ui/screens/PhotoSearchRanking.kt 1
 com/tabula/v3/ui/screens/PlaceIndexBuilder.kt 2
 com/tabula/v3/ui/screens/RecycleClearSummary.kt 3

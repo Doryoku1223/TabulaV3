@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.liangqing.photos.nas.NasNotifier
+import com.tabula.v3.R
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -21,7 +22,6 @@ object HashBackfillNotifier {
 
     // r362：放开为 internal——周提醒（WeeklyReminderNotifier）复用同一渠道，语义同为「重复照片识别」。
     internal const val CHANNEL_ID = "liangqing_hash_backfill"
-    private const val CHANNEL_NAME = "重复照片识别"
     private const val ID_DONE = 2401
 
     internal fun ensureChannel(context: Context) = ensureChannelImpl(context)
@@ -30,12 +30,13 @@ object HashBackfillNotifier {
         if (!NasNotifier.canNotify(context)) return
         ensureChannel(context)
         val count = NumberFormat.getIntegerInstance(Locale.CHINA).format(computed)
-        val body = "已为 $count 张照片补算图像指纹。再次打开「重复照片清理」，识别结果更完整。"
+        // task: i18n-tail-2
+        val body = context.getString(R.string.hbn_done_body, count)
         NotificationManagerCompat.from(context).notify(
             ID_DONE,
             NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentTitle("重复照片识别已完成")
+                .setContentTitle(context.getString(R.string.hbn_done_title))
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setContentIntent(com.tabula.v3.notify.NotificationLauncher.openApp(context))
@@ -51,9 +52,9 @@ object HashBackfillNotifier {
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                CHANNEL_NAME,
+                context.getString(R.string.hbn_channel_name),
                 NotificationManager.IMPORTANCE_DEFAULT
-            ).apply { description = "后台补算图像指纹完成时提醒" }
+            ).apply { description = context.getString(R.string.hbn_channel_desc) }
         )
     }
 }

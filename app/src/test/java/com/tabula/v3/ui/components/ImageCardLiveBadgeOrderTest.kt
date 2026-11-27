@@ -47,8 +47,8 @@ class ImageCardLiveBadgeOrderTest {
     fun `all three live badge call sites stay at BottomEnd`() {
         val paths = listOf(
             "com/tabula/v3/ui/components/ImageCard.kt",
-            "com/tabula/v3/ui/screens/AlbumViewScreen.kt",
-            "com/tabula/v3/ui/screens/RecycleBinScreen.kt"
+            // r903：LivePhotoMiniBadge 的锚点随实现搬到 PhotoGridItem.kt
+            "com/tabula/v3/ui/screens/PhotoGridItem.kt",
         )
         paths.forEach { path ->
             val s = source(path)

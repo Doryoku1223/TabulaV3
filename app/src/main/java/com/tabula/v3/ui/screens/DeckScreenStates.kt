@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -42,10 +43,10 @@ import com.tabula.v3.ui.theme.TabulaColors
  */
 @Composable
 internal fun EmptyState(
-    title: String = "没有找到可整理的媒体",
-    hint: String = "多半是还没允许访问照片或视频。到系统「设置 → 应用 → 两清 → 权限」里允许后，" +
-        "回到这一页会自动重查一次。",
-    actionLabel: String = "打开设置",
+    // task: i18n-tail-2：默认值走资源（Composable 默认参数里的 stringResource 是允许的）。
+    title: String = stringResource(R.string.dss_empty_title),
+    hint: String = stringResource(R.string.dss_empty_hint),
+    actionLabel: String = stringResource(R.string.dss_open_settings),
     onAction: () -> Unit = {}
 ) {
     // r755：观感统一到共享 EmptyStateView —— App Logo 走 header 槽，保留全屏居中。
@@ -61,7 +62,7 @@ internal fun EmptyState(
         header = {
             Image(
                 painter = painterResource(id = R.drawable.logo),
-                contentDescription = "两清",
+                contentDescription = stringResource(R.string.app_name),
                 modifier = Modifier.size(120.dp)
             )
         }

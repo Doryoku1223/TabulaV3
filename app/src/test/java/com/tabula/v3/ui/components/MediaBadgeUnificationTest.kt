@@ -37,7 +37,8 @@ class MediaBadgeUnificationTest {
             "com/tabula/v3/ui/components/DeckCardView.kt",
             "com/tabula/v3/ui/screens/RecycleBinScreen.kt",
             // r798：图集网格那份私有副本（rememberPhotoGridBadges）已删，统一走共享件。
-            "com/tabula/v3/ui/screens/AlbumViewScreen.kt"
+            // r903：rememberImageBadges 的锚点随实现搬到 PhotoGridItem.kt
+            "com/tabula/v3/ui/screens/PhotoGridItem.kt",
         )) {
             val text = source(path)
             assertFalse("$path 不得再自己实现角标计算", text.contains("private fun rememberImageBadges("))

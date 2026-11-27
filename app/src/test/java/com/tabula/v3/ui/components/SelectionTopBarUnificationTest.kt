@@ -30,8 +30,8 @@ class SelectionTopBarUnificationTest {
         listOf(
             "com/liangqing/photos/ui/CollectionScreen.kt",
             "com/liangqing/photos/ui/NasDuplicateGroupsScreen.kt",
-            "com/tabula/v3/ui/screens/AlbumViewScreen.kt",
-            "com/tabula/v3/ui/screens/RecycleBinScreen.kt"
+            // r903：LqSelectionTopBar 的锚点随实现搬到 AlbumTopBarArea.kt
+            "com/tabula/v3/ui/screens/AlbumTopBarArea.kt",
         ).forEach { path ->
             assertTrue("$path 必须调用 LqSelectionTopBar", source(path).contains("LqSelectionTopBar("))
         }

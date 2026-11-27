@@ -19,11 +19,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import com.tabula.v3.R
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqFont
 
@@ -47,7 +49,8 @@ fun LqSelectionTopBar(
     onCancel: () -> Unit,
     textColor: Color,
     modifier: Modifier = Modifier,
-    countUnit: String = "项",
+    // task: i18n-tail-2：默认单位走资源；调用点（NAS 重复组）本来就传资源键。
+    countUnit: String = stringResource(R.string.stb_unit),
     selectAllLabel: String? = null,
     onToggleSelectAll: (() -> Unit)? = null,
     titleFontSize: TextUnit = LqFont.Callout,
@@ -65,7 +68,7 @@ fun LqSelectionTopBar(
         IconButton(onClick = onCancel) {
             Icon(
                 imageVector = closeIcon,
-                contentDescription = "取消",
+                contentDescription = stringResource(R.string.common_cancel),
                 tint = textColor,
                 modifier = Modifier
                     .size(24.dp)
@@ -73,7 +76,7 @@ fun LqSelectionTopBar(
             )
         }
         Text(
-            text = "已选 $selectedCount $countUnit",
+            text = stringResource(R.string.stb_selected, selectedCount, countUnit),
             color = textColor,
             fontSize = titleFontSize,
             fontWeight = FontWeight.SemiBold,

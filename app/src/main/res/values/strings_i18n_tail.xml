@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- task: i18n-tail-2 —— 长尾文件（每个文件 1–7 条）里剩下的用户可见文案。键序与 values-en/strings_i18n_tail.xml 一致。 -->
+<resources>
+    <!-- OtherAlbumsScreen：其他图集页 -->
+    <string name="oa_title">其他图集</string>
+    <string name="oa_subtitle">%1$d 个图集 · %2$d 张照片</string>
+    <string name="oa_hint">这些图集因照片较少被自动收纳。点击可查看，点击取出可固定到主图集列表。</string>
+    <string name="oa_photo_count">%1$d 张照片</string>
+    <string name="oa_unpin">取出</string>
+
+    <!-- NasHistoryScreen：空态说明 / 目录核对入口 / 名单为空 -->
+    <string name="nhist_empty_hint">还没有扫描记录。扫一次（NAS 同步页的「扫描并预览」）之后，这里会留下每一轮的时间、两侧总数、对齐数、四类差异，以及被熔断或失败的原因。</string>
+    <string name="nhist_dirs_section">目录核对</string>
+    <string name="nhist_expand">展开</string>
+    <string name="nhist_collapse">收起</string>
+    <string name="nhist_no_dirs">没有记录到名单</string>
+
+    <!-- DeckScreenStates：牌堆空态 -->
+    <string name="dss_empty_title">没有找到可整理的媒体</string>
+    <string name="dss_empty_hint">多半是还没允许访问照片或视频。到系统「设置 → 应用 → 两清 → 权限」里允许后，回到这一页会自动重查一次。</string>
+    <string name="dss_open_settings">打开设置</string>
+
+    <!-- LqSelectionTopBar：多选计数的默认单位与整句 -->
+    <string name="stb_unit">项</string>
+    <string name="stb_selected">已选 %1$d %2$s</string>
+
+    <!-- AlbumDropTarget：归类面板的新建入口 -->
+    <string name="adt_new_album">+ 新建图集</string>
+
+    <!-- WeeklyReminderWorker：每周重复照片提醒 -->
+    <string name="wkr_title">本周重复照片提醒</string>
+    <string name="wkr_group_count">%1$d 组</string>
+    <string name="wkr_some_groups">一些</string>
+    <string name="wkr_body">发现 %1$s 疑似重复照片。打开 App 的「重复照片清理」可以整理并释放空间。</string>
+
+    <!-- HashBackfillNotifier：指纹补算完成通知 -->
+    <string name="hbn_channel_name">重复照片识别</string>
+    <string name="hbn_channel_desc">后台补算图像指纹完成时提醒</string>
+    <string name="hbn_done_title">重复照片识别已完成</string>
+    <string name="hbn_done_body">已为 %1$s 张照片补算图像指纹。再次打开「重复照片清理」，识别结果更完整。</string>
+</resources>

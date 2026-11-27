@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -44,6 +45,7 @@ import android.content.Context
 import com.liangqing.photos.cache.NasScanReportRow
 import com.liangqing.photos.nas.NasScanReport
 import com.liangqing.photos.app.NasSyncViewModel
+import com.tabula.v3.R
 import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
 import com.tabula.v3.ui.screens.SettingsGroup
 import com.tabula.v3.ui.theme.LqFont
@@ -94,7 +96,8 @@ fun NasHistoryScreen(onBack: () -> Unit) {
     ) {
         // r754：观感统一到 LqTopBar（56dp / 12dp / 20sp 居中标题）
         com.tabula.v3.ui.components.LqTopBar(
-            title = "同步历史报告",
+            // task: i18n-tail-2
+            title = stringResource(R.string.nas_sync_history_report),
             textColor = textColor,
             onBack = onBack
         )
@@ -113,8 +116,7 @@ fun NasHistoryScreen(onBack: () -> Unit) {
                         Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Outlined.History, contentDescription = null, tint = secondaryTextColor)
                             Text(
-                                "还没有扫描记录。扫一次（NAS 同步页的「扫描并预览」）之后，这里会留下每一轮的时间、" +
-                                    "两侧总数、对齐数、四类差异，以及被熔断或失败的原因。",
+                                stringResource(R.string.nhist_empty_hint),
                                 fontSize = LqFont.Caption,
                                 color = secondaryTextColor
                             )
@@ -190,8 +192,10 @@ private fun ReportCard(
                         .padding(vertical = 6.dp)
                 ) {
                     ReportDetailRow(
-                        "目录核对",
-                        if (dirsExpanded) "收起" else "展开",
+                        stringResource(R.string.nhist_dirs_section),
+                        stringResource(
+                            if (dirsExpanded) R.string.nhist_collapse else R.string.nhist_expand
+                        ),
                         textColor, secondaryTextColor
                     )
                 }
@@ -204,7 +208,7 @@ private fun ReportCard(
                             color = textColor
                         )
                         if (items.isEmpty()) {
-                            Text("没有记录到名单", fontSize = LqFont.Caption, color = secondaryTextColor)
+                            Text(stringResource(R.string.nhist_no_dirs), fontSize = LqFont.Caption, color = secondaryTextColor)
                         } else {
                             items.forEach { item ->
                                 Text("· $item", fontSize = LqFont.Caption, color = secondaryTextColor)

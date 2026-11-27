@@ -15,6 +15,23 @@ class DeckAccessibilityTest {
 
     private fun source(path: String): String = File("src/main/java/$path").readText()
 
+
+    /** r903：拆分后代码分散在这 3 个文件，锚点跟着代码走。 */
+    private fun deckSource(): String = listOf(
+        source("com/tabula/v3/ui/screens/DeckScreen.kt"),
+        source("com/tabula/v3/ui/screens/DeckContent.kt"),
+        source("com/tabula/v3/ui/screens/DeckArgs.kt"),
+    ).joinToString("\n")
+
+
+    /** r903：拆分后相册页代码分散在这 4 个文件，锚点跟着代码走。 */
+    private fun albumSource(): String = listOf(
+        source("com/tabula/v3/ui/screens/AlbumViewScreen.kt"),
+        source("com/tabula/v3/ui/screens/PhotoGridItem.kt"),
+        source("com/tabula/v3/ui/screens/AlbumTopBarArea.kt"),
+        source("com/tabula/v3/ui/screens/AlbumPickerDialog.kt"),
+    ).joinToString("\n")
+
     private val card = "com/tabula/v3/ui/components/CardStack.kt"
 
     @Test
@@ -41,7 +58,7 @@ class DeckAccessibilityTest {
     @Test
     fun `album grid tiles announce position`() {
         // r833：宫格瓦片原来只有图片，TalkBack 只能念「按钮」；补位置朗读，序号只数瓦片（组头不算）。
-        val v = source("com/tabula/v3/ui/screens/AlbumViewScreen.kt")
+        val v = albumSource()
         // 注意：源码是 CRLF，别用含 \n 的多行串做 contains（r833 这里踩过）。
         assertTrue("瓦片要挂 semantics", v.contains(".semantics(mergeDescendants = true)"))
         // r881：瓦片位置播报迁进 strings.xml（gallery_tile_position）⇒ 改钉资源键。
@@ -59,7 +76,7 @@ class DeckAccessibilityTest {
         )
         assertTrue(
             "牌堆撤销必须调用 onUndoKeep（撤标记）",
-            source("com/tabula/v3/ui/screens/DeckScreen.kt").contains("images.getOrNull(prevIndex)?.let { onUndoKeep(it.key) }")
+            deckSource().contains("images.getOrNull(prevIndex)?.let { onUndoKeep(it.key) }")
         )
         assertTrue(
             "MainActivity 必须真的写 unmarkSeen",

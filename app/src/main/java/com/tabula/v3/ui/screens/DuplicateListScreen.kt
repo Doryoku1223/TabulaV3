@@ -800,7 +800,8 @@ private fun ZoomWindow(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "${image.folderLabel()}  |  ${image.actualWidth} × ${image.actualHeight}  |  " +
+                text = "${image.folderLabel(stringResource(R.string.nas_deck_source_local))}  |  " +
+                    "${image.actualWidth} × ${image.actualHeight}  |  " +
                     DuplicateInventory.formatBytes(image.size),
                 color = Color(0xFFD1D1D6),
                 fontSize = LqFont.Micro,
@@ -811,9 +812,10 @@ private fun ZoomWindow(
     }
 }
 
-/** 照片所在文件夹：优先相对路径，退回相册名，都没有就写「本机」。 */
-private fun ImageFile.folderLabel(): String = relativePath.trimEnd('/').ifBlank {
-    bucketDisplayName?.ifBlank { "本机" } ?: "本机"
+/** 照片所在文件夹：优先相对路径，退回相册名，都没有就用调用点给的兜底名（「本机」）。
+ *  task: i18n-tail-2：兜底名由调用点（Composable）传资源字符串，纯函数不碰 Context。 */
+private fun ImageFile.folderLabel(localFallback: String): String = relativePath.trimEnd('/').ifBlank {
+    bucketDisplayName?.ifBlank { localFallback } ?: localFallback
 }
 
 

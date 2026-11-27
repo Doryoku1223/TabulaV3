@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- task: i18n-tail-2 —— English, key order matches values/strings_i18n_tail.xml. -->
+<resources>
+    <!-- OtherAlbumsScreen -->
+    <string name="oa_title">Other albums</string>
+    <string name="oa_subtitle">%1$d albums · %2$d photos</string>
+    <string name="oa_hint">These albums were tucked away because they hold few photos. Tap one to open it, or tap Unpin to keep it in the main album list.</string>
+    <string name="oa_photo_count">%1$d photos</string>
+    <string name="oa_unpin">Unpin</string>
+
+    <!-- NasHistoryScreen -->
+    <string name="nhist_empty_hint">No scan records yet. After one scan (Scan &amp; preview on the NAS sync page), each round is logged here with its time, both totals, aligned count, the four difference groups, and any reason it was blocked or failed.</string>
+    <string name="nhist_dirs_section">Directory check</string>
+    <string name="nhist_expand">Expand</string>
+    <string name="nhist_collapse">Collapse</string>
+    <string name="nhist_no_dirs">No list recorded</string>
+
+    <!-- DeckScreenStates -->
+    <string name="dss_empty_title">No media to sort</string>
+    <string name="dss_empty_hint">Most likely photo or video access hasn\u2019t been granted yet. Allow it in Settings → Apps → Cull → Permissions, then come back — this page re-checks automatically.</string>
+    <string name="dss_open_settings">Open settings</string>
+
+    <!-- LqSelectionTopBar -->
+    <string name="stb_unit">items</string>
+    <string name="stb_selected">%1$d %2$s selected</string>
+
+    <!-- AlbumDropTarget -->
+    <string name="adt_new_album">+ New album</string>
+
+    <!-- WeeklyReminderWorker -->
+    <string name="wkr_title">This week\u2019s duplicate reminder</string>
+    <string name="wkr_group_count">%1$d groups</string>
+    <string name="wkr_some_groups">Some</string>
+    <string name="wkr_body">Found %1$s likely duplicate photos. Open Duplicate cleanup in the app to sort them out and free up space.</string>
+
+    <!-- HashBackfillNotifier -->
+    <string name="hbn_channel_name">Duplicate photo detection</string>
+    <string name="hbn_channel_desc">Reminds you when background fingerprint backfill finishes</string>
+    <string name="hbn_done_title">Duplicate detection updated</string>
+    <string name="hbn_done_body">Fingerprints were computed for %1$s photos. Open Duplicate cleanup again for more complete results.</string>
+</resources>

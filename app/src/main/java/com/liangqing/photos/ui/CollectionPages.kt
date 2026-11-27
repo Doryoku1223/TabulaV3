@@ -838,7 +838,7 @@ fun PhoneOnlyCollectionScreen(
             // r743：与手机图集同一份封面池（以前写死 emptyList()，弹窗里全是 emoji 没有缩略图）
             allImages = remember(albumCoverPool) { albumCoverPool.toImmutableList() },
             title = stringResource(R.string.cp_classify_to_album),
-            onAlbumSelected = { targetAlbumId ->
+            onAlbumSelect = { targetAlbumId ->
                 pendingClassifyImage?.let { image ->
                     onClassifyToAlbum?.invoke(listOf(image.key), targetAlbumId)
                 }

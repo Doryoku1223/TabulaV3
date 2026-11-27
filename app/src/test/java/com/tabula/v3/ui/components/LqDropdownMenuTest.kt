@@ -28,6 +28,15 @@ class LqDropdownMenuTest {
         return f.readText()
     }
 
+
+    /** r903：拆分后代码分散在这 4 个文件，锚点跟着代码走。 */
+    private fun albumSource(): String = listOf(
+        source("com/tabula/v3/ui/screens/AlbumViewScreen.kt"),
+        source("com/tabula/v3/ui/screens/PhotoGridItem.kt"),
+        source("com/tabula/v3/ui/screens/AlbumTopBarArea.kt"),
+        source("com/tabula/v3/ui/screens/AlbumPickerDialog.kt"),
+    ).joinToString("\n")
+
     private fun countOf(s: String, needle: String): Int {
         var i = 0
         var n = 0
@@ -55,7 +64,7 @@ class LqDropdownMenuTest {
 
     @Test
     fun `album page menus both use the shared component`() {
-        val album = source("com/tabula/v3/ui/screens/AlbumViewScreen.kt")
+        val album = albumSource()
         assertEquals(
             "相册页两枚菜单（顶栏「⋮」+ 照片长按「设为相册封面」）都要走 LqDropdownMenu",
             2,

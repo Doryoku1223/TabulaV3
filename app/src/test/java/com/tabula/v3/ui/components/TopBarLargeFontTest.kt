@@ -29,7 +29,13 @@ class TopBarLargeFontTest {
 
     @Test
     fun `album detail top bar grows with large font`() {
-        val s = src("com/tabula/v3/ui/screens/AlbumViewScreen.kt")
+        // r903：相册页拆成 4 个文件后，读合集（锚点跟着代码走）。
+        // r903：AlbumTopBarArea 放最后 —— 下面用 lastIndexOf 找顶栏标题，
+        // 它必须在拼接串的尾部，否则会命中别的文件里的同名 text。
+        val s = src("com/tabula/v3/ui/screens/AlbumViewScreen.kt") +
+            src("com/tabula/v3/ui/screens/PhotoGridItem.kt") +
+            src("com/tabula/v3/ui/screens/AlbumPickerDialog.kt") +
+            src("com/tabula/v3/ui/screens/AlbumTopBarArea.kt")
         assertTrue("相册详情顶栏要用高度下限", s.contains(".heightIn(min = 56.dp)"))
         assertTrue("相册详情顶栏不能再写死高度", !s.contains(".height(56.dp)"))
     }
@@ -41,7 +47,13 @@ class TopBarLargeFontTest {
      */
     @Test
     fun `album detail top bar texts stay single line`() {
-        val s = src("com/tabula/v3/ui/screens/AlbumViewScreen.kt")
+        // r903：相册页拆成 4 个文件后，读合集（锚点跟着代码走）。
+        // r903：AlbumTopBarArea 放最后 —— 下面用 lastIndexOf 找顶栏标题，
+        // 它必须在拼接串的尾部，否则会命中别的文件里的同名 text。
+        val s = src("com/tabula/v3/ui/screens/AlbumViewScreen.kt") +
+            src("com/tabula/v3/ui/screens/PhotoGridItem.kt") +
+            src("com/tabula/v3/ui/screens/AlbumPickerDialog.kt") +
+            src("com/tabula/v3/ui/screens/AlbumTopBarArea.kt")
 
         fun windowAt(index: Int): String {
             assertTrue("找不到锚点（index=$index）", index >= 0)

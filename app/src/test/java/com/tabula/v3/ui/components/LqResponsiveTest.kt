@@ -82,7 +82,7 @@ class LqResponsiveTest {
             dialog.contains(".width(LqResponsive.dialogWidth())"))
 
         // r784：宽屏上卡片/瓦片不许再铺满（720dp 时一张竖图卡片会被拉到 720dp 宽）。
-        val deck = read("com/tabula/v3/ui/screens/DeckScreen.kt")
+        val deck = read("com/tabula/v3/ui/screens/DeckScreen.kt") + read("com/tabula/v3/ui/screens/DeckContent.kt")
         assertTrue("牌堆卡片在宽屏要限宽", deck.contains("LqResponsive.deckCardMaxWidth()"))
         // r799（宽屏复查抓到的护栏洞）：上一版这行钉的是 `DraggableAlbumsGrid.kt`。
         // 那份文件从 2026-11-06（r162 复盘）起就是**零引用死件**，真在渲染的是
@@ -100,7 +100,11 @@ class LqResponsiveTest {
             Regex(Regex.escape(columnRule)).findAll(albums).count())
         assertTrue("默认仍是 3 列（规则写成 2 else 3）", albums.contains(columnRule))
         assertTrue("NAS 瓦片区与图集共用同一栅格常量", albums.contains("const val COLUMNS = 3"))
-        val albumView = read("com/tabula/v3/ui/screens/AlbumViewScreen.kt")
+        // r903：相册页拆成 4 个文件后，读合集（锚点跟着代码走）。
+        val albumView = read("com/tabula/v3/ui/screens/AlbumViewScreen.kt") +
+            read("com/tabula/v3/ui/screens/PhotoGridItem.kt") +
+            read("com/tabula/v3/ui/screens/AlbumTopBarArea.kt") +
+            read("com/tabula/v3/ui/screens/AlbumPickerDialog.kt")
         assertTrue("相册内网格列数要按宽屏 +1", albumView.contains("LqResponsive.photoGridColumns(local.gridColumns)"))
 
         // r786（用户：牌堆顶部两边对齐）：宽屏左右对称补白，日期与图标不再各贴一边。
@@ -225,7 +229,9 @@ class LqResponsiveTest {
         }
         deck.forEach { path ->
             // NAS 牌堆自己不算宽度，卡片几何在 SwipeableCardStack 里（两页共用同一套）。
-            val src = read(path)
+            // r903：DeckScreen 拆分后，卡片几何搬到了 DeckContent，锚点跟着读合集。
+            val src = read(path) +
+                if (path.endsWith("DeckScreen.kt")) read("com/tabula/v3/ui/screens/DeckContent.kt") else ""
             assertTrue("$path 归为牌堆类，但既没调 deckCardMaxWidth() 也没走 SwipeableCardStack",
                 src.contains("LqResponsive.deckCardMaxWidth()") || src.contains("SwipeableCardStack("))
         }

@@ -17,6 +17,22 @@ class ImmutableCollectionParamsTest {
 
     private fun source(path: String): String = File("src/main/java/$path").readText()
 
+
+    /** r903：拆分后代码分散在这 3 个文件，锚点跟着代码走。 */
+    private fun deckSource(): String = listOf(
+        source("com/tabula/v3/ui/screens/DeckScreen.kt"),
+        source("com/tabula/v3/ui/screens/DeckContent.kt"),
+        source("com/tabula/v3/ui/screens/DeckArgs.kt"),
+    ).joinToString("\n")
+
+    /** r903：拆分后代码分散在这 4 个文件，锚点跟着代码走。 */
+    private fun albumSource(): String = listOf(
+        source("com/tabula/v3/ui/screens/AlbumViewScreen.kt"),
+        source("com/tabula/v3/ui/screens/PhotoGridItem.kt"),
+        source("com/tabula/v3/ui/screens/AlbumTopBarArea.kt"),
+        source("com/tabula/v3/ui/screens/AlbumPickerDialog.kt"),
+    ).joinToString("\n")
+
     @Test
     fun `leaf signatures take immutable collections`() {
         val badges = source("com/tabula/v3/ui/components/MediaBadges.kt")
@@ -71,7 +87,7 @@ class ImmutableCollectionParamsTest {
 
         val area = source("com/tabula/v3/ui/screens/DeckTagModeArea.kt")
         assertTrue("拖放目标的 albums 要 remember 后转", area.contains("remember(albums) { albums.toImmutableList() }"))
-        val deck = source("com/tabula/v3/ui/screens/DeckScreen.kt")
+        val deck = deckSource()
         assertTrue("归类弹层的实参要在调用点转", deck.contains("allImages = albumPool.toImmutableList()"))
     }
 
@@ -116,7 +132,7 @@ class ImmutableCollectionParamsTest {
         assertTrue("allImages 默认值要 persistentListOf()", page.contains("allImages: ImmutableList<ImageFile> = persistentListOf()"))
         assertTrue("selectedNasKinds 默认值要 persistentSetOf()", page.contains("selectedNasKinds: ImmutableSet<com.liangqing.photos.deck.DeckListKind> = persistentSetOf()"))
 
-        val deck = source("com/tabula/v3/ui/screens/DeckScreen.kt")
+        val deck = deckSource()
         assertTrue("整库级列表必须 remember 后转（DeckScreen 每张牌都重组）",
             deck.contains("remember(p.allImagesForCleanup) { p.allImagesForCleanup.toImmutableList() }"))
     }
@@ -133,7 +149,7 @@ class ImmutableCollectionParamsTest {
     @Test
     fun `album view takes immutable page level inputs`() {
         // r811：图集页每次刷新/切图集整页重组。
-        val view = source("com/tabula/v3/ui/screens/AlbumViewScreen.kt")
+        val view = albumSource()
         assertTrue("albums 要用 ImmutableList", view.contains("albums: ImmutableList<Album>"))
         assertTrue("allImages 要用 ImmutableList", view.contains("allImages: ImmutableList<ImageFile>"))
         assertTrue("recycledKeys 默认值要 persistentSetOf()", view.contains("recycledKeys: ImmutableSet<String> = persistentSetOf()"))
@@ -146,7 +162,7 @@ class ImmutableCollectionParamsTest {
     @Test
     fun `album content and top bar take immutable collections`() {
         // r812：图集内容页 + 顶栏（页内私有）。
-        val view = source("com/tabula/v3/ui/screens/AlbumViewScreen.kt")
+        val view = albumSource()
         assertTrue("AlbumContentView.images 要用 ImmutableList", view.contains("images: ImmutableList<ImageFile>"))
         assertTrue("AlbumContentView.albums 默认值要 persistentListOf()", view.contains("albums: ImmutableList<Album> = persistentListOf()"))
         assertTrue("顶栏 selectedImageIds 要用 ImmutableSet", view.contains("selectedImageIds: ImmutableSet<String>"))
@@ -157,7 +173,7 @@ class ImmutableCollectionParamsTest {
     @Test
     fun `album picker dialog takes immutable collections`() {
         // r813：归类/移动弹窗的封面池是图集级。
-        val view = source("com/tabula/v3/ui/screens/AlbumViewScreen.kt")
+        val view = albumSource()
         assertTrue("AlbumPickerDialog.albums 要用 ImmutableList", view.contains("albums: ImmutableList<Album>"))
         assertTrue("AlbumPickerDialog.allImages 要用 ImmutableList", view.contains("allImages: ImmutableList<ImageFile>"))
         val pages = source("com/liangqing/photos/ui/CollectionPages.kt")
@@ -192,7 +208,7 @@ class ImmutableCollectionParamsTest {
     @Test
     fun `deck entry takes immutable pools`() {
         // r817：牌堆入口三个图池 —— 每张牌翻动都会重组这一页，收益最大也最危险，改完要真机滑。
-        val deck = source("com/tabula/v3/ui/screens/DeckScreen.kt")
+        val deck = deckSource()
         assertTrue("allImages 要用 ImmutableList", deck.contains("allImages: ImmutableList<ImageFile>"))
         assertTrue("allImagesForCleanup 要用 ImmutableList", deck.contains("allImagesForCleanup: ImmutableList<ImageFile> = allImages"))
         assertTrue("albumCleanupInfos 默认值要 persistentListOf()", deck.contains("albumCleanupInfos: ImmutableList<AlbumCleanupInfo> = persistentListOf()"))
@@ -237,7 +253,7 @@ class ImmutableCollectionParamsTest {
         // r820：筛选面板/悬浮 Dock 两个入口 —— 父页每帧重组，条目本身只有几段。
         val dock = source("com/tabula/v3/ui/components/FilterDockSheet.kt")
         assertTrue("FilterSheetPanel.sections 要用 ImmutableList", dock.contains("sections: ImmutableList<FilterSectionSpec>"))
-        val album = source("com/tabula/v3/ui/screens/AlbumViewScreen.kt")
+        val album = albumSource()
         assertTrue("dockSections 要在定义处转一次", album.contains("val dockSections = listOfNotNull("))
         assertTrue("dockSections 末尾要 toImmutableList", album.contains(").toImmutableList()"))
     }
@@ -265,7 +281,7 @@ class ImmutableCollectionParamsTest {
             "NasDeckScreen.items 要用 ImmutableList",
             source("com/liangqing/photos/ui/NasDeckScreen.kt").contains("items: ImmutableList<DeckItem>")
         )
-        val deck = source("com/tabula/v3/ui/screens/DeckScreen.kt")
+        val deck = deckSource()
         assertTrue("本机牌堆在既有 remember 里转", deck.contains(".Local(it) }.toImmutableList()"))
         assertTrue("NAS 牌堆 remember 后转", deck.contains("remember(local.nasDeckItems) { local.nasDeckItems.toImmutableList() }"))
     }
@@ -318,7 +334,7 @@ class ImmutableCollectionParamsTest {
         assertTrue("重名判定要跟着 existingAlbumNames 重算（原来只认 name，弹层开着改名会留旧快照）",
             dialogs.contains("remember(name, existingAlbumNames)"))
 
-        val albumView = source("com/tabula/v3/ui/screens/AlbumViewScreen.kt")
+        val albumView = albumSource()
         assertTrue("AlbumView 编辑弹层的名字列表要 remember(albums) 后转换",
             albumView.contains("remember(albums) { albums.map { it.name }.toImmutableList() }"))
 
@@ -327,7 +343,7 @@ class ImmutableCollectionParamsTest {
             deckGallery.contains("remember(albums) { albums.map { it.name }.toImmutableList() }"))
 
         // DeckScreen 那处本轮只做类型转换（设备锁屏，本文件改动必须装机实测才能补 remember）。
-        val deck = source("com/tabula/v3/ui/screens/DeckScreen.kt")
+        val deck = deckSource()
         assertTrue("DeckScreen 这处至少要转成 ImmutableList，别退回裸 List",
             deck.contains("p.albumArgs.albums.map { it.name }.toImmutableList()"))
     }

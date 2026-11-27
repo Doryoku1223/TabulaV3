@@ -45,7 +45,8 @@ class VideoControlsPlacementTest {
         assertEquals(
             "「关闭」只该出现在顶栏里 —— 页面内再写一份就回到「两处数值对齐」的老路",
             1,
-            countOf(overlay, "text = \"关闭\"")
+            // r903：「关闭」已迁资源（common_close），锚点改钉资源键。
+            countOf(overlay, "text = stringResource(R.string.common_close)")
         )
         assertTrue(
             "页码与关闭必须在同一条横条里（唯一实现 VideoViewerTopBar）",

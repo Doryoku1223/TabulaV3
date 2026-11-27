@@ -2037,7 +2037,8 @@ private fun VideoViewerTopBar(
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp)
         ) {
             Text(
-                text = "关闭",
+                // task: i18n-tail-2
+                text = stringResource(R.string.common_close),
                 color = Color.White,
                 fontSize = LqFont.Caption,
                 modifier = Modifier

@@ -35,12 +35,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.tabula.v3.R
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
@@ -91,20 +93,25 @@ fun OtherAlbumsScreen(
     ) {
         // r601：统一 LqTopBar（双行标题：主标题 + 「N 个图集 · M 张照片」）
         LqTopBar(
-            title = "其他图集",
+            // task: i18n-tail-2
+            title = stringResource(R.string.oa_title),
             textColor = textColor,
             onBack = {
                 HapticFeedback.lightTap(context)
                 onNavigateBack()
             },
-            subtitle = "${sortedAlbums.size} 个图集 · ${sortedAlbums.sumOf { it.imageCount }} 张照片",
+            subtitle = stringResource(
+                R.string.oa_subtitle,
+                sortedAlbums.size,
+                sortedAlbums.sumOf { it.imageCount }
+            ),
             secondaryTextColor = secondaryTextColor
         )
 
 
         // ========== 说明 ==========
         Text(
-            text = "这些图集因照片较少被自动收纳。点击可查看，点击取出可固定到主图集列表。",
+            text = stringResource(R.string.oa_hint),
             color = secondaryTextColor,
             fontSize = LqFont.Caption,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
@@ -208,7 +215,7 @@ private fun OtherAlbumRow(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${album.imageCount} 张照片",
+                text = stringResource(R.string.oa_photo_count, album.imageCount),
                 color = secondaryTextColor,
                 fontSize = LqFont.Caption
             )
@@ -229,7 +236,7 @@ private fun OtherAlbumRow(
             )
             Spacer(modifier = Modifier.width(4.dp))
             Text(
-                text = "取出",
+                text = stringResource(R.string.oa_unpin),
                 color = accentColor,
                 fontSize = LqFont.Body
             )

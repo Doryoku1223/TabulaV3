@@ -40,10 +40,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tabula.v3.R
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
@@ -182,8 +184,9 @@ fun AlbumDropTarget(
                         
                         if (globalIndex == 0) {
                             // 新建按钮
+                            // task: i18n-tail-2
                             DropTargetChip(
-                                text = "+ 新建图集",
+                                text = stringResource(R.string.adt_new_album),
                                 isSelected = isSelected,
                                 isCreateNew = true,
                                 onPositioned = { coordinates ->
@@ -332,7 +335,7 @@ private fun DropTargetChip(
                     Spacer(modifier = Modifier.width(4.dp))
                     androidx.compose.material3.Icon(
                         imageVector = androidx.compose.material.icons.Icons.Default.Check,
-                        contentDescription = "已在该图集",
+                        contentDescription = stringResource(R.string.album_select_already_in),
                         tint = chipText,
                         modifier = Modifier.size(14.dp)
                     )
@@ -392,7 +395,7 @@ private fun DropTargetChip(
                 Spacer(modifier = Modifier.width(4.dp))
                 Icon(
                     imageVector = Icons.Default.Check,
-                    contentDescription = "已在该图集",
+                    contentDescription = stringResource(R.string.album_select_already_in),
                     tint = chipTextColor,
                     modifier = Modifier.size(14.dp)
                 )
