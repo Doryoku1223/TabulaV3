@@ -419,6 +419,44 @@ sticky 由 `markSynced()` 从 proposed 同步），**不是第三条漏网**。
 > 结论：**「改成全 app 扫描」不是万能解**。钉单文件会随搬家误报，但改成全 app 搜索又会变松。
 > 正确的粒度是**函数体**（`funBodyOf`），前提是签名稳定。
 
+## r921（2026-11-27 23:0x–00:1x）—— **i18n 真债归零**（89 → 0）
+
+`python tools/lq_i18n_baseline.py` 报 **`migratable=0`**。这是 P1-8 的结案。
+
+### 迁掉的 18 处
+
+| 文件 | 处 | 做法 |
+|---|---|---|
+| `CollectionPages` | 7 | 回执/按钮文案走 `stringResource`；`folderTail` 的兜底键**不迁**（见下） |
+| `CleanupLedgerCsv` | 4 | 加 `resources: Resources` 参数，`HEADER` → `HEADER_RES: IntArray`（列顺序仍钉在数据层） |
+| `NasSyncViewModel` | 3 | 复用既有的 `ui(@StringRes)` helper（**它是 `AndroidViewModel`，本来就自己解析资源**） |
+| `CollectionScreen` | 1 | `badgeLabels` / `entryBadges` 收 `recordingLabel`，由 `CollectionDerived.build(resources)` 传入 |
+| `LqDateFormat` | 1 | 加 `unknownText` 参数，5 个调用点各自传 |
+
+### 锁掉的 9 处（之前被误算成 migratable，是**虚高**）
+
+`RecycleGrouping`(1) / `StorageStatsManager`(1) / `PhotoSearchRanking`(1) / `CollectionPages`(1) /
+`CollectionScreen`(1) / `AlbumManager`(2) / `MainActivity`(2) / `NasSyncViewModel`(1)
+
+**其中 4 处是分组键或排序键**：`UNGROUPED = "未分类"`、`groupBy { … ?: "未知" }`、
+`groupBy { … ?: "其他" }`、`folderGroupLabel()` 的返回值。
+迁进资源**不会报错**，而是让回收站/按文件夹分组在运行时**静默错乱**，且没有任何测试会红。
+
+### 三条这轮撞出来的经验
+
+1. **`migratable` 会虚高**：锁定清单原本的规则是「文件里有该锁的+该迁的 ⇒ 一律不锁，宁可高估」。
+   但那些文件早年的用户文案已经迁走、只剩判据/开发者消息时，整文件锁**不违反**该规则。
+   `docs/i18n-locked.txt` 里已补了这条判据（r919 段）。
+2. **回执判型靠文案反推是个横向陷阱**：`NasReceiptPolicy.fromLegacyText` 用
+   `startsWith("已撤销")` / `contains("移入隔离区")` 推类型，决定撤销胶囊 3 秒还是 6 秒、有没有撤销按钮。
+   迁这类文案**必须先把类型显式化**（`DeckDisposeOutcome.quarantined`），否则英文环境撤销入口静默消失。
+3. **参数化"键"是错的方向**：我试过给 `folderTail` 加 `rootLabel` 参数，编译直接炸出 **5 个文件 7 处调用点**，
+   而且多数在拿不到 Context 的纯函数里（`GalleryGrouping` 等）。**函数被多处调用 + 返回值当键 ⇒ 判定为键，不迁。**
+
+### 收尾
+门禁 **1639 / 0 / 8** + detekt 0 + lint 0 Error；出货 `两清-r921-i18n归零-中英对齐-0.62.47.apk`；
+备机 S10e 装 735 启动正常（牌堆渲染、5 张待整理）。**中文逐字未变**，故未做逐像素比对。
+
 ## r918（2026-11-27 22:4x）—— 真机复验：r915/r916 三处「改完没看过」全部通过
 
 设备 S10e（`SM_G970U`，**Android 12 / API 31**，density 540 = 320dp，手势导航），装 732 实测。
