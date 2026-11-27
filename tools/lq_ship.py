@@ -22,9 +22,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 ap = argparse.ArgumentParser()
 ap.add_argument('--name', required=True)
+ap.add_argument('--release', action='store_true',
+                help='用 release 产物（默认 debug）。release 体积约为 debug 的 42%%，'
+                     '但 R8 会剥掉反射面，切之前必须先跑 docs/TODO.md P0-2 的端到端验证')
 a = ap.parse_args()
 
-SRC = 'app/build/outputs/apk/debug/app-debug.apk'
+SRC = ('app/build/outputs/apk/release/app-release.apk' if a.release
+       else 'app/build/outputs/apk/debug/app-debug.apk')
+VARIANT = 'release' if a.release else 'debug'
 assert os.path.isfile(SRC), '缺少 ' + SRC
 
 sdk = os.environ.get('ANDROID_SDK_ROOT') or os.environ.get('ANDROID_HOME') \
@@ -46,6 +51,7 @@ if name_core is None or pkg_core is None or name_core.group(0) != pkg_core.group
     sys.exit('文件名版本 %s 与包内 %s 不符 —— 拒绝出货（先抬 versionName 或改 --name）'
              % (name_core.group(0) if name_core else '(无)', ver.group(2)))
 
+print('[ship] variant = %s' % VARIANT)
 shutil.copyfile(SRC, a.name)
 size = os.path.getsize(a.name)
 md5 = hashlib.md5(open(a.name, 'rb').read()).hexdigest()
@@ -87,6 +93,13 @@ print('APK     : %s' % a.name)
 print('bytes   : %d   md5 %s' % (size, md5))
 print('aapt2   : %s' % version)
 print('dex(%d) : 最高 %d %s' % (len(dexes), best[0], best[1]))
-print('关注类  : ' + '  '.join('%s=%s' % (k, named.get(k, '-')) for k in watch))
+if VARIANT == 'debug':
+    # debug 不混淆，类名原样，这条审计有意义。
+    print('关注类  : ' + '  '.join('%s=%s' % (k, named.get(k, '-')) for k in watch))
+else:
+    # r907：release 下 R8 把类名改成短名 + renaming 映射不落 APK，dexdump 只能看到 Cls_1a2b3c。
+    # 直接查会返回一串'-'，看起来像"这些类都没了"，其实是查不到名字 —— 静默失效比崩更危险，
+    # 所以显式跳过并说明。要看真实数字请用 debug 包，或用 --keep-mapping 出 mapping 再反查。
+    print('关注类  : 跳过（release 下 R8 会重命名，dexdump 查不到原名；用 debug 包审计）')
 print('红线    : %s' % ('PASS (<255)' if best[0] < 255 else 'FAIL >=255'))
 print('临时 dexdump 已清理；.shots 被 gitignore')

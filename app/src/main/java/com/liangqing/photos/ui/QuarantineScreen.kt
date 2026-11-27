@@ -197,8 +197,10 @@ fun QuarantineScreen(
                 CollectionEntry(
                     id = item.path.value,
                     title = item.displayName,
+                    // task: i18n-cleanup —— folderTail 在 originalPath 为空/空白时返回空串（不是 null），
+                    // listOfNotNull 不过滤空串，会让 joinToString 拼出前导「 · 」。这里显式 takeIf 过滤。
                     subtitle = listOfNotNull(
-                        folder,
+                        folder.takeIf { it.isNotBlank() },
                         item.month.takeIf { it.isNotBlank() && !folder.contains(it) },
                         LqSizeFormat.of(item.sizeBytes ?: 0L),
                         formatStamp(item.lastModifiedMillis)
@@ -381,7 +383,7 @@ fun QuarantineScreen(
             // r358（用户 21:1x 拍板「纳入延迟提交」，明确推翻 r304 的「松手即删」）：
             // 上滑只标记待删，与批量入口共用同一条提交链；仍从查看器序列摘除，
             // 免得画面停在已标记的那一张上（宫格仍显示 + 红角标）。
-            swipeHints = ViewerSwipeHints.Quarantine,
+            swipeHints = ViewerSwipeHints.quarantine(LocalContext.current),
             onDelete = { viewerItem ->
                 viewerItem.entryOrNull?.let { entry ->
                     byId[entry.key]?.let { target ->

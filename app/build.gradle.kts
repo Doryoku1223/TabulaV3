@@ -36,12 +36,9 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // r544：只打 64 位（arm64 真机 + x86_64 模拟器）。
-        // 起因：ML Kit 中文 OCR 的 native 库按 ABI 各带一份，四个 ABI 全打会让包从 70MB 涨到 117MB；
-        // 砍掉 armeabi-v7a / x86 后回到可接受区间。32 位设备从此装不了（本项目只服务自己的手机）。
-        ndk {
-            abiFilters += listOf("arm64-v8a", "x86_64")
-        }
+        // r544：只打 64 位。r907：ABI 拆分到各 buildType —— release 只要 arm64（真机），
+        // debug 保留 x86_64（模拟器）。x86_64 那 23.77 MB 对真机出货包是纯浪费。
+        // 起因：ML Kit 中文 OCR 的 native 库按 ABI 各带一份，四个 ABI 全打会让包从 70MB 涨到 117MB。
 
         ksp {
             arg("room.schemaLocation", "$projectDir/schemas")
@@ -49,6 +46,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // 模拟器是 x86_64、备机是 arm64 ⇒ 调试包双 ABI 都留，方便随便装。
+            ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -57,12 +58,22 @@ android {
             // 必须先卸载 ⇒ prefs / Room 索引 / 回收站台账全丢。
             // 注意：release 变体至今没在真机跑过冒烟，**出货口径仍是 debug**（tools/lq_ship.py 未改）。
             signingConfig = signingConfigs.getByName("debug")
+            // r907：出货包只服务真机（arm64）。砍掉 x86_64 省 23.77 MB —— 已核实没有 reflect()/JNI
+            // 靠 ABI 选分支的代码，两套 .so 字节完全相同。模拟器请用 debug 变体。
+            ndk { abiFilters += "arm64-v8a" }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
         }
     }
+
+    // r907：**刻意不设 packaging.useLegacyPackaging**。
+    // 设成 true 会让 .so 在 APK 里被压缩：APK 从 34 → 18 MB，但装完照样解压回 /data，
+    // 占用的存储**一分没少**，只是把体积从"下载时"挪到"安装后"（还多付一次解压时间）。
+    // 本项目的包只有自己装（不是分发），所以默认的 store 方式才是对的：
+    // APK 大一点无所谓，装完不额外占空间、启动直接 mmap 不额外解压。
+    // 如果将来要发版给别人，再考虑打开它。
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
