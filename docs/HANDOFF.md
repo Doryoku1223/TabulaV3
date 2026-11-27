@@ -306,7 +306,7 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（以 `git log -1` 为准），版本 **726 / 0.62.38-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **HEAD**（以 `git log -1` 为准），版本 **727 / 0.62.39-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包** = `两清-r876-牌堆文案与无障碍进资源-0.62.2.apk`（133,806,144 B / md5 `6ccd2ffa8cfa988602f0ba19449ea66e`）；
   dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 690**，更早全部作废。
 - **GATE** = `testDebugUnitTest` **1558 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
@@ -2607,6 +2607,77 @@ val gapText = ...`），要么整个函数重写
 已写 `tools/lq_a11y_dock_audit.py` 供下次普查。
 
 **门禁**：tests **1591** / 0 / 8 + detekt 0 + lint 0 Error。出货 **726 / 0.62.38**。
+
+### r911（2026-11-27 17:0x）—— state 残留 + 品牌收敛 + 底部 dock 推广（出货 727）
+
+## 一、修的真 bug：批量取消后状态卡死
+
+用户取消批量隔离后，`state` 停在 `Scanning(CLEANUP)`，而 `cleanBacklog` 入口有这个闸：
+
+```kotlin
+if (state is SyncUiState.Scanning) { reject(SCANNING); return }
+```
+
+⇒ **用户取消之后，再点「批量隔离」会被当成「正在扫描」拒掉**，要等下一轮扫描或重启才恢复。
+`awaitScanSettled()` 也会一直挂着等。
+
+修法是取消路径也落到一个明确的终态，不是简单设 `Idle`（那会丢掉"之前是 Planned 还是 Executed"）。
+
+## 二、**我上一轮报错了一个 bug**
+
+上一轮我说「`quarantineNasDirect` 不重置 `bodyPhase`，导致批量进度写进单份搬家进度条」。
+
+**`bodyPhase` 这个标识符在全仓 0 命中** —— 是我凭印象写的，根本没这个字段。
+
+实际观察到的是：`disposeFromDeck` 对单份搬家会调 `cleanBacklog(setOf(item.key))`，
+**于是走了批量的进度条**。那是**有意复用**（同一套进度-取消-部分摘除骨架），不是 bug。
+
+**教训**：报"某字段没重置"之前先 `grep` 那个字段名。凭记忆写标识符，等于让下游去追一个不存在的东西。
+
+## 三、品牌名：三个并存 → 两个
+
+| 名字 | 原处数 | 处理 |
+|---|---|---|
+| `Cull`（英文） | 22 | 保留（r873 已拍板） |
+| `Tabula`（英文） | 16 | → `Cull` |
+| `Tabula`（中文侧） | 13 | → `两清` |
+| `LiangQing` | 2 | → `Cull` / `%1$s` |
+
+**最硬的一条**：小组件 layout 里 `android:text="Tabula"` —— 那是**用户直接看得见的文字**，
+改成 `@string/app_name`。
+
+**保留不动的**：`"基于开源项目 Tabula V3 衍生"` 这类上游归属（改成品牌名反而是错的）。
+
+## 四、底部 dock 推广到 5 处 —— 踩到一个真坑
+
+5 处 `FilterDock` 和牌堆切换器同构，720dp 会整块塌。但——
+
+**4/5 的浮层处在已经 `statusBarsPadding()` 的子树里**。Compose 的 inset 会被 consume，
+子树里读 `WindowInsets.statusBars` **恒为 0** ⇒ 宽屏抬升公式退化成 `max(24, 0+8) = 24`，
+**一行不动、编译也不报错**。
+
+试过两条路：
+1. **CompositionLocal 从根注入** → detekt 的 `CompositionLocalCreation` 拦，且**成员级/文件级 `@Suppress` 都不认**
+2. **`ViewCompat.getRootWindowInsets(view)`** → 读的是**窗口**的 insets，**不经过 Compose 的消费链**，任何子树深度都拿到真值 ✅
+
+选了 2。**不需要新建 CompositionLocal，也不需要 `MainActivity` 注入，5 个调用点零胶水。**
+
+**每处还必须同步改配套 `contentPadding`**，否则胶囊抬上去会压住最后一行——不做就是新 bug。
+
+## 五、顺带修了一个"半个修复"
+
+`NasDeckScreen` 的 `deckToggleClearance()` 原来也在消费子树里读到 0 ⇒ 宽屏让位恒 92dp，
+而胶囊已经抬到 85.3dp ⇒ **胶囊会压住「N 张待整理」**。
+
+这说明**上一轮那个 a11y 修复只修了牌堆、没修配套的让位** —— 是半个修复。
+
+## 六、i18n 口径工具
+
+新增 `docs/i18n-locked.txt`（27 文件 / 301 处锁定白名单）+ `lq_i18n_baseline.py` 输出 `migratable`，
+带**双向漂移检测**（白名单写多了或代码真变了都 exit 1）。
+
+**门禁**：tests **1599** / 0 / 8 + detekt 0 + lint 0 Error。出货 **727 / 0.62.39**。
+**设备实测**：720dp 牌堆 `卡片 [462,2081][499,2110]` / `图库 [582,2081][619,2110]` 正常。
 
 ## 🗂 历史与明细
 
