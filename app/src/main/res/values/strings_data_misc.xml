@@ -4,6 +4,16 @@
 <resources>
     <!-- AlbumManager.createAlbum：error() 的 message 会被调用方直接拼进 Toast -->
     <string name="album_err_create_folder">无法创建图集文件夹，请检查存储权限</string>
+    <!-- task: i18n-final AlbumBatchResult.message：MainActivity 的三处 Toast -->
+    <string name="album_batch_empty">没有选中照片</string>
+    <string name="album_batch_not_found_copy">找不到选中的照片，未复制</string>
+    <string name="album_batch_not_found_move">找不到选中的照片，未移动</string>
+    <string name="album_batch_failed_copy">复制失败，请检查系统相册权限后重试</string>
+    <string name="album_batch_failed_move">移动失败，请检查系统相册权限后重试</string>
+    <string name="album_batch_done_copy">已复制 %1$d 张到「%2$s」</string>
+    <string name="album_batch_done_move">已移动 %1$d 张到「%2$s」</string>
+    <string name="album_batch_done_partial_copy">已复制 %1$d 张到「%2$s」，%3$d 张失败</string>
+    <string name="album_batch_done_partial_move">已移动 %1$d 张到「%2$s」，%3$d 张失败</string>
 
     <!-- BatchCompletionScreen：完成总结页 -->
     <string name="batch_done_content_desc">整理完成</string>

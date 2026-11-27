@@ -76,17 +76,25 @@ class UndoSnackbarFeedbackTest {
     }
 
     @Test
-    fun `r742 all undo and receipt pills share one bottom anchor`() {
+    fun `r742 all undo and receipt pills share one nav-aware bottom anchor`() {
         val s = snackbar()
-        // 锚点只定义一次：位移量写进共享构件，六处挂载点共用。
+        // 锚点只定义一次：落点写进共享构件，所有挂载点共用。
         assertTrue("锚点对象必须在 UndoSnackbar.kt 里",
             s.contains("object UndoSnackbarAnchor"))
-        assertTrue("位移量 = 74dp（r511 真机定稿：完整盖住「X 张待整理」、阴影不压底部胶囊顶）",
-            s.contains("BottomInset: Dp = 74.dp"))
-        assertTrue("统一入口必须是 BoxScope 包装，内部自己 align(BottomCenter)",
+        // task: bottom-bar —— 74dp 不再是一个裸数字，而是「24 切换器底留白 + 44 切换器 + 6 间隙」；
+        // 三个加数全部来自 LqResponsive 的公开常量。
+        assertTrue("胶囊底边必须由 LqResponsive 的切换器常量推导",
+            s.contains("LqResponsive.DECK_TOGGLE_BOTTOM_PADDING_DP") &&
+                s.contains("LqResponsive.DECK_TOGGLE_HEIGHT_DP"))
+        assertTrue("统一入口必须是 BoxScope 包装：自己 align + 读真实导航栏 inset",
             s.contains("fun BoxScope.UndoSnackbarBottom(") &&
                 s.contains(".align(Alignment.BottomCenter)") &&
-                s.contains(".padding(bottom = UndoSnackbarAnchor.BottomInset)"))
+                s.contains(".navigationBarsPadding()") &&
+                s.contains("UndoSnackbarAnchor.PaddingAboveNavigationBar"))
+        assertFalse("不许再回到「离屏幕底写死 74dp」的旧口径",
+            s.contains("val BottomInset"))
+        assertFalse("wrapper 不许再用写死的 BottomInset",
+            s.contains(".padding(bottom = UndoSnackbarAnchor.BottomInset)"))
 
         // 六个挂载点都必须走统一入口，且不许再各自写位移。
         val deck = deck()
@@ -104,7 +112,27 @@ class UndoSnackbarFeedbackTest {
 
         val coll = source("com/liangqing/photos/ui/CollectionScreen.kt")
         assertTrue("四清单覆盖槽必须自己给底部对齐（r742 前直接 invoke()，胶囊跑到屏幕顶部）",
-            coll.contains("UndoSnackbarAnchor.BottomInset") &&
-                coll.contains(".align(Alignment.BottomCenter)"))
+            coll.contains(".align(Alignment.BottomCenter)"))
+        assertTrue("覆盖槽拿的是裸 UndoSnackbar，必须自己补导航栏 inset（task: bottom-bar）",
+            coll.contains("UndoSnackbarAnchor.PaddingAboveNavigationBar") &&
+                coll.contains(".navigationBarsPadding()"))
+        assertFalse("覆盖槽不许再用旧口径", coll.contains("UndoSnackbarAnchor.BottomInset"))
+    }
+
+    /**
+     * task: bottom-bar 的反向护栏：旧锚点 `UndoSnackbarAnchor.BottomInset`（离屏幕底 74dp）
+     * 在三键导航下会把撤销条整条压进系统栏带 —— 必须**一处消费方都不剩**，防将来有人图省事再加回来。
+     */
+    @Test
+    fun `no legacy fixed 74dp anchor left in main sources`() {
+        val offenders = sourceRoot().walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .filter { it.readText().contains("UndoSnackbarAnchor.BottomInset") }
+            .map { it.name }
+            .toList()
+        assertTrue(
+            "旧的写死锚点必须没有消费方，现在还有：$offenders",
+            offenders.isEmpty()
+        )
     }
 }

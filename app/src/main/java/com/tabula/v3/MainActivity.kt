@@ -1692,7 +1692,7 @@ fun TabulaApp(
                                 val result = albumManager.moveImagesToAlbum(
                                     imageKeys, selectedAlbumId.orEmpty(), targetAlbumId
                                 )
-                                Toast.makeText(context, result.message(false, targetAlbumId), Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, result.message(context, false, targetAlbumId), Toast.LENGTH_SHORT).show()
                                 if (result.succeeded > 0) albumContentRefreshKey++
                             }
                         } else {
@@ -1704,7 +1704,7 @@ fun TabulaApp(
             onCopyToAlbum = { imageKeys, targetAlbumId ->
                 scope.launch {
                     val result = albumManager.copyImagesToAlbum(imageKeys, targetAlbumId)
-                    Toast.makeText(context, result.message(true, targetAlbumId), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, result.message(context, true, targetAlbumId), Toast.LENGTH_SHORT).show()
                     if (result.succeeded > 0) albumContentRefreshKey++
                 }
             },
@@ -1863,7 +1863,7 @@ fun TabulaApp(
             onClassifyToAlbum = { imageKeys, targetAlbumId ->
                 scope.launch {
                     val result = albumManager.copyImagesToAlbum(imageKeys, targetAlbumId)
-                    Toast.makeText(context, result.message(true, targetAlbumId), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, result.message(context, true, targetAlbumId), Toast.LENGTH_SHORT).show()
                 }
             },
             albums = shownAlbums,

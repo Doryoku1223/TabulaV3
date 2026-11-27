@@ -890,13 +890,22 @@ fun SwipeableViewerOverlay(
         val favTarget = currentItem?.takeIf { onToggleFavorite != null && !pageIsVideo && it.imageOrNull != null }
         // r565：底部动作行要不要渲染（拆命名 val——ComplexCondition 阈值 6，凑到 7 会红）。
         val showBottomRow = actions != null || showInfoPill || canShare || favTarget != null
+        // task: viewer-bottom：宽屏（≥600dp）这一栏抬到「状态栏 + 8dp」（与牌堆胶囊同一 token）——
+        // 否则栏底只离屏底 navigationBars + 16dp，在 dp 上矮于状态栏时整栏落进 a11y
+        // 可见区下缘那条被裁的带子里（见 LqResponsive.bottomDockBottomPadding 的实测注释）。
+        // 手机档不参与：恒 16dp，连 token 都不求值 ⇒ 320/360/400dp 上逐像素不变。
+        val bottomActionsPad = if (LqResponsive.widthClass() == LqWidthClass.EXPANDED) {
+            LqResponsive.bottomDockBottomPadding()
+        } else {
+            16.dp
+        }
         if (!isExiting && readyForDismiss && showBottomRow) {
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 16.dp)
+                    .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = bottomActionsPad)
                     .onGloballyPositioned {
                         bottomActionsHeight = with(density) { it.size.height.toDp() }
                     },
@@ -992,12 +1001,19 @@ fun SwipeableViewerOverlay(
  */
 @Composable
 private fun OcrTextSheet(text: String, onDismiss: () -> Unit) {
+    // task: viewer-bottom：与底部动作区同一条口径 —— 宽屏抬到「状态栏 + 8dp」，手机档仍 12dp。
+    // 背景画在 padding 之前，抬升只挪内容、不撕开纸面。
+    val sheetBottomPad = if (LqResponsive.widthClass() == LqWidthClass.EXPANDED) {
+        LqResponsive.bottomDockBottomPadding()
+    } else {
+        12.dp
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(Color(0xFF1C1C1E), RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = sheetBottomPad)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

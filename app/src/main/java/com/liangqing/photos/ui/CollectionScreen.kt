@@ -855,11 +855,15 @@ fun CollectionScreen(
         // ⚠️ 必须留在根 Box **内部**并自己给对齐：以前它写在 Box 外面（直接 invoke()），
         // 于是按父容器的默认位置渲染 —— 用户报障「NAS 独有里撤销胶囊跑到顶部了」。
         // 位移量取 UndoSnackbarAnchor，与手机/NAS 牌堆同一个数。
+        // task: bottom-bar —— 这里拿的是**裸** UndoSnackbar（没有 UndoSnackbarBottom 帮忙读 inset），
+        // 旧写法只写「离屏幕底 74dp」⇒ 三键导航下整条落进系统栏带。根 Box 只吃 statusBarsPadding
+        // （见本函数开头），没有祖先消费过导航栏 inset，所以这里补一次 navigationBarsPadding 不会叠双倍。
         bottomOverlay?.let { overlay ->
             Box(
                 Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = com.tabula.v3.ui.components.UndoSnackbarAnchor.BottomInset)
+                    .navigationBarsPadding()
+                    .padding(bottom = com.tabula.v3.ui.components.UndoSnackbarAnchor.PaddingAboveNavigationBar)
             ) { overlay() }
         }
     }

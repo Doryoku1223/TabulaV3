@@ -27,8 +27,6 @@ import com.liangqing.photos.sync.PhoneDeletion
 import com.liangqing.photos.sync.SyncExecutor
 import com.liangqing.photos.sync.SyncPolicy
 import com.liangqing.photos.sync.hidingQuarantinedNas
-import com.liangqing.photos.sync.restoringQuarantined
-import com.liangqing.photos.sync.restoringQuarantinedNas
 import com.tabula.v3.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -164,9 +162,11 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      *
      * 查看器上滑走的是批量路径 `cleanBacklog`，它以前一个路径都不记 —— 撤销拿到的永远是 null，
      * 直接回一句失败；若之前牌堆里隔离过一张，还会把那张错搬回来。现在两条路都往这里落真实 MOVE。
+     *
+     * task: step3 —— 撤销栈跟着 `undoNasQuarantine` 一起搬进 NasQuarantineRecoveryActions：
+     * 写点在那边，这里只留读口（getter 读到的是那边的 mutableStateOf，快照读法照旧生效）。
      */
-    var lastNasQuarantineMoves by mutableStateOf<List<LastNasQuarantine>>(emptyList())
-        private set
+    val lastNasQuarantineMoves: List<LastNasQuarantine> get() = recovery.lastMoves
 
     /**
      * r774（用户报障「隔离区下滑还原后『手机上也要恢复吗』弹窗没了」）：隔离区牌堆下滑还原
@@ -830,9 +830,6 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     }
 
     companion object {
-        /** r765：按原路径留底的隔离条目上限 —— 够覆盖一次牌堆/查看器操作，不让它无限长。 */
-        private const val MAX_UNDO_ORIGIN_PATHS = 500
-
         /** 自动扫描间隔的语义值：0 = 每次都扫，-1 = 只手动扫，正数 = 间隔分钟。 */
         const val AUTO_SCAN_EVERY_TIME = 0
         const val AUTO_SCAN_MANUAL_ONLY = -1
@@ -1195,9 +1192,9 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                 // r760（用户报障「上滑隔离后撤销失败」）：把这一轮真实搬走的去向落下来，
                 // 回执上的「撤销」才能反向搬回。以前只有「单份直搬」那条路记，查看器走的批量路一个都没记。
                 if (report.nasMoves.isNotEmpty()) {
-                    lastNasQuarantineMoves = report.nasMoves.map {
+                    recovery.recordMoves(report.nasMoves.map {
                         LastNasQuarantine(originPath = it.originPath, quarantinePath = it.quarantinePath)
-                    }
+                    })
                     // r763：隔离成功后共享的隔离区清单缓存（图库四瓦片 / 牌堆）还停在旧的，
                     // 30 秒内进隔离区看到的还是上一份——直接作废，跟单份直搬路径同一口径。
                     QuarantineListCache.invalidate()
@@ -1407,10 +1404,12 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
                             // 点击反向 MOVE 回原位。下一次隔离覆盖上一个窗口（只撤最近一次）。
                             // r762：撤销要把条目放回清单，所以先把摘掉的那一条留一份。
                             rememberForUndo(keys)
-                            lastNasQuarantineMoves = listOf(
-                                LastNasQuarantine(
-                                    originPath = path,
-                                    quarantinePath = destination.value
+                            recovery.recordMoves(
+                                listOf(
+                                    LastNasQuarantine(
+                                        originPath = path,
+                                        quarantinePath = destination.value
+                                    )
                                 )
                             )
                             // 与批量隔离同源的「累计整理」账本（批量路径在 cleanBacklog 收尾记账）。
@@ -1447,317 +1446,58 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         return failure
     }
 
-    /**
-     * r690：撤销最近一次牌堆上滑隔离——反向 MOVE（隔离区 → 原位）。
-     * 只动文件位置与计数/缓存，不触发重扫（当前牌堆不受干扰，清单下次扫描自然恢复）；
-     * 累计整理账本回冲一笔（count=-1，Store 内 coerceAtLeast(0) 防负）。
-     * @return true = 已放回原位；false = 失败（回执提示去隔离区手动放回）。
-     */
-    /**
-     * r762（用户报障「撤销后在 NAS 独有里面也没有」）：撤销窗口里「被摘掉的清单条目」。
-     *
-     * 隔离成功会把条目从 proposed / state / stickyBacklog 和 Room 缓存里都摘掉，
-     * 而撤销以前只做反向 MOVE —— 文件回到 NAS，清单却还停在「已经搬走」的样子，
-     * 用户看到的就是「隔离区里没了，NAS 独有里也没有」。这里把摘的那几条留一份，
-     * 撤销成功时原样并回去。
-     */
-    private var quarantinedForUndo: com.liangqing.photos.sync.BacklogReport? = null
+    // ===== task: step3 —— 撤销栈 / 还原回收 =====
+    // 这一整块（撤销栈 + rememberForUndo + restoreUndoneEntries + restoreQuarantinedEntries
+    //  + invalidateSnapshots + repairBacklogFromDisk + mergeRestoredPaths + undoNasQuarantine）
+    // 原位搬进 NasQuarantineRecoveryActions：它们共同回答「文件已经搬走（或刚搬回），本地清单
+    // 怎么跟着回去」，只动本地清单 / Room 缓存 / 目录快照，外加一次反向 MOVE。
+    // 宿主只留同名转调，UI 调用点与 `vm.lastNasQuarantineMoves` 的 Compose 读法一字未改。
+    private val recovery = NasQuarantineRecoveryActions(
+        storage = object : RecoveryStorage {
+            override suspend fun saveBacklog(scopeKey: String, report: BacklogReport) {
+                cache.save(scopeKey, report)
+            }
 
-    /**
-     * r765（用户报障②：「隔离区松手下滑还原，NAS 独有里面找不到」）：按**原路径**留底的最近一批隔离条目。
-     *
-     * 隔离区还原以前只能靠「文件名@字节数」拼回身份键，拿不到字节数就整条丢弃（清单里永远少这一项）。
-     * 而这一项原本就在清单里 —— 隔离时把它的原条目留一份，还原时按原路径直接取回，字节数拿不拿到都不影响。
-     */
-    private val removedByOriginPath = java.util.Collections.synchronizedMap(
-        java.util.LinkedHashMap<String, com.liangqing.photos.sync.NasOnlyItem>()
+            override suspend fun invalidateSnapshotPaths(
+                scopeKey: String,
+                paths: Set<String>,
+                roots: Collection<String>
+            ) {
+                scanSnapshots.invalidatePaths(scopeKey, paths, roots)
+            }
+        },
+        scopeKey = { cacheScopeKey() },
+        currentBacklog = { currentBacklog },
+        landBacklog = { next -> updateBacklog(next) },
+        photosRoot = { activeRoot ?: preferences.configuredPhotosRoot() },
+        quarantineRoot = { preferences.configuredQuarantineRoot() },
+        nasEnabled = { nasEnabled },
+        scanActive = { scanJob?.isActive == true },
+        showingCachedBacklog = { showingCachedBacklog },
+        rescan = { scanAndPlanInternal(prune = false) },
+        runWithClient = { block -> withClient(block) },
+        onQuarantineCountDelta = { delta -> updateQuarantineCount(delta) },
+        recordCleanupStats = { count ->
+            com.tabula.v3.data.repository.CleanupStatsStore(getApplication())
+                .addCleaned(count = count, bytes = 0L)
+        }
     )
 
-    /** 摘除前留底：只留这一批 key 对应的条目，其它一概不动。 */
-    private fun rememberForUndo(keys: Set<String>) {
-        if (keys.isEmpty()) return
-        val source = currentBacklog ?: run {
-            android.util.Log.i("LqQuarantine", "undo buffer skipped: backlog=null keys=${keys.size}")
-            return
-        }
-        val nas = source.nasOnly.filter { it.identity.key in keys }
-        val mismatch = source.sizeMismatch.filter { it.nasIdentity.key in keys }
-        android.util.Log.i(
-            "LqQuarantine",
-            "undo buffer vm=${System.identityHashCode(this)} keys=${keys.size} nas=${nas.size} " +
-                "mismatch=${mismatch.size} fromNas=${source.nasOnly.size} fromMismatch=${source.sizeMismatch.size}"
-        )
-        if (nas.isEmpty() && mismatch.isEmpty()) return
-        synchronized(removedByOriginPath) {
-            removedByOriginPath.clear()
-            nas.take(MAX_UNDO_ORIGIN_PATHS).forEach { item ->
-                item.paths.forEach { path -> removedByOriginPath[path] = item }
-            }
-        }
-        quarantinedForUndo = source.copy(
-            nasOnly = nas,
-            phoneOnly = emptyList(),
-            phoneOnlyCount = 0,
-            sizeMismatch = mismatch
-        )
-    }
+    private fun rememberForUndo(keys: Set<String>) = recovery.rememberForUndo(keys)
 
-    /** 撤销成功：把留底的条目并回清单（互联态 + 粘性态 + Room 缓存三处同口径）。 */
-    private suspend fun restoreUndoneEntries() {
-        val removed = quarantinedForUndo
-        quarantinedForUndo = null
-        if (removed == null) {
-            android.util.Log.i(
-                "LqQuarantine",
-                "undo restore: buffer empty vm=${System.identityHashCode(this)}"
-            )
-            return
-        }
-        val base = currentBacklog
-        val restored = if (base == null) removed else base.restoringQuarantined(removed)
-        android.util.Log.i(
-            "LqQuarantine",
-            "undo restore add nas=${removed.nasOnly.size} mismatch=${removed.sizeMismatch.size} " +
-                "baseNas=${base?.nasOnly?.size ?: -1} baseMismatch=${base?.sizeMismatch?.size ?: -1} " +
-                "-> nas=${restored.nasOnly.size}"
-        )
-        // task: nas-step0 —— 三个载体 + 缓存同口径（updateBacklog 负责前三者）。
-        updateBacklog(restored)
-        runCatching { cache.save(cacheScopeKey(), restored) }
-    }
+    private suspend fun invalidateSnapshots(paths: Set<String>) = recovery.invalidateSnapshots(paths)
 
-    /**
-     * r763（用户报障「隔离区下滑恢复后，NAS 独有里面恢复的比较慢」）：隔离区还原成功后
-     * 立刻把这几条并回 NAS 独有清单，不再等自动扫描（15 分钟节流）。
-     *
-     * 隔离区页（[com.liangqing.photos.app.QuarantineViewModel]）与 NAS 清单各持一个 VM，
-     * 这里只收「已经搬回 NAS 的条目」，用原路径 + 文件名 + 大小拼回身份键；拿不到大小的
-     * 条目跳过（身份键离不开字节数，宁可不虚构一条）。下一轮真扫描会以磁盘为准再校一次。
-     */
-    suspend fun restoreQuarantinedEntries(items: List<com.liangqing.photos.nas.QuarantinedItem>) {
-        if (items.isEmpty()) return
-        // r773（用户报障「隔离区还原后 NAS 独有出现、刷新就没了」）：还原把文件搬回各 originPath，
-        // 以前一条快照都没失效 ⇒ 下次扫描按旧目录 mtime 跳过、还原的条目又被刷掉。必须失效原目录。
-        invalidateSnapshots(
-            items.map { it.originalPath.value }.filter { it.isNotBlank() }.toSet()
-        )
-        // r779（用户实测「撤销/还原后浏览器不立即呈现，过一会儿又出现在正确的位置」）：
-        // 先做**路径级**定位 —— 文件刚搬回 originPath，对它所在目录发一次 Depth:1，
-        // 用磁盘上的 name/size/mtime 拼出真条目。通常一个请求、几百毫秒内就能让界面更新，
-        // 不再依赖留底/字节数这些随时可能取不到的料。
-        val restoredPaths = items.map { it.originalPath.value }.filter { it.isNotBlank() }
-        var pathMerged = 0
-        if (restoredPaths.isNotEmpty()) {
-            withClient { client -> pathMerged = mergeRestoredPaths(client, restoredPaths) }
-            android.util.Log.i(
-                "LqQuarantine",
-                "quarantine restore by path: paths=${restoredPaths.size} merged=+$pathMerged"
-            )
-        }
-        if (pathMerged > 0) return
-        val restored = items.mapNotNull { item ->
-            // r765：先看留底里有没有同一个原路径的条目 —— 那是**原来的清单项**，路径、字节数都是真的，
-            // 比用「文件名@字节数」重拼一条更准（也解决字节数拿不到就整条丢的毛病）。
-            removedByOriginPath[item.originalPath.value]?.let { return@mapNotNull it }
-            val size = item.sizeBytes ?: return@mapNotNull null
-            com.liangqing.photos.sync.NasOnlyItem(
-                identity = com.liangqing.photos.sync.Identities.of(item.displayName, size),
-                paths = listOf(item.originalPath.value),
-                sizeBytes = size,
-                lastModifiedMillis = item.lastModifiedMillis
-            )
-        }
-        android.util.Log.i(
-            "LqQuarantine",
-            "quarantine restore: items=${items.size} sized=${restored.size} " +
-                "baseNas=${currentBacklog?.nasOnly?.size ?: -1}"
-        )
-        if (restored.isEmpty()) {
-            // r778：以前这里直接 return —— 拼不出条目（字节数缺失 / 清单里没留底）时，
-            // 文件已经搬回 NAS，清单却一条都不加，用户看到的就是「两边都不见了」。
-            // 现在无论如何都以磁盘为准校一次。
-            repairBacklogFromDisk()
-            return
-        }
-        val base = currentBacklog
-        if (base == null) {
-            // 同一条道理：这一轮还没扫过（currentBacklog 为 null）时合并没有落点。
-            repairBacklogFromDisk()
-            return
-        }
-        val merged = base.restoringQuarantinedNas(restored)
-        if (merged === base) {
-            repairBacklogFromDisk()
-            return
-        }
-        android.util.Log.i("LqQuarantine", "quarantine restore merged nas=${merged.nasOnly.size}")
-        // task: nas-step0 —— 三个载体同口径（缓存另走 IO 回写）。
-        updateBacklog(merged)
-        // 界面先更新，Room 回写放 IO（调用点来自隔离区页的 LaunchedEffect，跑在主线程）。
-        withContext(Dispatchers.IO) {
-            runCatching { cache.save(cacheScopeKey(), merged) }
-        }
-        // 合并只是**快速路径**；真正的真相在磁盘上，再校一次（快照已失效，只重列相关目录）。
-        repairBacklogFromDisk()
-    }
+    private fun repairBacklogFromDisk() = recovery.repairBacklogFromDisk()
 
-    /**
-     * r780（真机实测）：撤销/还原/隔离后作废目录快照 —— **把祖先链一起作废**。
-     *
-     * 扫描剪枝自顶向下：父目录 mtime 没变就被整棵剪掉，此时只失效子目录等于没失效
-     * （实测 visited=1 / pruned=318，还原的文件扫描根本看不到 → 「刷新就没了」）。
-     * 所以这里带上两个根当边界（备份根 / 隔离区根），一路清到根为止。
-     */
-    private suspend fun invalidateSnapshots(paths: Set<String>) {
-        if (paths.isEmpty()) return
-        val roots = listOfNotNull(
-            (activeRoot ?: preferences.configuredPhotosRoot())?.value,
-            preferences.configuredQuarantineRoot()?.value
-        )
-        scanSnapshots.invalidatePaths(cacheScopeKey(), paths, roots)
-    }
-
-    /**
-     * r778（用户报障「NAS 独有 ↔ 隔离区联动依旧：隔离后撤销两边都看不到 / 隔离后到隔离区恢复两边都不见了」）：
-     * **以磁盘为准**重算一次清单。
-     *
-     * 为什么不再加一条增量逻辑：撤销（`restoreUndoneEntries`，靠 `quarantinedForUndo` 留底）与
-     * 还原（`restoreQuarantinedEntries`，靠原路径留底或「文件名@字节数」重拼）是两条完全独立的
-     * 合并路径，却同时「条目回不来」——说明病根不在某一条分支，而在「清单增量 vs 磁盘真相」这个范式：
-     * 增量只要有一个入口取不到料（留底被下一次隔离覆盖、字节数缺失、`currentBacklog` 还是 null），
-     * 条目就永久缺一条，只能等下一轮自动扫描（15 分钟节流）。
-     *
-     * 调用点都在「文件已经搬回原位」之后，且此前已 `invalidatePaths` 过相关目录，
-     * 所以这一扫只会重列那几个目录（几个 PROPFIND），不是全量。
-     */
-    private fun repairBacklogFromDisk() {
-        if (!nasEnabled) return
-        if (scanJob?.isActive == true) return
-        android.util.Log.i(
-            "LqQuarantine",
-            "repair rescan: nasOnly=${currentBacklog?.nasOnly?.size ?: -1} cached=${showingCachedBacklog}"
-        )
-        scanAndPlanInternal(prune = false)
-    }
-
-    /**
-     * r779（用户实测：「隔离→撤销 / 隔离→隔离区还原 操作后浏览器不会立即呈现效果，
-     * 但是隔一段时间后又会出现在正确的位置」）——这条实测把病根钉死了：
-     * **数据层最终是对的，缺的是「立即」**。以前撤销/还原各自靠一份内存留底去合成条目
-     * （`quarantinedForUndo` / `removedByOriginPath` / 字节数），只要有一份取不到料就静默不加，
-     * 界面自然不动；等下一轮扫描（15 分钟节流或 r778 的兜底重扫）才又「冒出来」。
-     *
-     * 这里改成**按路径问磁盘**：文件已经搬回 `originPath`，就对这个文件发一次 PROPFIND Depth:0，
-     * 用返回的 name/size/mtime 拼出真条目并并回清单。一张照片一个几百字节的请求，
-     * 通常几百毫秒内界面就更新；完全不依赖任何留底。
-     *
-     * @return 真正并回清单的条数（0 = 没拿到，调用方走留底合并 / 兜底重扫）
-     */
     private suspend fun mergeRestoredPaths(
         client: com.liangqing.photos.nas.NasClient,
         paths: Collection<String>
-    ): Int {
-        val wanted = paths.filter { it.isNotBlank() }.distinct()
-        if (wanted.isEmpty()) return 0
-        val entries = ArrayList<com.liangqing.photos.sync.NasOnlyItem>()
-        // r779：逐个文件 PROPFIND Depth:0（几百字节），**不是**列父目录 ——
-        // Camera/ 这种目录 Depth:1 单响应 13.9MB，拿它确认一张照片回没回来等于又扫一遍。
-        for (path in wanted) {
-            val item = runCatching { client.stat(com.liangqing.photos.nas.NasPath.of(path)) }
-                .getOrNull() ?: continue
-            if (item.isCollection) continue
-            // 尺寸拿不到就不编条目：身份键离不开字节数（与扫描口径一致）。
-            val size = item.sizeBytes ?: continue
-            android.util.Log.i(
-                "LqQuarantine",
-                "stat ok path=$path name=${item.displayName} size=$size"
-            )
-            entries += com.liangqing.photos.sync.NasOnlyItem(
-                identity = com.liangqing.photos.sync.Identities.of(item.displayName, size),
-                paths = listOf(item.path.value),
-                sizeBytes = size,
-                lastModifiedMillis = com.liangqing.photos.nas.NasDates.parseMillis(item.lastModified)
-            )
-        }
-        if (entries.isEmpty()) return 0
-        val base = currentBacklog ?: return 0
-        val merged = base.restoringQuarantinedNas(entries)
-        if (merged === base) return 0
-        // task: nas-step0 —— 三个载体 + 缓存同口径。
-        updateBacklog(merged)
-        runCatching { cache.save(cacheScopeKey(), merged) }
-        android.util.Log.i(
-            "LqQuarantine",
-            "merge by path: found=${entries.size} nasOnly ${base.nasOnly.size}->${merged.nasOnly.size}"
-        )
-        return merged.nasOnly.size - base.nasOnly.size
-    }
+    ): Int = recovery.mergeRestoredPaths(client, paths)
 
-    suspend fun undoNasQuarantine(): Boolean = withContext(Dispatchers.IO) {
-        val moves = lastNasQuarantineMoves
-        android.util.Log.i(
-            "LqQuarantine",
-            "undo start vm=${System.identityHashCode(this)} moves=${moves.size}"
-        )
-        if (moves.isEmpty()) return@withContext false
-        var failures = 0
-        // r779：这一轮真正搬回原位的路径 —— 撤完立刻按路径问一次磁盘，让界面**当场**更新。
-        val restoredPaths = ArrayList<String>()
-        var pathAdded = 0
-        try {
-            withClient { client ->
-                // 按相反顺序搬回：同一身份的多份副本搬进隔离区时可能同名，逆序还原更贴近磁盘原状。
-                for (move in moves.asReversed()) {
-                    val outcome = client.move(
-                        com.liangqing.photos.nas.NasPath.of(move.quarantinePath),
-                        com.liangqing.photos.nas.NasPath.of(move.originPath)
-                    )
-                    when (outcome) {
-                        is com.liangqing.photos.nas.NasOutcome.Success -> {
-                            restoredPaths += move.originPath
-                            // r773（用户报障「撤销后列表出现、刷新就没了」）：撤销把文件搬回 originPath，
-                            // 以前只失效 quarantinePath 的目录快照 —— 原目录 mtime 仍「未变」，下次扫描
-                            // 按旧快照（文件已不在）跳过该目录 ⇒ 刷新后条目又消失。两个方向都必须失效。
-                            invalidateSnapshots(setOf(move.quarantinePath, move.originPath))
-                            updateQuarantineCount(-1)
-                            runCatching {
-                                com.tabula.v3.data.repository.CleanupStatsStore(getApplication())
-                                    .addCleaned(count = -1, bytes = 0L)
-                            }
-                        }
-                        is com.liangqing.photos.nas.NasOutcome.Failed -> {
-                            failures++
-                            android.util.Log.i(
-                                "LqQuarantine",
-                                "undo ${move.quarantinePath} -> ${move.originPath} : ${outcome.lastError}"
-                            )
-                        }
-                    }
-                }
-                // r779：搬完立刻按路径问磁盘（一个目录一次 Depth:1），把条目当场并回清单。
-                if (restoredPaths.isNotEmpty()) {
-                    pathAdded = mergeRestoredPaths(client, restoredPaths)
-                    android.util.Log.i("LqQuarantine", "undo merge by path: +$pathAdded")
-                }
-            }
-            com.liangqing.photos.app.QuarantineListCache.invalidate()
-        } catch (e: Exception) {
-            android.util.Log.i("LqQuarantine", "undo threw: ${e.message ?: e.javaClass.simpleName}")
-            failures++
-        }
-        // 全部搬回才算成功；部分失败保留现场（用户可以去隔离区逐张放回）。
-        if (failures == 0) {
-            // r762（用户报障「撤销后在 NAS 独有里面也没有」）：文件搬回去了，清单也得同步跟着回去。
-            restoreUndoneEntries()
-            lastNasQuarantineMoves = emptyList()
-            // r779：按路径合并已经当场生效时**不再**整轮重扫 —— 重扫要几秒到几十秒，
-            // 用户看到的正是「过一会儿才出现」。只有路径合并取不到料时才退回重扫兜底。
-            if (pathAdded == 0) repairBacklogFromDisk()
-            true
-        } else {
-            false
-        }
-    }
+    suspend fun restoreQuarantinedEntries(items: List<com.liangqing.photos.nas.QuarantinedItem>) =
+        recovery.restoreQuarantinedEntries(items)
+
+    suspend fun undoNasQuarantine(): Boolean = recovery.undoNasQuarantine()
 
     /**
      * r665（用户拍板）：隔离区条目上滑 = **从 NAS 彻底删除**。

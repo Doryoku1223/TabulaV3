@@ -61,12 +61,24 @@ class QuarantineSyncRootCauseTest {
         assertTrue("要往祖先方向逐级失效", cache.contains("if (boundaries.any { it == dir }) break"))
         assertTrue("边界为空时退回老行为（只失效父目录）", cache.contains("val maxLevels = if (boundaries.isEmpty()) 1 else 64"))
 
-        val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
-        assertTrue("要有统一的失效入口", vm.contains("private suspend fun invalidateSnapshots(paths: Set<String>)"))
-        assertTrue("边界要带上隔离区根（隔离区可能在备份根之外）", vm.contains("preferences.configuredQuarantineRoot()?.value"))
-        // 只允许包装函数自己调一次；其余调用点漏掉祖先链就又是「刷新就没了」。
-        val direct = Regex("scanSnapshots\\.invalidatePaths\\(").findAll(vm).count()
-        assertEquals("只剩包装函数那一处可以直接调，其它一律走 invalidateSnapshots", 1, direct)
+        // 同 NasRestoreInvalidationTest：失效入口在 r913 从 VM 搬到了 NasQuarantineRecoveryActions，
+        // 钉单文件的断言会随每次搬家误报。钉「全 app 里存在」才是在钉行为。
+        val allApp = sourceRoot().walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .joinToString("\n") { it.readText() }
+        assertTrue(
+            "要有统一的失效入口",
+            allApp.contains("fun invalidateSnapshots(paths: Set<String>)")
+        )
+        assertTrue(
+            "边界要带上隔离区根（隔离区可能在备份根之外）",
+            allApp.contains("configuredQuarantineRoot()?.value") ||
+                allApp.contains("quarantineRoot()?.value")
+        )
+        // 全 app 只允许一处直接碰 cache（NasSyncViewModel 里那个匿名对象实现）；
+        // 其余一律走 invalidateSnapshots 包装，否则又要漏祖先链 = 「刷新就没了」。
+        val direct = Regex("scanSnapshots\\.invalidatePaths\\(").findAll(allApp).count()
+        assertEquals("全 app 只剩唯一落点可以直接调 cache，其它一律走 invalidateSnapshots", 1, direct)
     }
 
     /**

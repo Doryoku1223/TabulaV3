@@ -33,6 +33,10 @@ class NasUndoAndRestoreListTest {
         return f.readText()
     }
 
+    /** task: step3 —— 撤销栈 / 还原回收整块已搬进这个类，函数体锚点跟着换文件。 */
+    private fun recoverySource(): String =
+        source("com/liangqing/photos/app/NasQuarantineRecoveryActions.kt")
+
     @Test
     fun `backlog reading must be observable so undo actually redraws the list`() {
         val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
@@ -53,14 +57,17 @@ class NasUndoAndRestoreListTest {
     @Test
     fun `undo splices the entries back into list state and the room cache`() {
         val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
-        val block = vm.substringAfter("private suspend fun restoreUndoneEntries()")
+        // task: step3 —— 函数体搬进 NasQuarantineRecoveryActions，锚点跟着换文件。
+        val recovery = recoverySource()
+        val block = recovery.substringAfter("suspend fun restoreUndoneEntries()")
             .substringBefore("suspend fun restoreQuarantinedEntries(")
         assertTrue("撤销要把条目并回清单", block.contains("restoringQuarantined(removed)"))
         // task: nas-step0 —— proposed / state / stickyBacklog 的三写已收敛到 updateBacklog。
-        // 这里钉两件事：①撤销必须走这个唯一写口；②写口本身必须同时写互联态与粘性态。
+        // task: step3 —— 回收类不持有宿主，三写通过注入的 landBacklog 落地；这里钉两件事：
+        // ①撤销必须走这个唯一写口；②写口本身必须同时写互联态与粘性态。
         assertTrue(
             "互联态与粘性态都要更新（走 updateBacklog 唯一写口）",
-            block.contains("updateBacklog(restored)")
+            block.contains("landBacklog(restored)")
         )
         val writePoint = vm.substringAfter("private fun updateBacklog(")
             .substringBefore("private fun updateQuarantineCount(")
@@ -68,7 +75,7 @@ class NasUndoAndRestoreListTest {
             "写口必须同时更新 proposed 与 stickyBacklog（少一个就是「清单不更新」）",
             writePoint.contains("proposed = ") && writePoint.contains("stickyBacklog = ")
         )
-        assertTrue("Room 缓存也要写，否则重进页面又变回搬走的样子", block.contains("cache.save("))
+        assertTrue("Room 缓存也要写，否则重进页面又变回搬走的样子", block.contains("saveBacklog("))
         assertTrue(
             "这次再失败的排查线索要落到日志里（用户已连报多次，没有日志只能猜）",
             block.contains("LqQuarantine")
@@ -77,18 +84,19 @@ class NasUndoAndRestoreListTest {
 
     @Test
     fun `quarantine restore merges into nas-only list`() {
-        val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
-        val block = vm.substringAfter("suspend fun restoreQuarantinedEntries(")
+        val recovery = recoverySource()
+        val block = recovery.substringAfter("suspend fun restoreQuarantinedEntries(")
             .substringBefore("suspend fun undoNasQuarantine(")
         assertTrue("要按原路径 + 文件名 + 大小拼回身份键", block.contains("Identities.of("))
         assertTrue("并回 NAS 独有清单", block.contains("restoringQuarantinedNas(restored)"))
         assertTrue(
             "字节数拿不到时要按原路径从留底里取回原条目（否则这一项就整条丢了）",
             block.contains("removedByOriginPath[item.originalPath.value]") &&
-                vm.contains("private val removedByOriginPath")
+                recovery.contains("private val removedByOriginPath")
         )
         // task: nas-step0 —— 三写收敛到 updateBacklog，这里钉「界面必须先更新」的那个入口。
-        assertTrue("界面必须先更新（stickyBacklog 随 updateBacklog 一起换）", block.contains("updateBacklog(merged)"))
+        // task: step3 —— 回收类里的入口是注入的 landBacklog（宿主侧就是 updateBacklog）。
+        assertTrue("界面必须先更新（stickyBacklog 随 updateBacklog 一起换）", block.contains("landBacklog(merged)"))
         assertTrue("缓存回写放 IO", block.contains("withContext(Dispatchers.IO)"))
     }
 

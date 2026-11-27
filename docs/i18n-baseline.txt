@@ -28,7 +28,7 @@ com/tabula/v3/data/media/MediaFeatureScanner.kt 2
 com/tabula/v3/data/model/MediaClassification.kt 3
 com/tabula/v3/data/model/TimePeriod.kt 1
 com/tabula/v3/data/preferences/AppPreferences.kt 5
-com/tabula/v3/data/repository/AlbumManager.kt 9
+com/tabula/v3/data/repository/AlbumManager.kt 2
 com/tabula/v3/data/repository/CardPlaceResolver.kt 34
 com/tabula/v3/data/repository/CleanupLedgerCsv.kt 4
 com/tabula/v3/data/repository/FileOperationManager.kt 6

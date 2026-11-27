@@ -107,6 +107,15 @@ fun BatchActionBar(
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit
 ) {
     val isDark = com.tabula.v3.ui.theme.LocalIsDarkTheme.current
+    // task: bottom-bar —— 宽屏档（EXPANDED）底栏要让出与底部 Dock 同一份「状态栏 + 8dp」，
+    // 否则 a11y 窗口根节点的可见区下缘少算一条状态栏，整条动作栏落到可见区外（uiautomator 读 [0,0][0,0]）；
+    // 手机档恒 10dp，视觉零变化。
+    // background 在 padding 之前 ⇒ 渐变会跟着抬高/变高、一直铺到屏底，不会露出实心带。
+    val bottomPadding = if (LqResponsive.widthClass() == LqWidthClass.EXPANDED) {
+        LqResponsive.bottomDockBottomPadding()
+    } else {
+        10.dp
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -120,7 +129,7 @@ fun BatchActionBar(
                 )
             )
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = bottomPadding)
     ) {
         Column(Modifier.fillMaxWidth()) {
             if (summary != null) {

@@ -44,6 +44,11 @@ com/tabula/v3/ui/components/MotionPhotoPlayer.kt:1  # logTiming 诊断串
 com/liangqing/photos/nas/MultiStatusParser.kt:1  # IllegalStateException 诊断（PROPFIND 响应被截断）
 com/tabula/v3/ui/screens/RecycleClearSummary.kt:1  # require() 断言（maxLines 至少为 1）
 com/tabula/v3/ui/screens/StatisticsScreen.kt:1  # error() 断言（openOutputStream 返回 null）
+com/tabula/v3/data/repository/FileOperationManager.kt:6  # 6 条 DeleteResult.Error 只进 MainActivity 的 Log.e，从不显示（E）
+com/liangqing/photos/nas/NasConnectivityProbe.kt:2  # 探针诊断串（404 / 失败：…），无 Context；同 NasScanner 先例（E）
+com/liangqing/photos/nas/WebDavNasClient.kt:2  # HTTP 层诊断串（空响应体 / 401 说明），无 Context（E）
+com/liangqing/photos/nas/QuarantineRepository.kt:2  # 隔离区畸形路径的核对报文，无 Context（E）
+com/liangqing/photos/sync/SyncExecutor.kt:2  # 执行失败明细（熔断 / 身份条目数），无 Context（E）
 
 # @@ F 日期格式串
 com/tabula/v3/ui/screens/GalleryGrouping.kt:8  # "%d年%d月"/"%d年" 模式串 + 未知时间/未知地点/（无路径）；日期必须走 locale 格式器，真文案待结构改造

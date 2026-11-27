@@ -33,16 +33,26 @@ data class AlbumBatchResult(
     val failed: Int,
     val skipped: Int
 ) {
-    /** 给用户看的一句话：只报真实兑现的份数，不把请求数当成功数。 */
-    fun message(isCopy: Boolean, targetName: String): String {
-        val verb = if (isCopy) "复制" else "移动"
-        return when {
-            requested == 0 -> "没有选中照片"
-            succeeded == 0 && skipped > 0 && failed == 0 -> "找不到选中的照片，未$verb"
-            succeeded == 0 -> "${verb}失败，请检查系统相册权限后重试"
-            failed == 0 -> "已$verb $succeeded 张到「$targetName」"
-            else -> "已$verb $succeeded 张到「$targetName」，$failed 张失败"
-        }
+    /** 给用户看的一句话：只报真实兑现的份数，不把请求数当成功数。task: i18n-final */
+    fun message(context: Context, isCopy: Boolean, targetName: String): String = when {
+        requested == 0 -> context.getString(R.string.album_batch_empty)
+        succeeded == 0 && skipped > 0 && failed == 0 -> context.getString(
+            if (isCopy) R.string.album_batch_not_found_copy else R.string.album_batch_not_found_move
+        )
+        succeeded == 0 -> context.getString(
+            if (isCopy) R.string.album_batch_failed_copy else R.string.album_batch_failed_move
+        )
+        failed == 0 -> context.getString(
+            if (isCopy) R.string.album_batch_done_copy else R.string.album_batch_done_move,
+            succeeded,
+            targetName
+        )
+        else -> context.getString(
+            if (isCopy) R.string.album_batch_done_partial_copy else R.string.album_batch_done_partial_move,
+            succeeded,
+            targetName,
+            failed
+        )
     }
 }
 

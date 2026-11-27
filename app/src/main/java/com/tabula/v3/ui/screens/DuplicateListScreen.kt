@@ -3,6 +3,7 @@ package com.tabula.v3.ui.screens
 import android.Manifest
 import com.tabula.v3.ui.components.imageOrNull
 import com.tabula.v3.ui.components.LqResponsive
+import com.tabula.v3.ui.components.LqWidthClass
 import com.tabula.v3.ui.components.asViewerItem
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -492,12 +493,22 @@ fun DuplicateListScreen(
 
                     // r246：三颗胶囊均匀分布居中（SpaceEvenly，去掉左聚+撑开位），
                     // navigationBarsPadding 让按钮离开手势条；胶囊加大（Body 字号 + 更厚内边距）。
+                    // task: dup-list 方案 C1：宽屏底栏实心带按 Dock 口径抬升；手机档原样 10dp。
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .background(colors.topBar)
                             .navigationBarsPadding()
-                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                            .padding(
+                                start = 8.dp,
+                                end = 8.dp,
+                                top = 10.dp,
+                                bottom = if (LqResponsive.widthClass() == LqWidthClass.EXPANDED) {
+                                    LqResponsive.bottomDockBottomPadding()
+                                } else {
+                                    10.dp
+                                }
+                            ),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {

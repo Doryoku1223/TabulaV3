@@ -106,13 +106,16 @@ class DeckRestartAndQuarantineRepairTest {
     @Test
     fun `undo and restore repair the backlog from disk`() {
         val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
+        // task: step3 —— 撤销栈 / 还原回收整块搬进 NasQuarantineRecoveryActions；
+        // 宿主保留同名转调，函数体锚点换到新文件。
+        val recovery = source("com/liangqing/photos/app/NasQuarantineRecoveryActions.kt")
         assertTrue("要有「以磁盘为准」的兜底重扫", vm.contains("private fun repairBacklogFromDisk()"))
         // r779（用户实测「撤销/还原后不立即呈现，过一会儿又出现在正确的位置」）：
         // 立即性只能来自「按路径问磁盘」，整轮重扫是兜底 —— 顺序不能反。
         assertTrue("要有路径级合并（一个目录一次 Depth:1）", vm.contains("mergeRestoredPaths("))
 
-        val undo = vm.substringAfter("suspend fun undoNasQuarantine()")
-            .substringBefore("private suspend fun deleteQuarantinedNas")
+        val undo = recovery.substringAfter("suspend fun undoNasQuarantine()")
+            .substringBefore("private companion object")
         assertTrue("撤销要按路径当场合并", undo.contains("mergeRestoredPaths(client, restoredPaths)"))
         assertTrue("撤销成功后仍要有兜底重扫（路径合并取不到料时）", undo.contains("repairBacklogFromDisk()"))
         assertTrue(
@@ -120,7 +123,7 @@ class DeckRestartAndQuarantineRepairTest {
             undo.indexOf("mergeRestoredPaths(") < undo.indexOf("repairBacklogFromDisk()")
         )
 
-        val restore = vm.substringAfter("suspend fun restoreQuarantinedEntries(")
+        val restore = recovery.substringAfter("suspend fun restoreQuarantinedEntries(")
             .substringBefore("suspend fun undoNasQuarantine()")
         assertTrue("还原要按路径当场合并", restore.contains("mergeRestoredPaths(client, restoredPaths)"))
         assertTrue("还原也要有兜底重扫", restore.contains("repairBacklogFromDisk()"))
@@ -143,8 +146,9 @@ class DeckRestartAndQuarantineRepairTest {
      */
     @Test
     fun `path merge must use single file stat instead of listing the parent directory`() {
-        val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
-        val merge = vm.substringAfter("private suspend fun mergeRestoredPaths(")
+        // task: step3 —— 函数体已搬进 NasQuarantineRecoveryActions。
+        val recovery = source("com/liangqing/photos/app/NasQuarantineRecoveryActions.kt")
+        val merge = recovery.substringAfter("suspend fun mergeRestoredPaths(")
             .substringBefore("suspend fun undoNasQuarantine()")
         assertTrue("要按路径逐个问磁盘", merge.contains("client.stat("))
         assertFalse("不许在合并里列目录（大目录 13.9MB）", merge.contains("listDirectory("))

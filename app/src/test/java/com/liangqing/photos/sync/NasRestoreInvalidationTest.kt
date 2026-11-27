@@ -24,20 +24,34 @@ class NasRestoreInvalidationTest {
         assertTrue("找不到源文件 $path", it.isFile)
     }.readText()
 
+    /**
+     * 全 app 源码拼成一个串。
+     *
+     * 为什么不用 `source(".../NasSyncViewModel.kt")`：这几条断言钉的"撤销/还原必须同时失效原目录"
+     * 是**行为**，不是"某个文件里必须出现某句话"。而这个仓库正在一轮轮把 VM 拆成专属类
+     * （NasDuplicateActions / NasBacklogConvergenceActions / NasQuarantineRecoveryActions），
+     * 每搬一次，钉文件的断言就红一次 —— 三次连续红都是这个原因。
+     *
+     * 钉「全 app 里存在」既保留了反回归能力（删了这句就红），又不会因为搬家误报。
+     */
+    private fun allAppSources(): String = sourceRoot().walkTopDown()
+        .filter { it.isFile && it.extension == "kt" }
+        .joinToString("\n") { it.readText() }
+
     @Test
     fun `undo and restore invalidate the ORIGIN directory snapshot`() {
-        val vm = source("com/liangqing/photos/app/NasSyncViewModel.kt")
+        val all = allAppSources()
         assertTrue(
             "牌堆撤销必须同时失效 originPath（只失效 quarantinePath = 刷新又消失）",
-            vm.contains("setOf(move.quarantinePath, move.originPath)")
+            all.contains("setOf(move.quarantinePath, move.originPath)")
         )
         assertTrue(
             "隔离区下滑还原必须失效 restorePath 原目录",
-            vm.contains("setOf(item.primaryNasPath ?: \"\", restorePath)")
+            all.contains("setOf(item.primaryNasPath ?: \"\", restorePath)")
         )
         assertTrue(
             "隔离区批量还原必须失效各 originalPath 原目录",
-            vm.contains("items.map { it.originalPath.value }")
+            all.contains("items.map { it.originalPath.value }")
         )
     }
 

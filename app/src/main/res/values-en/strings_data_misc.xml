@@ -4,6 +4,16 @@
 <resources>
     <!-- AlbumManager.createAlbum: the error() message is concatenated into a Toast by the caller -->
     <string name="album_err_create_folder">Couldn\'t create the album folder. Check storage permission</string>
+    <!-- task: i18n-final AlbumBatchResult.message: three Toasts in MainActivity -->
+    <string name="album_batch_empty">No photos selected</string>
+    <string name="album_batch_not_found_copy">Couldn\'t find the selected photos; nothing was copied</string>
+    <string name="album_batch_not_found_move">Couldn\'t find the selected photos; nothing was moved</string>
+    <string name="album_batch_failed_copy">Copy failed. Check gallery permission and try again</string>
+    <string name="album_batch_failed_move">Move failed. Check gallery permission and try again</string>
+    <string name="album_batch_done_copy">Copied %1$d photo(s) to \"%2$s\"</string>
+    <string name="album_batch_done_move">Moved %1$d photo(s) to \"%2$s\"</string>
+    <string name="album_batch_done_partial_copy">Copied %1$d photo(s) to \"%2$s\"; %3$d failed</string>
+    <string name="album_batch_done_partial_move">Moved %1$d photo(s) to \"%2$s\"; %3$d failed</string>
 
     <!-- BatchCompletionScreen: batch summary page -->
     <string name="batch_done_content_desc">Organizing done</string>

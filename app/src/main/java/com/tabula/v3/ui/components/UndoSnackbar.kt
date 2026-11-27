@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
@@ -184,12 +185,47 @@ fun UndoSnackbar(
  * （`navigationBarsPadding` + 24dp + 约 36dp）同样留得出间隙 —— 各挂载点的容器都不吃导航栏
  * inset，所以「距容器底」等价于「距屏幕底」。
  *
+ * ⚠️ 74dp 里其实藏着两根尺子（task: bottom-bar）：它量的是**离屏幕物理底**，而 74 这个数
+ * 是「24dp 牌堆切换器底留白 + 44dp 切换器 + 6dp 间隙」拼出来的。它的容错全靠「状态栏 px 不随密度变」：
+ * a11y 可见区下沿 = 屏高 −（状态栏 + 导航栏），实测 S10e 状态栏 116px、导航栏 51px（手势）/162px（三键）：
+ * · 320dp/手势：被裁 167px ≈ 49dp，胶囊底 90dp ⇒ 富余 40dp（r511 定稿就是这一档）；
+ * · 320dp/三键：被裁 278px ≈ 82dp，胶囊底 90dp ⇒ **只剩 8dp**，字号/inset 一变就压线；
+ * · 720dp/手势：同一 116px 折成 77dp，被裁 139px ≈ 93dp ⇒ 整条落到可见区外；
+ * · 720dp/三键：被裁 188px ≈ 125dp ⇒ 差得更多。
+ * 也就是说「74 够用」是三档里一档的巧合，不是设计。改成 nav 感知后三档都成立：
+ * 落点 = 真实导航栏 inset + [PaddingAboveNavigationBar]（见 [UndoSnackbarBottom]），
+ * 不再写死一个「离屏幕底」的总数。
+ *
  * ⚠️ 改这个数会同时影响六处（手机牌堆 / NAS 牌堆 / 手机图集查看器 / 四清单 ×3）。
  * **不要在调用点再写一份位移**，[UndoSnackbarFeedbackTest] 会拦。
  */
 object UndoSnackbarAnchor {
-    /** 胶囊底边距容器底部的距离（= 屏幕底）。 */
-    val BottomInset: Dp = 74.dp
+    /** 撤销胶囊与下方浮层（牌堆切换器 / 批量条）之间的视觉间隙。 */
+    private const val LOWER_LAYER_CLEARANCE_DP = 6
+
+    /** [UndoSnackbar] 内部 Box 的上下呼吸（`vertical = 16.dp`）：落点算的是**可见胶囊底边**，要扣掉。 */
+    private const val INNER_VERTICAL_BREATHING_DP = 16
+
+    /**
+     * 撤销胶囊**可见底边**距导航栏顶的距离（= 牌堆切换器底留白 24 + 切换器高 44 + 间隙 6 = **74dp**）。
+     *
+     * 这就是 r511 那个 74 的真实语义 —— 它一直是「离切换器顶 6dp」，只是写成了「离屏幕底 74」。
+     * 三个加数全部取 [LqResponsive] 的公开常量，不再有裸数字。
+     */
+    val CapsuleBottomAboveNavigationBar: Dp = (
+        LqResponsive.DECK_TOGGLE_BOTTOM_PADDING_DP +
+            LqResponsive.DECK_TOGGLE_HEIGHT_DP +
+            LOWER_LAYER_CLEARANCE_DP
+        ).dp
+
+    /**
+     * 真正套到 `Modifier.padding(bottom = …)` 上的值 = [CapsuleBottomAboveNavigationBar] − 16dp。
+     *
+     * 为什么不是一个 74：`UndoSnackbar` 自己还套了 16dp 上下呼吸，直接写 74 会让胶囊比所有历史
+     * 版本再高 16dp（肉眼可见地「飘起来」）。所以 74 只用来描述**可见结果**，落点用 58。
+     */
+    val PaddingAboveNavigationBar: Dp =
+        CapsuleBottomAboveNavigationBar - INNER_VERTICAL_BREATHING_DP.dp
 }
 
 /**
@@ -214,6 +250,16 @@ fun BoxScope.UndoSnackbarBottom(
     duration: Long = 3000L,
     undoToken: Int = 0
 ) {
+    // task: bottom-bar —— 落点 = 真实导航栏 inset + 58dp（= 可见胶囊底边离导航栏顶 74dp 减去
+    // 组件自身的 16dp 呼吸），而不是写死「离屏幕底 74dp」。旧写法在**三键导航**（nav≈48dp）
+    // 上是 74dp 落在 48dp 的系统栏带里：胶囊被压住 ⇒ 误删后点不到「撤销」。
+    // 宽屏档再叠一份底部 Dock 的公共内边距（= 状态栏 + 8dp），与 BatchActionBar 同步上移，
+    // 两条底栏的相对关系保持不变。
+    val wideDockExtra = if (LqResponsive.widthClass() == LqWidthClass.EXPANDED) {
+        LqResponsive.bottomDockBottomPadding()
+    } else {
+        0.dp
+    }
     UndoSnackbar(
         visible = visible,
         message = message,
@@ -224,7 +270,8 @@ fun BoxScope.UndoSnackbarBottom(
         onDismiss = onDismiss,
         modifier = Modifier
             .align(Alignment.BottomCenter)
-            .padding(bottom = UndoSnackbarAnchor.BottomInset)
+            .navigationBarsPadding()
+            .padding(bottom = wideDockExtra + UndoSnackbarAnchor.PaddingAboveNavigationBar)
     )
 }
 
