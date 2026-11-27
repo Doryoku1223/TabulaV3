@@ -835,6 +835,11 @@ fun TabulaApp(
      * 而正常从相册页返回时池子必然非空，不会被误触发。
      */
     var resumeReloadTick by remember { mutableIntStateOf(0) }
+    /**
+     * r925（P1-9）：上一次加载时媒体库的「代数」（MAX(_id)）。
+     * 回到前台时对比一下 —— 拍完照回来要让图库/搜索看见新图，而不是等杀进程重开。
+     */
+    var lastMediaStamp by remember { mutableStateOf<com.tabula.v3.data.repository.MediaLibraryStamp?>(null) }
     /** 图集内容重读信号：复制/移动成功后当前相册要真的少/多照片，不能只刷图集列表。 */
     var albumContentRefreshKey by remember { mutableIntStateOf(0) }
     /** pinned 集合的变更信号：偏好层是普通 SharedPreferences，没有变更通知，只能靠这里踢一脚。 */
@@ -856,7 +861,19 @@ fun TabulaApp(
                 if (firstResume) {
                     firstResume = false
                 } else {
-                    if (allImages.isEmpty()) resumeReloadTick++
+                    if (allImages.isEmpty()) {
+                        resumeReloadTick++
+                    } else {
+                        // r925（P1-9）：池子非空时也要看相册有没有变过 —— 只在「新增照片」时重载，
+                        // 一次 LIMIT 1 的索引查询（毫秒级），不是全表扫描。
+                        scope.launch {
+                            val now = com.tabula.v3.data.repository.MediaLibraryRefresh.read(context)
+                            if (com.tabula.v3.data.repository.MediaLibraryRefresh.shouldReload(lastMediaStamp, now)) {
+                                lastMediaStamp = now
+                                resumeReloadTick++
+                            }
+                        }
+                    }
                     val nowGranted = MediaPermissionPolicy.hasVideoReadPermission(android.os.Build.VERSION.SDK_INT) { permission ->
                         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
                     }
@@ -876,6 +893,9 @@ fun TabulaApp(
         // 注意这里**不**置 true：这个 effect 也会被权限变更等路径触发，
         // 那样会让本来能用的界面闪一下加载态。要加载态由发起刷新的地方自己置。
         try {
+        // r925：先记下"加载开始那一刻"的代数。加载期间如果又新增了照片，这条会落后于现实
+        // ⇒ 下一次 resume 还能再触发一次重载（幂等），不会漏。
+        val stampBeforeLoad = com.tabula.v3.data.repository.MediaLibraryRefresh.read(context)
         val repository = LocalImageRepository(context)
         videosLoading = canReadVideos
         val videosDeferred = async { if (canReadVideos) repository.loadVideos() else emptyList() }
@@ -887,6 +907,8 @@ fun TabulaApp(
 
         // 照片就绪：立即可以整理，不等视频
         allImages = loadResult.allImages
+        // 读失败（null）时保留旧值：宁可少刷一次，也不要把一次 IO 失败变成每次 resume 都全量重载。
+        stampBeforeLoad?.let { lastMediaStamp = it }
         imagesForSorting = loadResult.imagesExcludingTabula
         systemBuckets = loadResult.systemBuckets
         deletedImages = deleted

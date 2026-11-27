@@ -81,6 +81,11 @@
 - **`/proc/<pid>/maps | grep -c mlkit` 不能判「OCR 没跑」**：`OcrIndexer` 在 `finally` 里 `recognizer.close()`，跑完就卸载。可靠判据：native `Loading mlkit-google-ocr-models` 日志 / `LqIndex` 池刷新日志 / 重启后搜索命中。另外 `pending.isEmpty()` 时它在 `getClient(...)` **之前**就 return，所以「maps=0」往往只是没活干。
 - **新增中文字面量（连 `Log.w` 也算）会撞 `I18nBaselineTest`**：开发者日志用 ASCII；确需中文就显式写进 `docs/i18n-locked.txt`。日志要用 `Log.w`（release 只剥 v/d/i）。
 
+## 图库刷新时机（r925）
+- **`allImages` 不会自己跟着相册变**：只在「权限变化 / 显式刷新 / ON_RESUME 且为空」重载。现在 `MainActivity` 在非首次 ON_RESUME、池子非空时也会用 `MediaLibraryRefresh.read`（`MAX(_id)` LIMIT 1，毫秒级）对比 `lastMediaStamp`，变了才 `resumeReloadTick++`；加载前读代数、成功后落账（幂等）。**只在新增时触发**，系统相册里删除不改变 `MAX(_id)`。
+- 刻意**不**注册 ContentObserver 做前台实时刷新：本 App 自己的导入/复制也会触发，会把用户整理到一半的牌堆重排。
+- 图库**瓦片计数**（`AlbumManager.imageCount`）与相册页实物数可能不一致（r925 实测 Camera 瓦片 10 vs 相册 8 照片+3 视频=11，下拉刷新仍 10），是另一条计数路径，别误判成列表没刷新。
+
 ## 排查方法论
 - 「数据不更新」先 logcat 证明数据层；「点了没反应」先查 onClick 第二道判门再查 vm 静默 return。
 - 牌堆**方向语义**：向左滑 = 下一张；向右滑 = 上一张（第一张时 `hasPrev=false` 静默回弹，`dragEnd shuffle` 日志 `locked=HORIZONTAL dx=+N` 而 idx 不变）。用 `input swipe` 批量验手势前先确认方向，否则会把「设计如此」记成「漏飞」。

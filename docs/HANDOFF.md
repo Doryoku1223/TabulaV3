@@ -1,17 +1,17 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r924 快照 · 2026-11-28 07:2x）
+## 🚨 换手第一屏（r925 快照 · 2026-11-28 07:4x）
 
 > **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近记账（r912–r922）在 `## r896` 之前；
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准（r924），版本 **737 / 0.62.49-liangqing**（`app/build.gradle.kts:34`），
+- **HEAD** 以 `git log -1` 为准（r925），版本 **738 / 0.62.50-liangqing**（`app/build.gradle.kts:34`），
   **未 push**（用户没让推）。
-- **出货包**：`两清-r924-索引池自刷新-P0全通-0.62.49.apk`（134,883,248 B，debug，S10e 已装）。
+- **出货包**：`两清-r925-图库回前台自刷新-0.62.50.apk`（134,899,628 B，debug，S10e 已装）。
   出货口径**仍是 debug**（`lq_ship.py:27` 未改，release 换口径在 `docs/TODO.md`「待拍板」第 4 条）。
-- **GATE** = `testDebugUnitTest` **1647 / 0 失败 / 8 skipped**（r924 全量；详见 `## r924`）
+- **GATE** = `testDebugUnitTest` **1652 / 0 失败 / 8 skipped**（r925；详见 `## r925`）
   + detekt **0** + lint **0 Error** + `assembleDebug` 成功。
   ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
 - **P1-02 大文件拆分**：`SettingsScreen.kt` 3427 → **560**（`SettingsRowEnv.kt` / `ThemeModeSheet.kt`）；
@@ -23,8 +23,8 @@
   `TabulaApp` 一个 `@Composable` 占 79%，26 个 content lambda 里没有「中等大小 + 低耦合」的块。
 - ✅ **P0-2 release 端到端已全通（r924）**：通知 r922 验通、**OCR r924 验通**（release 下 native 加载 mlkit 模型，
   重启后搜探针文字命中）；r922 记的「maps 里 mlkit=0」是假阴性，判据已更正。详见 `## r924`。
-- 🟡 **新发现 P1-9（未修）**：`allImages` 不随媒体库变化重载 ⇒ 新拍的照片回图库/搜索要重启才出现；
-  索引池 r924 已能自刷新，但 UI 列表没有。见 `docs/TODO.md` P1-9。
+- ✅ **P1-9 图库不随相册变化刷新 —— r925 已修并真机验证**：ON_RESUME 用 `MAX(_id)` 轻查询对比代数，
+  变了才重载（`MediaLibraryStamp` / `MediaLibraryRefresh`）。推图 → HOME → 回 App，相册首格就有新图、搜索能命中。
 - **未完成队列 = `docs/TODO.md`（唯一入口，P0/P1/P2 + 已完成 + 已否决）**；证据与过程在 `docs/archive/`。
 - **仍未验**：① 隔离区「提交」永久删除（不可恢复，按约定不做）；② 大小不同页**有数据**的情况（当前 0 项熔断）；
   ③ 相似照片算法**准确率**（只验了「相似推荐」能出卡）；④ **ColorOS/realme/一加 的胶囊**
@@ -421,6 +421,40 @@ sticky 由 `markSynced()` 从 proposed 同步），**不是第三条漏网**。
 
 > 结论：**「改成全 app 扫描」不是万能解**。钉单文件会随搬家误报，但改成全 app 搜索又会变松。
 > 正确的粒度是**函数体**（`funBodyOf`），前提是签名稳定。
+
+## r925（2026-11-28 07:2x–07:4x）—— P1-9：图库回前台按「媒体代数」自刷新（出货 738）
+
+### 一、改法
+
+新增 `data/repository/MediaLibraryStamp.kt`：
+
+- `MediaLibraryStamp(maxImageId)` —— 只取 `MAX(_id)`：`LIMIT 1 + ORDER BY _id DESC` 走索引，毫秒级；
+  全表 COUNT 在 2.7 万张上要百余毫秒，不值得。
+- `MediaLibraryRefresh.shouldReload(prev, now)` —— 首次（prev 为 null）不刷、读取失败（now 为 null）不刷，
+  只有代数真的变了才刷。
+- `MainActivity`：ON_RESUME（非首次）在池子**非空**时也对比代数，变了才 `resumeReloadTick++`；
+  加载**开始前**先读代数、**成功后**落账 —— 加载期间又新增的，下次 resume 还会再刷（幂等）。
+
+为什么不用 ContentObserver：那会监听所有媒体写入（含本 App 自己的导入/复制），
+用户整理到一半可能被重排牌堆。回前台对比一次既便宜又不会打断操作。
+
+### 二、真机验证（Galaxy S10e / Android 12 / 0.62.50）
+
+1. App 停在图库 → 推 `P1NINE PROBE 925` 并触发媒体扫描；
+2. 按 HOME → 重新打开 App（**不杀进程**）；
+3. Camera 相册首格就是这张探针图，相册页显示「8 张照片 · 3 个视频」；
+4. 搜索 `P1NINE` → 「找到 1 张 · 照片文字命中 1 张」（搜索排序用的就是 `allImages`，命中即证明列表已换）。
+
+### 三、边界与残留
+
+- **只覆盖新增**：`MAX(_id)` 在系统相册里**删除**照片时不变，回 App 可能还留着已删那几张
+  （下拉刷新/重启可恢复）。删除要另找信号，不做进这里是为了保住这条检查的零成本。
+- **残留观察（疑似老问题，已记 TODO P1-9 末尾）**：图库**瓦片**仍写「Camera 10 张」，
+  而相册页是 8 张照片 + 3 个视频 = **11**；**下拉刷新后瓦片仍是 10** ⇒ 与本次改动无关，
+  是 `AlbumManager.imageCount` 那条计数路径的问题，需要单独排。
+
+门禁 **1652 / 0 / 8** + detekt 0 + lint 0E；护栏 `MediaLibraryRefreshTest` 5 条；
+出货 `两清-r925-图库回前台自刷新-0.62.50.apk`（738，S10e 已装并启动自检）。
 
 ## r924（2026-11-28 06:4x–07:2x）—— P0-2 收口：OCR 在 release 下验通 + 索引池自刷新（出货 737）
 
