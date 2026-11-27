@@ -306,7 +306,7 @@
 
 ### 0. 一句话现状
 
-- **HEAD**（以 `git log -1` 为准），版本 **729 / 0.62.41-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **HEAD**（以 `git log -1` 为准），版本 **730 / 0.62.42-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
 - **出货包** = `两清-r876-牌堆文案与无障碍进资源-0.62.2.apk`（133,806,144 B / md5 `6ccd2ffa8cfa988602f0ba19449ea66e`）；
   dex 红线 `PASS (<255)`，最高 `NasDeckScreenKt=202`（余量 53，**不急**）。**只发 690**，更早全部作废。
 - **GATE** = `testDebugUnitTest` **1558 通过 / 0 失败 / 8 skipped**（⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量）
@@ -2820,6 +2820,68 @@ if (state is SyncUiState.Scanning) { reject(SCANNING); return }
 | **2** | `BatchActionBar` A1 | 4 个页面的批量操作条，720dp 整块塌 |
 | **3** | `SwipeableViewer` + `OcrTextSheet` | 同一 overlay，建议一起改 |
 | **4** | `DuplicateListScreen` | 纯页面骨架，视觉改动最大，最后 |
+
+### r914（2026-11-27 20:5x）—— 撤销条重算 + 三轮减重收口（出货 730）
+
+## 一、撤销条：74dp 这个数从来就不是"离安全区 74dp"
+
+**它量的是「离屏幕物理底 74dp」，而会被裁掉的高度是「状态栏 + 导航栏」。**
+
+| 档位 | 被裁带 | 旧可见底 = nav+90 | 结果 |
+|---|---|---|---|
+| 320dp / 手势 | 49.5dp | 高出 40dp | 富余 |
+| 320dp / 三键 | 82.4dp | 高出 7.6dp | **压线** |
+| 720dp / 手势 | 92.7dp | 低 2.7dp | **整条落进带里** |
+| 720dp / 三键 | 125dp | 低 35dp | **塌得最狠** |
+
+真机证据：a11y 根 `[0,0][1080,2092]`，撤销胶囊 `[420,2074][564,2092]` —— **下沿正好被 2092 切平**。
+
+**修法里的坑**：`UndoSnackbar` 内部有 `padding(vertical = 16.dp)`，所以**不能写 74**
+（可见底会变成 `nav+90`，比历史高 16dp，肉眼能看出"飘起来"）。要写 **58**。
+
+## 二、"照抄隔壁的判据"这次又栽了一次
+
+`cleanBacklog` 的闸门是 `state is Scanning`，`quarantineNasDirect` 抄了变体 `phase == CLEANUP`。
+
+**但两条路的并发风险不在同一层**：`quarantineDuplicateWholeGroup` 走 `withClient` 直连，
+**从来不过 Scan 闸门** —— 所以那个谓词只挡住了一半。
+
+⇒ **同一个 state 类型，不同入口的语义不同，不能看到一处闸门就以为全挡住了。**
+
+## 三、`quarantineDuplicateWholeGroup` 的 state 卡死
+
+它在 try 里 `state = Scanning(EXECUTE)`，**没有任何回退**。
+
+一旦失败/取消就永久停在 EXECUTE ⇒ `cleanBacklog` 闸门、同步、单张隔离**全部封死**，用户只能杀进程。
+
+修法：`stateBefore` 留底 + finally 复位 + catch 不进 REBASE。
+
+## 四、三轮减重合计
+
+| 轮次 | 抽出 | 行数 |
+|---|---|---|
+| 起点 | — | 2691 |
+| r912 | NasDuplicateActions | 2405 |
+| r913 | NasBacklogConvergenceActions | 2221 |
+| r914 | NasQuarantineRecoveryActions | **1961** |
+
+**-730 行（-27%）**。
+
+## 五、护栏三次连红，同一个病
+
+`NasRestoreInvalidationTest` / `QuarantineSyncRootCauseTest` 钉「某文件含某字符串」，
+而这个仓库**每轮重构都在搬家** ⇒ 搬一次红一次（Step1/2/3 各红一次）。
+
+**改成钉「全 app 源码里存在」**：保留反回归能力（删了那行就红），但不再随搬家误报。
+
+**另一条**：新文件的 KDoc 里复述了 `scanSnapshots.invalidatePaths(` 这个字面量，
+被计数正则抓成第 2 处 ⇒ 测试红。**注释里不许复述锚点字面量**（r858 就栽过这条）。
+
+## 六、i18n 收口
+
+`migratable` **50 → 29**。加锁 14 条 E 类诊断串（只进 Log，用户看不到），迁 `AlbumManager` 7 条。
+
+**门禁**：tests **1625** / 0 / 8 + detekt 0 + lint 0 Error。出货 **730 / 0.62.42**。
 
 ## 🗂 历史与明细
 
