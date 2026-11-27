@@ -47,6 +47,20 @@ class DateFormatUnificationTest {
     }
 
     @Test
+    fun `date previews use the real top bar formatter`() {
+        // task: i18n-preview —— 引导页与设置页的日期示例都曾硬编码 `Jan 2026`（月在前），
+        // 而牌堆顶栏真实输出是 `2026 Nov`（年在前）。示例必须走同一函数，才能 WYSIWYG。
+        listOf(
+            "com/tabula/v3/ui/screens/PersonalizationScreen.kt",
+            "com/tabula/v3/ui/screens/ThemeModeSheet.kt"
+        ).forEach { path ->
+            val text = source(path)
+            assertTrue("$path 的日期示例必须走 LqDateFormat.monthYear", text.contains("LqDateFormat.monthYear"))
+            assertFalse("$path 不应再硬编码词序相反的示例 Jan 2026", text.contains("\"Jan 2026\""))
+        }
+    }
+
+    @Test
     fun `formatting literals are gone from display files`() {
         listOf(
             "com/liangqing/photos/ui/CollectionPages.kt",

@@ -56,8 +56,18 @@ class NasUndoAndRestoreListTest {
         val block = vm.substringAfter("private suspend fun restoreUndoneEntries()")
             .substringBefore("suspend fun restoreQuarantinedEntries(")
         assertTrue("撤销要把条目并回清单", block.contains("restoringQuarantined(removed)"))
-        assertTrue("互联态也要更新", block.contains("proposed = proposed?.copy(backlog = restored)"))
-        assertTrue("粘性态也要更新（页面可能正读它）", block.contains("stickyBacklog = restored"))
+        // task: nas-step0 —— proposed / state / stickyBacklog 的三写已收敛到 updateBacklog。
+        // 这里钉两件事：①撤销必须走这个唯一写口；②写口本身必须同时写互联态与粘性态。
+        assertTrue(
+            "互联态与粘性态都要更新（走 updateBacklog 唯一写口）",
+            block.contains("updateBacklog(restored)")
+        )
+        val writePoint = vm.substringAfter("private fun updateBacklog(")
+            .substringBefore("private fun updateQuarantineCount(")
+        assertTrue(
+            "写口必须同时更新 proposed 与 stickyBacklog（少一个就是「清单不更新」）",
+            writePoint.contains("proposed = ") && writePoint.contains("stickyBacklog = ")
+        )
         assertTrue("Room 缓存也要写，否则重进页面又变回搬走的样子", block.contains("cache.save("))
         assertTrue(
             "这次再失败的排查线索要落到日志里（用户已连报多次，没有日志只能猜）",
@@ -77,7 +87,8 @@ class NasUndoAndRestoreListTest {
             block.contains("removedByOriginPath[item.originalPath.value]") &&
                 vm.contains("private val removedByOriginPath")
         )
-        assertTrue("界面必须先更新", block.contains("stickyBacklog = merged"))
+        // task: nas-step0 —— 三写收敛到 updateBacklog，这里钉「界面必须先更新」的那个入口。
+        assertTrue("界面必须先更新（stickyBacklog 随 updateBacklog 一起换）", block.contains("updateBacklog(merged)"))
         assertTrue("缓存回写放 IO", block.contains("withContext(Dispatchers.IO)"))
     }
 

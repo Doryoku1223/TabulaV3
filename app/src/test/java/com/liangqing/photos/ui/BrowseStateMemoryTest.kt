@@ -1,6 +1,7 @@
 package com.liangqing.photos.ui
 
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -34,6 +35,25 @@ class BrowseStateMemoryTest {
         return f.readText()
     }
 
+    /** 某个字面量在源码里出现的次数（整体字面量匹配，不受正则元字符影响）。 */
+    private fun countOf(src: String, literal: String): Int =
+        Regex(Regex.escape(literal)).findAll(src).count()
+
+    /**
+     * 从锚点切到**下一个空行**（取这一小段属性/函数体）。
+     * 找不到锚点直接红 —— 反过来就是 `substringAfter` 的静默退化（见 SourceAnchorSanityTest）。
+     */
+    private fun blockAfter(src: String, anchor: String): String {
+        val start = src.indexOf(anchor)
+        assertTrue(
+            "找不到锚点 '$anchor'（改名/搬走了？护栏要跟着改，别让它悄悄失效）",
+            start >= 0
+        )
+        val rest = src.substring(start)
+        val end = rest.indexOf("\n\n")
+        return if (end < 0) rest.take(800) else rest.substring(0, end)
+    }
+
     @Test
     fun `sort is remembered with the other three view states`() {
         val c = collection()
@@ -57,8 +77,39 @@ class BrowseStateMemoryTest {
     @Test
     fun `dead sortOrder preference stays removed`() {
         val p = prefs()
-        assertTrue("browseSort 键要在 companion 里声明", p.contains("KEY_BROWSE_SORT"))
-        assertTrue("browseSort 属性要存在", p.contains("var browseSort: String"))
+        // task: guardrail3
+        // 不变量：KEY_BROWSE_SORT 必须"声明 1 + 读 1 + 写 1"，且读写都走常量。
+        // r506 的病根是这键**根本不存在**（只记了三态）；旧判据只问"字符串出现过"，
+        // 拦不住另两种复发形态：①只声明不读不写；②别处写死 "browse_sort" 绕过常量。
+        assertEquals(
+            "KEY_BROWSE_SORT 应恰好 3 处（1 声明 + 1 读 + 1 写），实际 ${countOf(p, "KEY_BROWSE_SORT")} 处",
+            3,
+            countOf(p, "KEY_BROWSE_SORT")
+        )
+        assertEquals(
+            "键常量只许声明一次（companion 里 = \"browse_sort\"）",
+            1,
+            countOf(p, "private const val KEY_BROWSE_SORT = \"browse_sort\"")
+        )
+        assertEquals(
+            "browseSort 的 getter 必须用常量读",
+            1,
+            countOf(p, "getString(KEY_BROWSE_SORT,")
+        )
+        assertEquals(
+            "browseSort 的 setter 必须用常量写",
+            1,
+            countOf(p, "putString(KEY_BROWSE_SORT,")
+        )
+        assertEquals(
+            "字面量 \"browse_sort\" 只许出现在常量声明里 —— 别处写死就等于绕过同一个键",
+            1,
+            countOf(p, "\"browse_sort\"")
+        )
+        // 读与写必须在**同一个属性块**里：只接一半（读没接上 / 写没接上）就是 r506 的半个 bug。
+        val block = blockAfter(p, "var browseSort: String")
+        assertTrue("browseSort 属性块必须在同一处读", block.contains("getString(KEY_BROWSE_SORT"))
+        assertTrue("browseSort 属性块必须在同一处写", block.contains("putString(KEY_BROWSE_SORT"))
         assertFalse("死设置 sortOrder 不许复活（LocalImageRepository.SortOrder 仍归仓库查询用）",
             p.contains("var sortOrder:"))
         assertFalse("死枚举 SortOrderValue 不许复活", p.contains("SortOrderValue"))

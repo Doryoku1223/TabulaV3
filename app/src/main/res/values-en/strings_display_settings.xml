@@ -45,7 +45,8 @@
     <!-- Top bar display sheet (ThemeModeSheet.kt) -->
     <string name="display_top_bar_sheet_title">Top Bar Display</string>
     <string name="display_top_bar_index_example">Index (1/15)</string>
-    <string name="display_top_bar_date_example">Date (Jan 2026)</string>
+    <!-- task: i18n-preview —— %1$s comes from LqDateFormat.monthYear(), same order as top bar -->
+    <string name="display_top_bar_date_example">Date (%1$s)</string>
 
     <!-- Recommend mode sheet (ThemeModeSheet.kt) -->
     <string name="display_recommend_sheet_title">Recommendation Mode</string>

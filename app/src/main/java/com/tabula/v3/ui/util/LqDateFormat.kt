@@ -86,6 +86,19 @@ object LqDateFormat {
     fun monthYear(millis: Long, zone: TimeZone = TimeZone.getDefault()): String =
         monthYearFormatter.withZone(zone.toZoneId()).format(Instant.ofEpochMilli(millis))
 
+    /**
+     * task: i18n-preview —— 「顶部显示方式」示例日期固定用的时间戳：2026-01-15 12:00 UTC。
+     *
+     * 引导页（[com.tabula.v3.ui.screens.PersonalizationScreen]）与设置页底栏
+     * （[com.tabula.v3.ui.screens.TopBarModeSheet]）两处示例共用，故收在这里，
+     * 避免同一个语义的值出现两份。
+     *
+     * 为什么固定：示例只是预览，不能随「今天」漂移（今天 Nov 明天 Dec）。
+     * 为什么取月中正午：本函数按设备时区渲染，12:00 UTC 在 UTC-12 ~ UTC+14
+     * 全域都还是 1 月，示例不因时区变成 12 月 / 2 月。
+     */
+    const val PREVIEW_MILLIS: Long = 1_768_478_400_000L
+
     private fun format(
         pattern: String,
         millis: Long,

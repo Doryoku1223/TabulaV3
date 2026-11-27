@@ -1771,7 +1771,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
         // 移到顶层，确保在图片模式和图集模式下都可见
         androidx.compose.animation.AnimatedVisibility(
             // 与「图集专清」等模式一致：切换器始终在。NAS 整理页的底部信息自己让出这一块
-            // （见 NasDeckScreen 的 bottom = BOTTOM_TOGGLE_CLEARANCE），而不是把入口藏掉。
+            // （见 NasDeckScreen 的 bottom = LqResponsive.deckToggleClearance()），而不是把入口藏掉。
             // r676：NAS 牌堆完成页与手机一致 —— 底部「卡片/图库」胶囊同样收起。
             visible = !p.isLoading && p.allImages.isNotEmpty() && !local.isClassifyMode &&
                 local.deckState != DeckState.COMPLETED && !local.nasViewerOpen &&
@@ -1785,7 +1785,12 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .background(Color.Transparent)
-                    .padding(bottom = 24.dp),
+                    // task: a11y-720dp —— 手机档仍是 24dp（视觉零变化）；宽屏档由 LqResponsive 抬到
+                    // 「状态栏高度 + 8dp」：无障碍窗口根节点在底部少算一条状态栏高度，
+                    // 胶囊贴 24dp 时在 720 / 810dp 上会整块落到可见区外（a11y 读到 [0,0][0,0]）。
+                    .padding(
+                        bottom = com.tabula.v3.ui.components.LqResponsive.deckToggleBottomPadding()
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 ModeToggle(

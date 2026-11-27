@@ -1,6 +1,7 @@
 package com.liangqing.photos.ui
 
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,6 +36,10 @@ class PhoneOnlyDeckDownSwipeClassifyTest {
         assertTrue("找不到源文件 $path", f.isFile)
         return f.readText()
     }
+
+    /** 某个字面量在源码里出现的次数（整体字面量匹配，不受正则元字符影响）。 */
+    private fun countOf(src: String, literal: String): Int =
+        Regex(Regex.escape(literal)).findAll(src).count()
 
     @Test
     fun `nas deck shell draws the same tag bar as the phone deck`() {
@@ -87,8 +92,27 @@ class PhoneOnlyDeckDownSwipeClassifyTest {
     @Test
     fun `deck screen wires the phone-only deck to the same classify chain as the phone deck`() {
         val deck = source("com/tabula/v3/ui/screens/DeckScreen.kt")
-        val call = deck.substringAfter("com.liangqing.photos.ui.NasDeckScreen(")
-            .substringBefore("else -> {")
+        // task: guardrail3
+        // 这四条判据只对**那一个** NasDeckScreen 挂载点成立 —— `onAlbumSelect(...)` 全文件有 4 处
+        // （手机牌堆也走同一句），所以"整份文件里存在"毫无意义，必须先切出挂载块。
+        // 旧写法用 substringAfter/substringBefore：锚点一旦改名就静默退化成"整份文件"，断言假绿；
+        // 改成显式下标后，锚点或终点缺一个立刻红（同 SourceAnchorSanityTest 的立意）。
+        val anchor = "com.liangqing.photos.ui.NasDeckScreen("
+        assertEquals(
+            "NasDeckScreen 只应有一处挂载点（多一处＝重复/死分支，四条接线判据就失焦了）",
+            1,
+            countOf(deck, anchor)
+        )
+        val start = deck.indexOf(anchor)
+        assertTrue("DeckScreen 里找不到 NAS 牌堆挂载点 '$anchor'", start >= 0)
+        val end = deck.indexOf("else -> {", start)
+        assertTrue("挂载块找不到终点（NasDeckScreen( 之后没有 else -> {），切片会失控", end > start)
+        val call = deck.substring(start, end)
+        assertTrue(
+            "切片长度 ${call.length} 不合理（太短＝截错位置，太长＝跨了好几个分支）",
+            call.length in 1_000..20_000
+        )
+
         assertTrue(
             "手机独有牌堆要接手机牌堆同一条归类链（albumArgs.onAlbumSelect）",
             call.contains("p.albumArgs.onAlbumSelect(image.id, image.uri.toString(), album.id)")
@@ -99,6 +123,15 @@ class PhoneOnlyDeckDownSwipeClassifyTest {
         )
         assertTrue("要有 classifyArgs 的实参", call.contains("classifyArgs = com.liangqing.photos.ui.NasDeckClassifyArgs("))
         assertTrue("撤销/提交要走 albumArgs 同一条链", call.contains("onUndoQueue = { p.albumArgs.onUndoAlbumAction() }"))
+        // 死接线：钩子接空 lambda（按钮能点但什么都不发生）或写死关闭归类，都等于没接线。
+        assertFalse(
+            "onUndoQueue 不许接空 lambda —— 那就是 r776「下滑了没反应」的形态",
+            Regex("onUndoQueue\\s*=\\s*\\{\\s*\\}").containsMatchIn(call)
+        )
+        assertFalse(
+            "本页不许写死关掉下滑归类",
+            Regex("enableDownSwipeClassify\\s*=\\s*false").containsMatchIn(call)
+        )
     }
 
     /**

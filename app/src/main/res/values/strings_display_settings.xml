@@ -45,7 +45,8 @@
     <!-- 顶部显示模式弹层（ThemeModeSheet.kt） -->
     <string name="display_top_bar_sheet_title">顶部显示模式</string>
     <string name="display_top_bar_index_example">索引 (1/15)</string>
-    <string name="display_top_bar_date_example">日期 (Jan 2026)</string>
+    <!-- task: i18n-preview —— %1$s 由 LqDateFormat.monthYear() 传入，保持与牌堆顶栏同词序 -->
+    <string name="display_top_bar_date_example">日期 (%1$s)</string>
 
     <!-- 推荐模式弹层（ThemeModeSheet.kt） -->
     <string name="display_recommend_sheet_title">推荐模式</string>

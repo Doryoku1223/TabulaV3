@@ -7,6 +7,7 @@ import com.tabula.v3.R
 import com.tabula.v3.data.preferences.RecommendMode
 import com.tabula.v3.data.preferences.ThemeMode
 import com.tabula.v3.data.preferences.TopBarDisplayMode
+import com.tabula.v3.ui.util.LqDateFormat
 
 /**
  * r865（P1-02 第十二块）：设置页三个「选项型底栏」从 [SettingsScreen] 搬出来。
@@ -64,7 +65,17 @@ internal fun TopBarModeSheet(
         OptionItem(stringResource(R.string.display_top_bar_index_example), currentTopBarMode == TopBarDisplayMode.INDEX, accentColor, textColor) {
             onSelect(TopBarDisplayMode.INDEX)
         }
-        OptionItem(stringResource(R.string.display_top_bar_date_example), currentTopBarMode == TopBarDisplayMode.DATE, accentColor, textColor) {
+        // task: i18n-preview —— 日期示例由牌堆顶栏同一个格式化函数生成（`2026 Jan`），
+        // 不再在字符串里硬编码 `Jan 2026`，否则设置页与真实显示词序相反。
+        OptionItem(
+            stringResource(
+                R.string.display_top_bar_date_example,
+                LqDateFormat.monthYear(LqDateFormat.PREVIEW_MILLIS)
+            ),
+            currentTopBarMode == TopBarDisplayMode.DATE,
+            accentColor,
+            textColor
+        ) {
             onSelect(TopBarDisplayMode.DATE)
         }
     }

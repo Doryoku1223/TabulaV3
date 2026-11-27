@@ -70,6 +70,7 @@ import com.tabula.v3.data.preferences.SwipeStyle
 import com.tabula.v3.data.preferences.TopBarDisplayMode
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
+import com.tabula.v3.ui.util.LqDateFormat
 import kotlinx.coroutines.launch
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
@@ -355,6 +356,7 @@ private fun TopBarDisplayPage(
                     onSelect(TopBarDisplayMode.INDEX)
                 },
                 preview = {
+                    // task: i18n-preview —— 索引示例与 TopBar INDEX 分支同口径：`当前序号/总数`。
                     TopBarPreviewBox(displayText = "3/15")
                 },
                 label = stringResource(R.string.personalization_top_bar_index)
@@ -369,7 +371,11 @@ private fun TopBarDisplayPage(
                     onSelect(TopBarDisplayMode.DATE)
                 },
                 preview = {
-                    TopBarPreviewBox(displayText = "Jan 2026")
+                    // task: i18n-preview —— 必须由牌堆顶栏同一个格式化函数生成（词序 `2026 Jan`），
+                    // 不能硬编码 `Jan 2026`，否则预览与真实显示相反。
+                    TopBarPreviewBox(
+                        displayText = LqDateFormat.monthYear(LqDateFormat.PREVIEW_MILLIS)
+                    )
                 },
                 label = stringResource(R.string.personalization_top_bar_date)
             )

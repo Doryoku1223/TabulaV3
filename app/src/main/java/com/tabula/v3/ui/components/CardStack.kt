@@ -1239,7 +1239,7 @@ private fun SwipeableCardStackContent(p: SwipeableParams) {
                             }
                             if (p.onCardClick != null) {
                                 actions += CustomAccessibilityAction(context.getString(com.tabula.v3.R.string.deck_action_open)) {
-                                    p.onCardClick?.invoke(
+                                    p.onCardClick.invoke(
                                         currentItem,
                                         SourceRect(
                                             x = topCardBounds.left,
@@ -1256,12 +1256,12 @@ private fun SwipeableCardStackContent(p: SwipeableParams) {
                             // SWIPE_AUTO 模式底部有可点的标签 chip，不需要这条。
                             if (p.onDownSwipeTrigger != null) {
                                 actions += CustomAccessibilityAction(context.getString(com.tabula.v3.R.string.deck_action_classify)) {
-                                    p.onDownSwipeTrigger?.invoke(); true
+                                    p.onDownSwipeTrigger.invoke(); true
                                 }
                             }
                             if (p.onUndoPrevious != null) {
                                 actions += CustomAccessibilityAction(context.getString(com.tabula.v3.R.string.deck_action_undo)) {
-                                    p.onUndoPrevious?.invoke(); true
+                                    p.onUndoPrevious.invoke(); true
                                 }
                             }
                             customActions = actions

@@ -56,4 +56,12 @@ class LqDateFormatTest {
         // r662 守卫钉过的「时间戳被错乘 1000」样本：旧 SimpleDateFormat 输出没有 '+'。
         assertEquals("58804 Apr", LqDateFormat.monthYear(1_793_518_200_000_000L, utc))
     }
+
+    @Test
+    fun `month year keeps year before month for onboarding preview`() {
+        // task: i18n-preview —— 引导页 / 设置页「顶部显示方式」示例共用 PREVIEW_MILLIS
+        //（2026-01-15 12:00 UTC）。示例必须与牌堆顶栏同词序：`2026 Jan`，
+        // 而不是曾经硬编码的 `Jan 2026`。
+        assertEquals("2026 Jan", LqDateFormat.monthYear(LqDateFormat.PREVIEW_MILLIS, utc))
+    }
 }

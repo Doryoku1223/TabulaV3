@@ -1,6 +1,9 @@
 package com.tabula.v3.ui.components
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -41,6 +44,18 @@ object LqResponsive {
 
     /** 宽屏正文最大宽度：再宽就不好读了。 */
     const val WIDE_CONTENT_MAX_DP = 640
+
+    /** 牌堆底部「卡片 / 图库」胶囊的底部内边距（手机档）。r280 定稿值，改动即用户可见。 */
+    const val DECK_TOGGLE_BOTTOM_PADDING_DP = 24
+
+    /** 宽屏档胶囊与无障碍可见区下缘之间还留的余量（像素取整 / 圆角裁切用）。 */
+    const val DECK_TOGGLE_A11Y_GAP_DP = 8
+
+    /** 胶囊本体高度（r657 让位公式里的「约 44dp」）。 */
+    const val DECK_TOGGLE_HEIGHT_DP = 44
+
+    /** 胶囊顶与「N 张待整理」计数之间的间隔（r657 让位公式）。 */
+    const val DECK_TOGGLE_COUNTER_GAP_DP = 24
 
     /** 纯函数，便于单测。 */
     fun of(widthDp: Int): LqWidthClass = when {
@@ -156,6 +171,53 @@ object LqResponsive {
     @Composable
     fun deckCardMaxWidth(): Dp? =
         if (widthClass() == LqWidthClass.EXPANDED) 520.dp else null
+
+    /**
+     * 牌堆底部「卡片 / 图库」胶囊的底部内边距（task: a11y-720dp）。
+     *
+     * 手机档（COMPACT / REGULAR）**原样 24dp** —— 320 / 360 / 432dp 上是已验收的视觉，一个 dp 都不许动。
+     *
+     * 宽屏档（EXPANDED ≥600dp）抬到「状态栏高度 + [DECK_TOGGLE_A11Y_GAP_DP]」。原因不是审美：
+     * edge-to-edge 窗口里，无障碍根节点的可见矩形底部会**少算整整一条状态栏高度**——
+     * 真机实测 `mAppBounds = [0,116][1080,2229]`，a11y 根节点报的却是 `[0,0][1080,2113]`
+     * （高度 2113 = 2229 − 116，位置从 0 起算；子节点坐标仍是屏幕绝对坐标），
+     * 于是"屏幕最后 116px"在无障碍树里被裁掉。胶囊原本只离屏底 `navigationBars + 24dp`，
+     * 一旦状态栏在 dp 上高过 24dp（720 / 810dp 这类超大 dp 配置，状态栏按 px 折算成 70–90dp），
+     * 整枚胶囊就落到可见区外，uiautomator / TalkBack 读到 `[0,0][0,0]`
+     * —— 视觉正常、手指也点得动，只有无障碍树是塌的。抬到「状态栏高度」正好把它放回可见区内。
+     *
+     * 纯函数，便于单测；调用点请用无参重载（自己算会跟 [deckToggleClearance] 的口径漂开）。
+     */
+    fun deckToggleBottomPadding(widthDp: Int, statusBarTop: Dp): Dp =
+        if (of(widthDp) == LqWidthClass.EXPANDED) {
+            // max 兜底：状态栏 inset 若被上层 consume 掉（读到 0），不能把胶囊反而压到 8dp。
+            maxOf(DECK_TOGGLE_BOTTOM_PADDING_DP.dp, statusBarTop + DECK_TOGGLE_A11Y_GAP_DP.dp)
+        } else {
+            DECK_TOGGLE_BOTTOM_PADDING_DP.dp
+        }
+
+    /** [deckToggleBottomPadding] 的取数版本：宽度与状态栏高度现取。 */
+    @Composable
+    fun deckToggleBottomPadding(): Dp = deckToggleBottomPadding(
+        LocalConfiguration.current.screenWidthDp,
+        WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    )
+
+    /**
+     * 底部内容要给胶囊让出的总高（NAS 牌堆 `bottom = ...`）。
+     * 手机档 = 24 + 44 + 24 = **92dp**（与 r657 定稿逐位相同）；宽屏档跟着胶囊一起抬，
+     * 否则抬起来的胶囊会压住「N 张待整理」计数。
+     */
+    fun deckToggleClearance(widthDp: Int, statusBarTop: Dp): Dp =
+        deckToggleBottomPadding(widthDp, statusBarTop) +
+            (DECK_TOGGLE_HEIGHT_DP + DECK_TOGGLE_COUNTER_GAP_DP).dp
+
+    /** [deckToggleClearance] 的取数版本。 */
+    @Composable
+    fun deckToggleClearance(): Dp = deckToggleClearance(
+        LocalConfiguration.current.screenWidthDp,
+        WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    )
 
     /**
      * 图库首页（图集瓦片）列数（r784）。

@@ -1,6 +1,7 @@
 package com.tabula.v3.ui.screens
 
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -40,6 +41,25 @@ class BatchProgressReminderTest {
         }
         if (parts.isEmpty()) throw AssertionError("找不到 ${paths.joinToString()}，测试需在 app 模块目录下运行")
         return parts.joinToString("\n")
+    }
+
+    /** 某个字面量在源码里出现的次数（按字面量整体匹配，不受正则元字符影响）。 */
+    private fun countOf(src: String, literal: String): Int =
+        Regex(Regex.escape(literal)).findAll(src).count()
+
+    /**
+     * 从锚点切到**下一个空行**：相当于"取这一小段声明/函数体"。
+     * 找不到锚点直接红 —— 与 `substringAfter` 的静默退化相反（见 SourceAnchorSanityTest）。
+     */
+    private fun blockAfter(src: String, anchor: String): String {
+        val start = src.indexOf(anchor)
+        assertTrue(
+            "找不到锚点 '$anchor'（改名/搬走了？护栏要跟着改，别让它悄悄失效）",
+            start >= 0
+        )
+        val rest = src.substring(start)
+        val end = rest.indexOf("\n\n")
+        return if (end < 0) rest.take(800) else rest.substring(0, end)
     }
 
     @Test
@@ -83,13 +103,52 @@ class BatchProgressReminderTest {
     @Test
     fun `service splits by vendor instead of always using media style`() {
         val s = source("service/FluidCloudService.kt")
+        // task: guardrail3
+        // 不变量：supportsLiveCapsule() 是全文件**唯一**的品牌闸门 —— 1 处定义 + 4 处条件分支。
+        // 旧判据只问"文件里有没有这个标识符"，拦不住 r613 原始 bug 的复发形态：
+        // 某个分支被改回裸调用（= 所有机型一律走媒体通道，小米上变音乐播放器）。
+        // 现在逐行钉形态：含 supportsLiveCapsule() 的行，要么是定义，要么写在 if 条件里。
+        val definition = Regex("""private fun supportsLiveCapsule\(\)\s*:\s*Boolean""")
+        val gate = Regex("""if \(supportsLiveCapsule\(\)\)\s*\{""")
+        val sites = s.lines().filter { it.contains("supportsLiveCapsule()") }
+        assertEquals(
+            "supportsLiveCapsule() 应恰好 5 处（1 定义 + 4 分流），实际 ${sites.size} 处。" +
+                "少一处＝有分支不再按品牌分流；多一处＝又开了新闸门，需要同步这条护栏",
+            5,
+            sites.size
+        )
+        assertEquals(
+            "supportsLiveCapsule 必须只有一处定义",
+            1,
+            sites.count { definition.containsMatchIn(it) }
+        )
+        assertEquals(
+            "除定义外 4 处都必须写成 if (supportsLiveCapsule()) { —— 裸调用等于不分品牌",
+            4,
+            sites.count { gate.containsMatchIn(it) }
+        )
+        val bare = sites.filterNot { definition.containsMatchIn(it) || gate.containsMatchIn(it) }
         assertTrue(
-            "必须有品牌判据（认实时胶囊的系统才走媒体通道），不能一律 MediaStyle",
-            s.contains("supportsLiveCapsule")
+            "这些 supportsLiveCapsule() 不是条件分流（裸调用 / 存成变量 / 提前求值，" +
+                "都会让非胶囊机型吃到媒体通道）:\n" + bare.joinToString("\n") { "  " + it.trim() },
+            bare.isEmpty()
+        )
+
+        // 前台服务类型必须走同一个闸门：mediaPlayback 只允许出现在这一个分支里。
+        val foregroundType = blockAfter(s, "private val foregroundType: Int")
+        assertTrue(
+            "foregroundType 必须按 supportsLiveCapsule() 分流，不能只看版本号",
+            foregroundType.contains("if (supportsLiveCapsule())")
         )
         assertTrue(
-            "通用路径必须用 specialUse 前台类型，mediaPlayback 只在媒体通道用",
-            s.contains("FOREGROUND_SERVICE_TYPE_SPECIAL_USE")
+            "通用路径必须用 specialUse 前台类型",
+            foregroundType.contains("ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE")
+        )
+        assertEquals(
+            "mediaPlayback 前台类型全文件只允许一处（当前 ${countOf(s, "FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK")} 处）—— " +
+                "多一处就说明通用路径又挂上了媒体类型",
+            1,
+            countOf(s, "FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK")
         )
         // MediaStyle 只允许出现在「认实时胶囊」的那一个分支里；多一处就说明有人又在
         // 通用路径上挂了媒体样式（小米会因此把通知渲染成音乐播放器）。

@@ -59,41 +59,13 @@ import com.tabula.v3.ui.theme.LqFont
 import kotlinx.coroutines.launch
 import com.tabula.v3.ui.theme.LqColor
 
-/**
- * 悬浮「卡片/图库」切换器占掉的高度。
- *
- * 本机卡片页的"N 张待整理"与切换器是上下两段、互不相压（实测：计数在上，切换器在下）。
- * NAS 整理页原来没有让位，于是"剩余 N 张待整理"正好被切换器盖住 —— 两张截图叠在一起。
- * 数值 = 切换器外层 24dp 底部内边距 + 切换器本体约 44dp + 与计数之间的 24dp 间隔。
- */
-private val BOTTOM_TOGGLE_CLEARANCE = 92.dp
-
-/**
- * r776：NAS 牌堆的「下滑归类」整套接线（见 [NasDeckScreen] 的 `classifyArgs`）。
- *
- * 为什么不拆成 8 个独立参数：本页函数已经很长，再往里塞参数会顶到 dex 寄存器红线
- * （见 `.workbuddy/memory/MEMORY.md` 的 r649 口径：自研最高 167 / 红线 255）。
- * 收成一个 `@Immutable` 状态对象，与 `DeckAlbumArgs` / `DeckDisplayArgs` 同一手法。
- */
-@androidx.compose.runtime.Immutable
-data class NasDeckClassifyArgs(
-    /** 归类时可选的图集（与手机牌堆同一份，隐藏图集已在外层滤掉）。 */
-    val albums: List<com.tabula.v3.data.model.Album> = emptyList(),
-    /** 标签条每行几个（与手机牌堆同一个设置）。 */
-    val tagsPerRow: Int = 4,
-    /** 归类入队（= 手机牌堆 `albumArgs.onAlbumSelect`，延迟提交，撤销只是取消排队）。 */
-    val onClassify: ((com.tabula.v3.data.model.ImageFile, com.tabula.v3.data.model.Album) -> Unit)? = null,
-    /** 归类成功后把这张从本批摘掉（与手机牌堆 `currentBatch.remove(image)` 同义）。 */
-    val onRemoveClassified: ((com.tabula.v3.data.model.ImageFile) -> Unit)? = null,
-    /** 撤销归类：把这张按原位置插回本批。 */
-    val onRestoreClassified: ((com.tabula.v3.data.model.ImageFile, Int) -> Unit)? = null,
-    /** 撤销 = 取消待提交的归档（`albumArgs.onUndoAlbumAction`）。 */
-    val onUndoQueue: (() -> Unit)? = null,
-    /** 回执超时 = 确认归档、真的复制（`albumArgs.onCommitArchive`）。 */
-    val onCommitQueue: (() -> Unit)? = null,
-    /** 「新建图集」：交给外层与手机牌堆同一个新建对话框。 */
-    val onCreateAlbum: ((com.tabula.v3.data.model.ImageFile) -> Unit)? = null,
-)
+// 悬浮「卡片/图库」切换器占掉的高度（本页底部计数条的 bottom 让位）：
+// 本机卡片页的"N 张待整理"与切换器是上下两段、互不相压（实测：计数在上，切换器在下）。
+// NAS 整理页原来没有让位，于是"剩余 N 张待整理"正好被切换器盖住 —— 两张截图叠在一起。
+//
+// task: a11y-720dp —— 数值搬进 LqResponsive.deckToggleClearance()：
+// 手机档仍是 24 + 44 + 24 = 92dp（与 r657 定稿逐位相同），宽屏档跟着胶囊一起抬
+// （胶囊在宽屏上被抬离屏底，让位值必须同步，否则计数条会被压住）。
 
 /**
  * NAS 清单的牌堆整理页。
@@ -754,7 +726,7 @@ fun NasDeckScreen(
  * 两条观感规矩（都是 r776 用户拍板定的）：
  * - 本机张时画**与手机牌堆同一个** `DeckTagModeArea`（下滑进归类态才有图集可选）；
  * - 标签条自带 96dp 底部留白（给「卡片/图库」胶囊让位），所以这一支**不再叠**
- *   `BOTTOM_TOGGLE_CLEARANCE`，否则标签会比手机牌堆高 92dp。
+ *   `LqResponsive.deckToggleClearance()`，否则标签会比手机牌堆高 92dp。
  */
 // detekt = ModifierMissing，lint = ComposeModifierMissing（同一条规则两个工具两个 ID，见 r549 教训）。
 @Suppress("ModifierMissing", "ComposeModifierMissing")
@@ -810,7 +782,13 @@ private fun NasDeckBottomArea(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = BOTTOM_TOGGLE_CLEARANCE),
+                    .padding(
+                        start = 20.dp,
+                        end = 20.dp,
+                        top = 12.dp,
+                        // task: a11y-720dp —— 手机档 92dp（原 BOTTOM_TOGGLE_CLEARANCE），宽屏档跟胶囊同步抬。
+                        bottom = com.tabula.v3.ui.components.LqResponsive.deckToggleClearance()
+                    ),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
