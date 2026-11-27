@@ -189,7 +189,7 @@ object GlassShape {
 - 风险：低（只是观感一致性），但改动面广（4 个兜底组件）。
 
 ### G-09 底部两件玻璃的间距无共享 token
-- 证据：`FilterDock` 用 `navigationBarsPadding + 24dp`；回执胶囊用 `UndoSnackbarAnchor.BottomInset = 74dp`（`components/UndoSnackbar.kt`）。
+- 证据：`FilterDock` 用 `navigationBarsPadding + 24dp`；回执胶囊用 `UndoSnackbarAnchor.PaddingAboveNavigationBar`（= 74 − 16 内距 = 58dp，r914 起）。**旧写法 `BottomInset = 74.dp` 已删除**——它量的是「离屏幕物理底」，而三键导航/宽屏下被裁带比 74 高，胶囊会整条落进系统栏带。见本文件第 9 节。
 - 影响：两个「底部玻璃」离屏幕底的距离不同，切换页面时位置会跳。
 - 验：底部胶囊出现回执时同屏截图。
 - 风险：低–中（回执锚点被 `UndoSnackbarFeedbackTest` 钉死，改它要动护栏）。

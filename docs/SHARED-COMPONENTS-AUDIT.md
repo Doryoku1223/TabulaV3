@@ -21,10 +21,17 @@
 **修法**（一处定义，六处复用）：
 
 ```kotlin
-object UndoSnackbarAnchor { val BottomInset: Dp = 74.dp }
+object UndoSnackbarAnchor {
+    // r914：可见胶囊底距导航栏顶 = 24 切换器底留白 + 44 切换器 + 6 间隙 = 74dp
+    val CapsuleBottomAboveNavigationBar: Dp   // 三个加数全来自 LqResponsive 公开常量
+    // 套到 Modifier.padding 上的值 = 上面那个 − 16（组件自身 vertical 呼吸）
+    val PaddingAboveNavigationBar: Dp         // = 58dp
+    // 旧 val BottomInset = 74.dp 已删除：它量的是「离屏幕物理底」，
+    // 而三键导航 / 宽屏下被裁带（状态栏+导航栏）比 74 高 ⇒ 胶囊整条落进系统栏带。
+}
 
 @Composable
-fun BoxScope.UndoSnackbarBottom(...)   // 内部 align(BottomCenter) + padding(BottomInset)
+fun BoxScope.UndoSnackbarBottom(...)   // 内部 align(BottomCenter) + navigationBarsPadding() + padding(PaddingAboveNavigationBar)
 ```
 
 - 位移量只在 `UndoSnackbar.kt` 定义一次；调用点不许再写 `align` / `padding`。
