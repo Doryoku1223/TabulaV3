@@ -7,4 +7,17 @@
     <string name="deck_kind_size_mismatch">大小不同</string>
     <string name="deck_kind_nas_duplicate">NAS 重复</string>
     <string name="deck_kind_quarantine">隔离区</string>
+    <!-- task: deckdisposal-i18n —— DeckDisposal 上滑/下滑/角标文案 -->
+    <string name="deck_disposal_trash_phone">移入回收站</string>
+    <string name="deck_disposal_nas_to_quarantine">NAS 那份移入隔离区</string>
+    <string name="deck_disposal_phone_to_trash">手机那份移入回收站</string>
+    <string name="deck_disposal_nas_old_to_quarantine">NAS 旧版移入隔离区</string>
+    <string name="deck_disposal_delete_forever_confirm">彻底删除（需确认）</string>
+    <string name="deck_disposal_restore">放回原位</string>
+    <string name="deck_disposal_keep">保留</string>
+    <string name="deck_disposal_short_trash">进回收站</string>
+    <string name="deck_disposal_short_quarantine">隔离</string>
+    <string name="deck_disposal_short_trash_phone">进回收站</string>
+    <string name="deck_disposal_short_quarantine_old">隔离旧版</string>
+    <string name="deck_disposal_short_delete_forever">彻底删除</string>
 </resources>

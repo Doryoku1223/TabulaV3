@@ -42,21 +42,20 @@ enum class DisposalAction {
 /**
  * 牌堆里可以选的四类 NAS 清单。用户可只挑其中一类整理，而不是混在一起。
  *
- * task: deckmedia-trash-i18n —— 加法式迁移。[labelRes] 已就位（中英资源见 `strings_deck.xml`），
- * 但 `.label` 的消费点分散在 `AlbumCleanupScopePage.kt` 与 `CategorizedAlbumsView.kt`（均不在本轮白名单），
- * 故 [label] 暂留、调用点未改，保证零外部中断；待放开这两个文件后再切到 [labelRes] 并删掉 [label]。
+ * task: deckdisposal-i18n —— 收口完成：过渡期的 `label: String` 已删，现在只有 [labelRes] 一个来源
+ * （中英资源见 `strings_deck.xml`）；两个消费点均已改为 `stringResource(kind.labelRes)`。
  */
-enum class DeckListKind(val label: String, @StringRes val labelRes: Int) {
-    NAS_ONLY("NAS 独有", R.string.deck_kind_nas_only),
-    PHONE_ONLY("手机独有", R.string.deck_kind_phone_only),
-    SIZE_MISMATCH("大小不同", R.string.deck_kind_size_mismatch),
+enum class DeckListKind(@StringRes val labelRes: Int) {
+    NAS_ONLY(R.string.deck_kind_nas_only),
+    PHONE_ONLY(R.string.deck_kind_phone_only),
+    SIZE_MISMATCH(R.string.deck_kind_size_mismatch),
 
     /**
      * r642：「NAS 上的冗余副本」（同字节 ≥1MB 且 ≥2 份，每组留一份）。
      * 与前三类不同，它**不是同步差异**，也不进牌堆整理范围 —— 只是图库里的清理入口。
      */
-    NAS_DUPLICATE("NAS 重复", R.string.deck_kind_nas_duplicate),
-    QUARANTINE("隔离区", R.string.deck_kind_quarantine);
+    NAS_DUPLICATE(R.string.deck_kind_nas_duplicate),
+    QUARANTINE(R.string.deck_kind_quarantine);
 
     fun matches(source: DeckSource): Boolean = when (this) {
         NAS_ONLY -> source == DeckSource.NAS_ONLY
@@ -195,19 +194,26 @@ object DeckDisposal {
         DeckSource.QUARANTINE -> DisposalAction.DELETE_QUARANTINE
     }
 
-    /** 上滑提示文案：写清"这一下动的是哪一侧"，避免用户以为删的是手机上的那张。 */
-    fun labelFor(source: DeckSource): String = when (source) {
-        DeckSource.LOCAL -> "移入回收站"
-        DeckSource.NAS_ONLY -> "NAS 那份移入隔离区"
-        DeckSource.PHONE_ONLY -> "手机那份移入回收站"
-        DeckSource.SIZE_MISMATCH -> "NAS 旧版移入隔离区"
-        DeckSource.QUARANTINE -> "彻底删除（需确认）"
+    /**
+     * 上滑提示文案：写清"这一下动的是哪一侧"，避免用户以为删的是手机上的那张。
+     *
+     * task: deckdisposal-i18n —— 返回资源键而非硬编码中文（中英见 `strings_deck.xml`），
+     * 调用方用 `stringResource(...)` / `getString(...)` 取词。
+     */
+    @StringRes
+    fun labelResFor(source: DeckSource): Int = when (source) {
+        DeckSource.LOCAL -> R.string.deck_disposal_trash_phone
+        DeckSource.NAS_ONLY -> R.string.deck_disposal_nas_to_quarantine
+        DeckSource.PHONE_ONLY -> R.string.deck_disposal_phone_to_trash
+        DeckSource.SIZE_MISMATCH -> R.string.deck_disposal_nas_old_to_quarantine
+        DeckSource.QUARANTINE -> R.string.deck_disposal_delete_forever_confirm
     }
 
     /** 下滑（保留）文案。r666：隔离区下滑 = 放回原位。 */
-    fun keepLabelFor(source: DeckSource): String = when (source) {
-        DeckSource.QUARANTINE -> "放回原位"
-        else -> "保留"
+    @StringRes
+    fun keepLabelResFor(source: DeckSource): Int = when (source) {
+        DeckSource.QUARANTINE -> R.string.deck_disposal_restore
+        else -> R.string.deck_disposal_keep
     }
 
     /**
@@ -217,12 +223,13 @@ object DeckDisposal {
      * 不写出来用户就看不出"这一下动的是哪一侧"。角标本来就贴在卡片上，把动作并进去
      * 既不增加行数，也仍然一眼可读。
      */
-    fun shortLabelFor(source: DeckSource): String = when (source) {
-        DeckSource.LOCAL -> "进回收站"
-        DeckSource.NAS_ONLY -> "隔离"
-        DeckSource.PHONE_ONLY -> "进回收站"
-        DeckSource.SIZE_MISMATCH -> "隔离旧版"
-        DeckSource.QUARANTINE -> "彻底删除"
+    @StringRes
+    fun shortLabelResFor(source: DeckSource): Int = when (source) {
+        DeckSource.LOCAL -> R.string.deck_disposal_short_trash
+        DeckSource.NAS_ONLY -> R.string.deck_disposal_short_quarantine
+        DeckSource.PHONE_ONLY -> R.string.deck_disposal_short_trash_phone
+        DeckSource.SIZE_MISMATCH -> R.string.deck_disposal_short_quarantine_old
+        DeckSource.QUARANTINE -> R.string.deck_disposal_short_delete_forever
     }
 }
 

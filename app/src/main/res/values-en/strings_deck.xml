@@ -7,4 +7,17 @@
     <string name="deck_kind_size_mismatch">Size differs</string>
     <string name="deck_kind_nas_duplicate">NAS duplicates</string>
     <string name="deck_kind_quarantine">Quarantine</string>
+    <!-- task: deckdisposal-i18n —— DeckDisposal swipe-up / swipe-down / badge labels -->
+    <string name="deck_disposal_trash_phone">Move to trash</string>
+    <string name="deck_disposal_nas_to_quarantine">Move NAS copy to quarantine</string>
+    <string name="deck_disposal_phone_to_trash">Move phone copy to trash</string>
+    <string name="deck_disposal_nas_old_to_quarantine">Move old NAS version to quarantine</string>
+    <string name="deck_disposal_delete_forever_confirm">Delete permanently (confirm)</string>
+    <string name="deck_disposal_restore">Restore to original location</string>
+    <string name="deck_disposal_keep">Keep</string>
+    <string name="deck_disposal_short_trash">To trash</string>
+    <string name="deck_disposal_short_quarantine">Quarantine</string>
+    <string name="deck_disposal_short_trash_phone">To trash</string>
+    <string name="deck_disposal_short_quarantine_old">Quarantine old</string>
+    <string name="deck_disposal_short_delete_forever">Delete permanently</string>
 </resources>

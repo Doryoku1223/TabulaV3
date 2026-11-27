@@ -150,7 +150,10 @@ fun NasOnlyCollectionScreen(
     // r486 改为「手势永远接、闸门在 vm + 回执驱动」后这两处计算再无人读；批量条的
     // canCleanUp 门控仍由调用方独立计算（见下方 blockedNotice 同源），删除不改变行为。
     // r486：熔断时页面必须**写出原因**，否则「隔离」按下去像坏了（用户报障的核心观感）。
-    val blockedNotice = com.liangqing.photos.sync.NasIsolationFeedback.blockedByScan(backlog?.block, backlog)
+    // task: feedback-blocked-i18n —— 文案已进资源，这里只负责按当前语言落地。
+    val blockedNotice = com.liangqing.photos.sync.NasIsolationFeedback
+        .blockedByScan(backlog?.block, backlog)
+        ?.format(context.resources)
 
     // r486：一次隔离的回执 —— 成功才摘项，失败说明原因。
     // r734（用户：各区域回执胶囊统一为手机牌堆撤销胶囊样式）：Toast 换 UndoSnackbar

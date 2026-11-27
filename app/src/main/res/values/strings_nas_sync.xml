@@ -210,6 +210,15 @@
     <string name="nasx_isolation_not_in_backlog">这一项不在本轮清单里，可能已经被处理过。</string>
     <string name="nasx_isolation_failed_generic">隔离没有成功，请重新扫描确认 NAS 上的实际状态。</string>
 
+    <!-- 隔离熔断原因 + 隔离结论（blockedByScan / result）。task: feedback-blocked-i18n -->
+    <string name="nasx_isolation_blocked_scan_incomplete">本轮扫描不完整（已熔断）：隔离先暂停，重新扫描一次后可用。</string>
+    <string name="nasx_isolation_blocked_phone_empty">手机侧一项都没读到（已熔断）：隔离先暂停，确认相册权限后重新扫描。</string>
+    <string name="nasx_isolation_blocked_match_low_data">手机上有 %1$d 张，只有 %2$d 张在 NAS 上对得上（%3$d%%）。为避免误删，隔离先暂停：这些照片多半还没备份到 NAS —— 先用 NAS 厂商的 App 或电脑把它们传到 NAS，再回来重新扫描（本 App 只做整理，不能上传）。若确认已备份，再查手机相册权限是否只读到一部分。</string>
+    <string name="nasx_isolation_blocked_match_low">手机与 NAS 的匹配率过低（已熔断）：隔离先暂停。多半是手机照片还没备份到 NAS —— 先用 NAS 厂商的 App 或电脑传上去，再回来重新扫描（本 App 只做整理，不能上传）。</string>
+    <string name="nasx_isolation_result_all_failed">隔离没成功：%1$d 项都没搬走。文件可能已在 NAS 上被移走或改名，重新扫描一次就能对齐。</string>
+    <string name="nasx_isolation_result_partial">部分成功：%1$d 项已移入隔离区，%2$d 项失败（多半已不在 NAS 上），重新扫描可以对齐。</string>
+    <string name="nasx_isolation_result_ok">已把 %1$d 项移入隔离区（共 %2$d 个文件），可在隔离区还原。</string>
+
     <!-- 重复组处置回执 -->
     <string name="nasx_dup_kept_groups">已保留 %1$d 组（不再出现在清单里，可在底部撤销）。</string>
     <string name="nasx_dup_undo_all">已撤销全部保留。</string>

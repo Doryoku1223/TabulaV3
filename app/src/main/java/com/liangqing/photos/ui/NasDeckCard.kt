@@ -189,7 +189,8 @@ fun NasDeckCard(
                 text = stringResource(
                     R.string.nas_deck_source_badge,
                     stringResource(sourceLabelRes(item.source)),
-                    com.liangqing.photos.deck.DeckDisposal.shortLabelFor(item.source)
+                    // task: deckdisposal-i18n —— 短文案也走资源，不再拼硬编码中文。
+                    stringResource(com.liangqing.photos.deck.DeckDisposal.shortLabelResFor(item.source))
                 ),
                 color = Color(0xFFFFD54F),
                 fontSize = LqFont.Micro,

@@ -6,6 +6,7 @@ import com.liangqing.photos.sync.MediaType
 import com.liangqing.photos.sync.NasOnlyItem
 import com.liangqing.photos.sync.PhoneOnlyItem
 import com.liangqing.photos.sync.SizeMismatchItem
+import com.tabula.v3.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -75,14 +76,15 @@ class DeckMediaTest {
             DisposalAction.DELETE_QUARANTINE,
             DeckDisposal.actionFor(DeckSource.QUARANTINE)
         )
-        assertEquals("彻底删除（需确认）", DeckDisposal.labelFor(DeckSource.QUARANTINE))
+        // task: deckdisposal-i18n —— 改钉资源键（R 是 Int 常量，纯 JVM 可直接比）。
+        assertEquals(R.string.deck_disposal_delete_forever_confirm, DeckDisposal.labelResFor(DeckSource.QUARANTINE))
     }
 
     @Test
     fun nasSideItemsAreQuarantinedNotDeleted() {
         assertEquals(DisposalAction.QUARANTINE_NAS, DeckDisposal.actionFor(DeckSource.NAS_ONLY))
         assertEquals(DisposalAction.QUARANTINE_NAS, DeckDisposal.actionFor(DeckSource.SIZE_MISMATCH))
-        assertEquals("NAS 那份移入隔离区", DeckDisposal.labelFor(DeckSource.NAS_ONLY))
+        assertEquals(R.string.deck_disposal_nas_to_quarantine, DeckDisposal.labelResFor(DeckSource.NAS_ONLY))
     }
 
     @Test
@@ -94,8 +96,8 @@ class DeckMediaTest {
     // r666（用户拍板）：隔离区条目下滑 = 放回原位。
     @Test
     fun keepLabelOnQuarantineSaysRestore() {
-        assertEquals("放回原位", DeckDisposal.keepLabelFor(DeckSource.QUARANTINE))
-        assertEquals("保留", DeckDisposal.keepLabelFor(DeckSource.NAS_ONLY))
+        assertEquals(R.string.deck_disposal_restore, DeckDisposal.keepLabelResFor(DeckSource.QUARANTINE))
+        assertEquals(R.string.deck_disposal_keep, DeckDisposal.keepLabelResFor(DeckSource.NAS_ONLY))
     }
 
     // ---------- 清单 → 牌堆 ----------

@@ -11,7 +11,6 @@ com/liangqing/photos/app/RestoreFailureText.kt 5
 com/liangqing/photos/app/SyncPreview.kt 7
 com/liangqing/photos/app/SyncProgressText.kt 5
 com/liangqing/photos/deck/DeckBulkGate.kt 2
-com/liangqing/photos/deck/DeckMedia.kt 17
 com/liangqing/photos/deck/NasDuplicateKeepPlan.kt 3
 com/liangqing/photos/deck/NasDuplicateSort.kt 3
 com/liangqing/photos/deck/NasDuplicateTypeFilter.kt 3
@@ -27,7 +26,6 @@ com/liangqing/photos/nas/QuarantineRepository.kt 2
 com/liangqing/photos/nas/WebDavNasClient.kt 2
 com/liangqing/photos/ocr/OcrIndexer.kt 3
 com/liangqing/photos/sync/ExecutionCheckpoint.kt 1
-com/liangqing/photos/sync/NasIsolationFeedback.kt 15
 com/liangqing/photos/sync/NasStaleEntries.kt 5
 com/liangqing/photos/sync/SyncExecutor.kt 2
 com/liangqing/photos/sync/SyncPlan.kt 2

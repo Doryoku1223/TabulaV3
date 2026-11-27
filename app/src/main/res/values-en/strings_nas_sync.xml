@@ -210,6 +210,15 @@
     <string name="nasx_isolation_not_in_backlog">This item is not in the current list; it may have been handled already.</string>
     <string name="nasx_isolation_failed_generic">Isolation did not succeed. Rescan to confirm the actual state on the NAS.</string>
 
+    <!-- Isolation gate reasons + isolation results (blockedByScan / result). task: feedback-blocked-i18n -->
+    <string name="nasx_isolation_blocked_scan_incomplete">This scan was incomplete (circuit breaker tripped): isolation is paused for now. Rescan once to use it.</string>
+    <string name="nasx_isolation_blocked_phone_empty">Nothing could be read from the phone (circuit breaker tripped): isolation is paused. Check the photo permission, then rescan.</string>
+    <string name="nasx_isolation_blocked_match_low_data">The phone has %1$d photos, but only %2$d of them match anything on the NAS (%3$d%%). To avoid deleting the wrong files, isolation is paused: these photos are most likely not backed up to the NAS yet — copy them to the NAS with the NAS vendor app or a computer, then come back and rescan (this app only organizes; it cannot upload). If you are sure they are backed up, check whether the photo permission only lets the app read part of your library.</string>
+    <string name="nasx_isolation_blocked_match_low">The match rate between the phone and the NAS is too low (circuit breaker tripped): isolation is paused. Most likely the phone photos are not backed up to the NAS yet — copy them up with the NAS vendor app or a computer, then come back and rescan (this app only organizes; it cannot upload).</string>
+    <string name="nasx_isolation_result_all_failed">Isolation failed: none of the %1$d item(s) could be moved. The files may have been moved or renamed on the NAS; rescan once to re-align.</string>
+    <string name="nasx_isolation_result_partial">Partly succeeded: %1$d item(s) moved into quarantine, %2$d failed (most likely no longer on the NAS). Rescan to re-align.</string>
+    <string name="nasx_isolation_result_ok">Moved %1$d item(s) into quarantine (%2$d file(s) in total). You can restore them from quarantine.</string>
+
     <!-- Duplicate group receipts -->
     <string name="nasx_dup_kept_groups">Kept %1$d group(s) (they no longer appear in the list; you can undo at the bottom).</string>
     <string name="nasx_dup_undo_all">Undid all kept groups.</string>

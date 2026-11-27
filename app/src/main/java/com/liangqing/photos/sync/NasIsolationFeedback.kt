@@ -11,10 +11,31 @@ import com.tabula.v3.R
  * 表现就是「点了没反应 / 手势没用」——用户 2026-11-13 报障的正是这个观感。
  * 判断逻辑抽成纯函数，文案与判据一起被单测钉住，别让界面再各写一份。
  *
- * task: nas-sync-i18n —— 无参常量改走 `@StringRes`，调用点用 `getString`；
- * [blockedByScan] / [result] 仍返回字符串（带参 + 单测按中文断言 + 界面直接用），暂不迁。
+ * task: nas-sync-i18n —— 无参常量改走 `@StringRes`，调用点用 `getString`。
+ * task: feedback-blocked-i18n —— [blockedByScan] / [result] 的带参文案也收进资源：
+ * 本对象是纯函数、拿不到 Context，所以返回 [FeedbackText]（资源键 + 参数），
+ * 由调用点解析（同 `NasScanReport.ReportText` / `MediaInfo.InfoText` 的既有做法）。
+ *
+ * ⚠️ 这两句**不进** `NasReceiptPolicy.fromLegacyText`：判型只认显式 `NasReceiptKind`，
+ * 回执文本仅用于显示（`lastActionOutcome.message` → UndoSnackbar），所以可以安全迁英文。
  */
 object NasIsolationFeedback {
+
+    /** 一段待显示的文案：资源键 + 格式化参数。 */
+    data class FeedbackText(@StringRes val resId: Int, val args: List<Any> = emptyList()) {
+        /**
+         * 落地成字符串。本对象是纯函数、拿不到 Context，所以由调用点把 `Resources` 递进来。
+         *
+         * `@Suppress("SpreadOperator")`：`Resources.getString(int, vararg Object)` 是 Android
+         * 标准 API，参数个数运行时才知道（0–3 个），spread 是唯一写法（同 `NasHistoryScreen`）。
+         */
+        @Suppress("SpreadOperator")
+        fun format(resources: android.content.res.Resources): String =
+            resources.getString(resId, *args.toTypedArray())
+    }
+
+    private fun text(@StringRes resId: Int, vararg args: Any): FeedbackText =
+        FeedbackText(resId, args.toList())
 
     /** 正在扫描 / 正在搬上一批。 */
     @StringRes val SCANNING: Int = R.string.nasx_isolation_scanning
@@ -53,42 +74,39 @@ object NasIsolationFeedback {
         block: BacklogBlock?,
         /** r784：带上清单原始数据，匹配率过低时才能说清「为什么」并给出能做的事。 */
         report: com.liangqing.photos.sync.BacklogReport? = null
-    ): String? = when (block) {
+    ): FeedbackText? = when (block) {
         BacklogBlock.SCAN_INCOMPLETE ->
-            "本轮扫描不完整（已熔断）：隔离先暂停，重新扫描一次后可用。"
+            text(R.string.nasx_isolation_blocked_scan_incomplete)
         BacklogBlock.PHONE_SIDE_EMPTY ->
-            "手机侧一项都没读到（已熔断）：隔离先暂停，确认相册权限后重新扫描。"
+            text(R.string.nasx_isolation_blocked_phone_empty)
         // r784（真机实测：备用机 1080/3.375=320dp 那台，手机 11 张一张都没备份到 NAS，
         // 匹配率 0%）——原文案说「重新扫描一次后可用」是**错的**：这种情况扫一百次也不会好。
         // 现在按实情分两句：有数据就说数字 + 指出下一步；没数据退回旧说法。
         BacklogBlock.MATCH_RATE_TOO_LOW -> {
             val percent = report?.let { (it.phoneMatchRate * 100).toInt() }
             if (report != null && report.phoneTotal > 0 && percent != null) {
-                "手机上有 ${report.phoneTotal} 张，只有 ${report.alignedCount} 张在 NAS 上对得上（$percent%）。" +
-                    "为避免误删，隔离先暂停：这些照片多半还没备份到 NAS —— " +
-                    "先用 NAS 厂商的 App 或电脑把它们传到 NAS，再回来重新扫描" +
-                    "（本 App 只做整理，不能上传）。" +
-                    "若确认已备份，再查手机相册权限是否只读到一部分。"
+                text(
+                    R.string.nasx_isolation_blocked_match_low_data,
+                    report.phoneTotal,
+                    report.alignedCount,
+                    percent
+                )
             } else {
                 // r799：原文案「重新扫描一次后可用」在匹配率过低时是错的（扫一百次也不会好），
                 // 且不能让用户以为本 App 能上传 —— `NasClient` 没有 PUT 能力，只能手动备份。
-                "手机与 NAS 的匹配率过低（已熔断）：隔离先暂停。" +
-                    "多半是手机照片还没备份到 NAS —— 先用 NAS 厂商的 App 或电脑传上去，" +
-                    "再回来重新扫描（本 App 只做整理，不能上传）。"
+                text(R.string.nasx_isolation_blocked_match_low)
             }
         }
         null -> null
     }
 
     /** 一次隔离的结论：成功摘除、部分失败、整批失败，三种说法不能混。 */
-    fun result(quarantined: Int, movedPaths: Int, failures: Int): String = when {
+    fun result(quarantined: Int, movedPaths: Int, failures: Int): FeedbackText = when {
         failures > 0 && quarantined == 0 ->
-            "隔离没成功：$failures 项都没搬走。文件可能已在 NAS 上被移走或改名，" +
-                "重新扫描一次就能对齐。"
+            text(R.string.nasx_isolation_result_all_failed, failures)
         failures > 0 ->
-            "部分成功：$quarantined 项已移入隔离区，$failures 项失败（多半已不在 NAS 上），" +
-                "重新扫描可以对齐。"
+            text(R.string.nasx_isolation_result_partial, quarantined, failures)
         else ->
-            "已把 $quarantined 项移入隔离区（共 $movedPaths 个文件），可在隔离区还原。"
+            text(R.string.nasx_isolation_result_ok, quarantined, movedPaths)
     }
 }
