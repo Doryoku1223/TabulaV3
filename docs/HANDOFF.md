@@ -1,19 +1,21 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r932 交接快照 · 2026-11-28 17:5x · **真机不可用**）
+## 🚨 换手第一屏（r933 交接快照 · 2026-11-28 18:0x · **真机不可用**）
 
 > **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近记账（r912–r922）在 `## r896` 之前；
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准。**代码基线 = r932**（r927 拆文件 + r928 视频图集名统一 + r929 a11y 基线口径
-  + r930 NAS 连接/配置块下沉 + r931 尾部探针下沉 + r932 扫描历史纯映射），版本 **744 / 0.62.56-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包**：`两清-r932-扫描历史纯映射-0.62.56.apk`（134,916,012 B，md5 `0370858dc0bd7799186a7a3635dc25ac`，debug）。
-  r932 是**纯函数抽取 + 补单测**（行为零变化）⇒ 体积与 r930/r931 **逐字节同长**，dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。
+- **HEAD** 以 `git log -1` 为准。**代码基线 = r933**（r927 拆文件 + r928 视频图集名统一 + r929 a11y 基线口径
+  + r930 NAS 连接/配置块下沉 + r931 尾部探针下沉 + r932 扫描历史纯映射 + r933 三刀复查收口），
+  版本 **745 / 0.62.57-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包**：`两清-r933-三处收口-0.62.57.apk`（134,916,012 B，md5 `e000e34b01c8168a4633f60ea785e4f3`，debug）。
+  r933 只是**删重复注释 + 收转发层**（行为零变化，不加测试）⇒ 体积与 r929–r932 **逐字节同长**，
+  dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。
   出货口径**仍是 debug**（`lq_ship.py:27` 未改，release 换口径在 `docs/TODO.md`「待拍板」第 4 条）。
   ⚠️ 上一版 `两清-r925-…-0.62.50.apk` 才是 S10e 上装过的那一个；**739 只在本机模拟器装过**（见 `## r927`）。
-- **GATE** = `testDebugUnitTest` **1680 / 0 失败 / 8 skipped**（r932 全量，+6 条 `NasScanReportMappingTest`）+ detekt **0** + lint **0 Error**（236 warning，与基线同）。
+- **GATE** = `testDebugUnitTest` **1680 / 0 失败 / 8 skipped**（r933 全量复核；r932 起 +6 条 `NasScanReportMappingTest`，r933 未加测试）+ detekt **0** + lint **0 Error**（236 warning，与基线同）。
   ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
 - ✅ **r928 补齐了 r927 没覆盖的两块（模拟器口径）**：720dp 档牌堆（左滑换卡、点卡进大图 `2/15`）、
   大字号 `font_scale 1.5` 档（左滑、上滑删除 + 回执）、**手机独有牌堆下滑归类**
@@ -42,11 +44,12 @@
   r927 把引擎本体 1448 行搬到 `SwipeableCardStackContent.kt`）。
   现在 `CardStack.kt` 只剩 **入口 + `SwipeableParams` 参数容器**；拖拽状态机本体在
   `SwipeableCardStackContent.kt` —— 仍是约 50 个 `remember` 互相纠缠，**再往下拆必须做状态持有者重构**。
-- **P1-7 拆分现状（`docs/TODO.md` P1-7 是唯一明细）**：`NasSyncViewModel` **2588 → 1776**
+- **P1-7 拆分现状（`docs/TODO.md` P1-7 是唯一明细）**：`NasSyncViewModel` **2588 → 1767**
   （r922 把 `cleanBacklog` 全家下沉到 `NasCleanBacklogActions.kt`；r930 把连接/配置块下沉到
   `NasConnectionActions.kt`——**行数只降 7 行，换来 11 条行为单测**，见 `## r930`；r931 把尾部探针下沉到
   `NasTailProbeActions.kt`——1812 → 1798，换来 7 条行为单测，见 `## r931`；r932 把扫描历史行摘成纯映射
-  `NasScanReportMapping.kt`——1798 → **1776**，换来 6 条行为单测，见 `## r932`）；`DeckScreen` **2463 → 2432**
+  `NasScanReportMapping.kt`——1798 → **1776**，换来 6 条行为单测，见 `## r932`；r933 复查收口到 **1767**，
+  只删重复注释与转发层、行为零变化，见 `## r933`）；`DeckScreen` **2463 → 2432**
   （r922 抽 3 个纯函数到 `DeckScreenCalc.kt`）；`MainActivity` **2661** —— **已定案「拆不动」**：
   `TabulaApp` 一个 `@Composable` 占 79%，26 个 content lambda 里没有「中等大小 + 低耦合」的块。
 - ✅ **P0-2 release 端到端已全通（r924）**：通知 r922 验通、**OCR r924 验通**（release 下 native 加载 mlkit 模型，
@@ -179,6 +182,40 @@
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列）→ 最近三轮记账（r912–r914）→ r896 及更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r933（2026-11-28 18:0x）—— 三刀复查收口：去重复注释 + 收转发层（出货 745）
+
+### 一、复查的是哪三刀
+
+r930 连接块 / r931 尾部探针 / r932 扫描历史映射，逐条问「有没有更简单的写法、窄口与转发层能不能再收、
+有没有多余的注释或分支」。**没有改任何行为**，也没有新增测试。
+
+| 收掉的 | 落在哪 | 为什么 |
+|---|---|---|
+| 六参数签名写两遍 | `NasConnectionActions.saveConnection(draft)` 只留一份，VM 组装 `NasConnectionDraft` | 同一个签名在 UI / VM / 类里各写一遍，改名要改三处 |
+| 两条 `return null` 分支 | `ensureConnectionChecked()` 改成一个 `if` 表达式 | 同一条判断被拆成三段 return |
+| `mapLimited` 尾部的 `Unit` | 删掉 | 块的最后一句 `setState(...)` 本来就返回 Unit，编译器不需要它 |
+| 「为什么」写三遍 | 文件头留结论、KDoc 留契约、VM 转发处只留一行指针 | r930–r932 同一段理由在文件头 / KDoc / VM 各一次 |
+
+行数：`NasConnectionActions` 223 → 196，`NasTailProbeActions` 164 → 134，`NasScanReportMapping` 66 → 60，
+`NasSyncViewModel` 1776 → 1767（7 文件 +90 / −164）。**净减的都是注释与重复签名，没有删任何一条护栏。**
+
+### 二、刻意没做的两处
+
+1. **`TailProbeHost` 的 `urlFor` / `authHeader` 挪成构造参数** —— 会把 6 个 lambda 塞进构造器，
+   换来的「窄口成员少两个」在调用点反而更难读；接口对成员的注释（谁是配置下游产物）也一起没了。
+2. **UI 直接传 `NasConnectionDraft` 给 VM** —— 试过，编译报
+   `'public' function exposes its 'internal' parameter type`：这个类型是 `internal`（窄口类型一律 internal），
+   为省一层转发把它改 public 不划算，于是回退成 UI/VM 保持六参数、VM 组装 draft。
+
+### 三、门禁、出货、验到哪一步
+
+- GATE（`--rerun-tasks`，5m04s，`.shots/r933-gate.log`）：**1680 / 0 失败 / 8 skipped** + detekt **0** +
+  lint **0 Error**（236 warning）。测试数不变是因为这刀**不新增测试**，只把既有护栏旁边的噪音删掉。
+- 出货：`两清-r933-三处收口-0.62.57.apk`（134,916,012 B，md5 `e000e34b01c8168a4633f60ea785e4f3`），
+  dex 19、最高 207 `NasDeckScreenKt`、`PASS (<255)`。
+- **真机仍未验**（S10e 不可用）：本轮是纯注释/转发层收口，行为零变化，所以只到单测 + 编译；
+  装 745 时顺手走一遍「NAS 同步 → 保存连接 → 重新检测」即可覆盖被改动的两个入口。
 
 ## r932（2026-11-28 17:5x）—— P1-7 第五刀：扫描历史行摘成纯映射 + 6 条行为单测（出货 744）
 
