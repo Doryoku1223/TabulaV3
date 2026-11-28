@@ -7,21 +7,25 @@
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准（r926 是 docs-only；**代码基线 = r925**），版本 **738 / 0.62.50-liangqing**（`app/build.gradle.kts:34`），
-  **未 push**（用户没让推）。
-- **出货包**：`两清-r925-图库回前台自刷新-0.62.50.apk`（134,899,628 B，debug，S10e 已装）。
+- **HEAD** 以 `git log -1` 为准。**代码基线 = r927**（r926 停在 WIP 分支的侧位卡片那一刀已在 r927 合并并删分支），
+  版本 **739 / 0.62.51-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包**：`两清-r927-CardStack拆文件-0.62.51.apk`（134,899,628 B，md5 `5c7fa4b9161693c8fa1ee16afb3b932a`，debug）。
   出货口径**仍是 debug**（`lq_ship.py:27` 未改，release 换口径在 `docs/TODO.md`「待拍板」第 4 条）。
-- **GATE** = `testDebugUnitTest` **1652 / 0 失败 / 8 skipped**（r925 全量；WIP 分支同数）+ detekt **0** + lint **0 Error**。
+  ⚠️ 上一版 `两清-r925-…-0.62.50.apk` 才是 S10e 上装过的那一个；**739 只在本机模拟器装过**（见 `## r927`）。
+- **GATE** = `testDebugUnitTest` **1652 / 0 失败 / 8 skipped**（r927 全量）+ detekt **0** + lint **0 Error**。
   ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
-- ⚠️ **真机当前不可用**（2026-11-28 10:3x 起）：S10e 无线调试掉线，`adb devices` 为空、mDNS 无广播。
-  本轮只做文档/分支整理 —— **任何需要设备验证的活都还没做**，别把"待验"读成"已验"。
-- ⚠️ **WIP 分支 `wip/r926-cardstack-sidecards`**：CardStack 侧位卡片纯搬移（函数 1441→1379、文件 1713→1652），
-  机器门禁已过（1652/0/8、detekt 0、lint 0 Error），**未做真机手势回归 ⇒ 不许直接出货**。
-  master 上没有这一刀（master == 出货基线 738）。恢复/验收步骤见 `## r926`。
-- **P1-02 大文件拆分**：`SettingsScreen.kt` 3427 → **560**；`CardStack.kt` 3560 → **1652**
-  （r922 拆出 `DeckCardView` / `DrawModeParams`；r926 的侧位卡片拆分**停在 WIP 分支**，见下）。
-  `SwipeableCardStackContent` 现 **1379 行**（WIP 分支上）／**1441 行**（master）—— 仍是拖拽状态机本体，
-  **必须真机滑一轮（`docs/DECK-GESTURE-ZONES.md` 五段锚点），不要盲切**。
+- ⚠️ **真机仍不可用**（2026-11-28 10:3x 起 S10e 无线调试掉线，`adb devices` 为空、mDNS 无广播）。
+  **r927 改用模拟器 `tdashcam_phone` 做手势回归**（模拟器可用、真机不可用时的替代口径），
+  并按 `docs/DECK-GESTURE-ZONES.md` 五段锚点逐条走了 `adb input swipe/tap`，证据在 `.shots/r927_*.png`。
+  但「真手指手感」（跟手度/回弹）仍是模拟器测不出来的 —— 拿到真机后仍值得滑一轮。
+- ✅ **r926 的 WIP 分支已收口（r927）**：`wip/r926-cardstack-sidecards` 已在模拟器验过五段锚点后并入 master，
+  分支已删除；同轮又把 `SwipeableCardStackContent` 整体搬到同名新文件（纯文件移动）。
+  恢复旧状态看 `## r926`，本轮明细看 `## r927`。
+- **P1-02 大文件拆分**：`SettingsScreen.kt` 3427 → **560**；`CardStack.kt` 3560 → **270**
+  （r922 拆出 `DeckCardView` / `DrawModeParams`，r926 拆出 `DeckSideLayers.kt` 127 行，
+  r927 把引擎本体 1448 行搬到 `SwipeableCardStackContent.kt`）。
+  现在 `CardStack.kt` 只剩 **入口 + `SwipeableParams` 参数容器**；拖拽状态机本体在
+  `SwipeableCardStackContent.kt` —— 仍是约 50 个 `remember` 互相纠缠，**再往下拆必须做状态持有者重构**。
 - **P1-7 拆分现状（`docs/TODO.md` P1-7 是唯一明细）**：`NasSyncViewModel` **2588 → 1819**
   （r922 把 `cleanBacklog` 全家下沉到 `NasCleanBacklogActions.kt`）；`DeckScreen` **2463 → 2432**
   （r922 抽 3 个纯函数到 `DeckScreenCalc.kt`）；`MainActivity` **2661** —— **已定案「拆不动」**：
@@ -426,6 +430,68 @@ sticky 由 `markSynced()` 从 proposed 同步），**不是第三条漏网**。
 
 > 结论：**「改成全 app 扫描」不是万能解**。钉单文件会随搬家误报，但改成全 app 搜索又会变松。
 > 正确的粒度是**函数体**（`funBodyOf`），前提是签名稳定。
+
+## r927（2026-11-28 13:0x）—— P1-7 收口：侧位卡片合入 + 引擎拆文件（出货 739，**模拟器**验证）
+
+### 一、这轮干了两件事，都是纯搬移
+
+| # | 改了什么 | 行数 | 验到哪一步 |
+|---|---|---|---|
+| 1 | **合并 r926 的 WIP 分支**：`DeckPrevSideCard` / `DeckNextSideCard` 搬到 `DeckSideLayers.kt` | `CardStack.kt` 1713 → 1652 | 模拟器五段锚点 ✅ |
+| 2 | **引擎本体整体换文件**：`SwipeableCardStackContent` 逐字搬到 `SwipeableCardStackContent.kt` | `CardStack.kt` 1652 → **270**（新文件 1448） | 同上，重装出货包后再走一遍 ✅ |
+
+搬移时的两处**唯一改动**（其余逐字未动）：
+- `private fun SwipeableCardStackContent` → `internal`（跨文件可见，仍在同包内，不对外暴露）。
+- 新文件沿用同一份 import 块（未做手工裁剪 —— merges 时宁可有几条未用 import，也不要漏一条看起来没用的）。
+
+**为什么 `SwipeableParams` 没跟着搬**：第一版把它一起搬到 `SwipeableCardStackContent.kt`，detekt 直接红 ——
+`MatchingDeclarationName`：文件里有两个顶层声明时不报，但**报的是「文件名与唯一声明不匹配」**
+（它把带 `@Composable` 的那个不算「命名声明」）。把它留在 `CardStack.kt` 后 detekt 绿，
+`CardStack.kt` 270 行也照样够小。
+
+### 二、验证：没有真机，改用模拟器（口径写清楚别混）
+
+`tdashcam_phone` 冷启 → 装包 → `adb shell input swipe/tap` 按 `docs/DECK-GESTURE-ZONES.md` 五段锚点走：
+
+| 锚点 | 动作 | 结果 | 证据 |
+|---|---|---|---|
+| #1 洗牌索引 | 左滑 / 右滑 | 左滑 15→14 卡面换人；**右滑在首张（hasPrev=false）不动** —— 与 master 基线逐字一致 | `r927_02/03` |
+| #2 卡片↔图集 | 点底部 `Albums` / `Cards` | 正常切页、图库瓦片正常（Camera 35 / Download 15） | `r927_16` |
+| #3 上滑删除+撤销 | 上滑 → 1.4s 后点回执 `Undo`（坐标 `(761,2043)`，3 秒内） | 删完下一张顶上，撤销后同一张回来、计数回原位 | `r927_06/07/08`、`r927_13` |
+| #4 查看器 | 点卡进大图 → 大图左滑 | `2 / 15` → `3 / 15`，翻页同步 | `r927_04/05` |
+| #5 回执 | 同 #3 | 回执文案/撤销按钮都在 | 同上 |
+
+**A/B 对照**：同一台模拟器先后装 master（738）与 WIP 包，跑**同一条命令序列**（冷启 → 上滑 → 1.4s → 点 Undo）：
+两边结果一致（当前卡不变、计数回 15）、侧位卡堆叠几何一致（左浅右深、各偏 8°、0.90/0.95 缩放）。
+**结论：侧位卡片这一刀无观感差异。**
+
+⚠️ **没验到的**：真手指跟手度/回弹（合成手势测不出）、下滑归类（模拟器图集数据不全，未造）、
+720dp/大字号下的牌堆（本轮只跑默认 1080×2400）。
+
+### 三、护栏跟着搬了点文件（**语义没变**）
+
+两条静态护栏按文件读源码，搬家后必然红，**改的是「读哪个文件」不是断言**：
+- `DeckAccessibilityTest.top card exposes position and custom actions`：新增 `cardSource()`，把
+  `CardStack.kt` + `SwipeableCardStackContent.kt` 拼成一个「牌堆引擎」再 `contains`。
+- `VideoPlaybackMigrationTest.opening the viewer stops the card player`：同样把两块拼起来读。
+
+⇒ 探针写在哪个文件都算数，**删了/漏写依旧会红**（不是把断言放宽成 `true`）。
+
+### 四、顺带查了一条旧账（未修，但结论明确了）
+
+r925 记的「图库瓦片写 10 张，点进去 8 照片 + 3 视频 = 11」——**模拟器上复现不出来**：
+Camera 瓦片 `35 photos`，相册页 `29 photos · 6 videos`，**总数相等**。
+代码侧两条路径都按 `BUCKET_DISPLAY_NAME` 计：瓦片走 `BucketMedia.withVideoCounts`，相册页走
+`getMediaByBucket`，差别只可能在「某个视频的 `bucket_display_name` 为 NULL 时两边各自怎么算」
+（模拟器上确实存在 3 个 NULL bucket 视频，但都不在 Camera，故不触发）。
+**要定案得再拿一次用户设备上的证据**（那个相册页截图 + `content query` 两个表的 bucket 名），代码不动。
+
+### 五、出货与门禁
+
+- 版本 **739 / 0.62.51-liangqing**，包 `两清-r927-CardStack拆文件-0.62.51.apk`，134,899,628 B，
+  md5 `5c7fa4b9161693c8fa1ee16afb3b932a`；dex 19 个、最高 **207**（`NasDeckScreenKt`），`PASS (<255)`。
+- GATE（`--rerun-tasks` 全量）：**1652 / 0 失败 / 8 skipped** + detekt 0 + lint 0 Error。
+- 出货包已在本机模拟器装过并跑完上面的五段锚点（`.shots/r927_18..20`）。**S10e 未装 739**。
 
 ## r926（2026-11-28 10:3x–10:5x）—— 交接整理：真机不可用，CardStack 那刀停在 WIP 分支
 

@@ -24,11 +24,19 @@ class DeckAccessibilityTest {
     ).joinToString("\n")
 
 
-    private val card = "com/tabula/v3/ui/components/CardStack.kt"
+    /**
+     * r927：牌堆引擎拆成两个文件 —— `CardStack.kt` 只剩入口与参数容器，
+     * 手势/渲染本体（顶卡的内容描述与 customActions）在 `SwipeableCardStackContent.kt`。
+     * 这里仍把这一整块引擎当一个单位读：探针落在哪个文件都算数，**漏写依旧会红**。
+     */
+    private fun cardSource(): String = listOf(
+        source("com/tabula/v3/ui/components/CardStack.kt"),
+        source("com/tabula/v3/ui/components/SwipeableCardStackContent.kt"),
+    ).joinToString("\n")
 
     @Test
     fun `top card exposes position and custom actions`() {
-        val s = source(card)
+        val s = cardSource()
         // r876：位置播报与 5 个自定义动作都迁进 strings.xml（TalkBack 也要英文）。
         // 断言改为钉资源键 —— 文案本体在 values/strings.xml 里受 i18n 基线管。
         assertTrue(

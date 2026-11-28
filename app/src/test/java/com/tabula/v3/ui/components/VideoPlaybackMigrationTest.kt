@@ -98,7 +98,12 @@ class VideoPlaybackMigrationTest {
 
     @Test
     fun `opening the viewer stops the card player`() {
-        val stack = source("com/tabula/v3/ui/components/CardStack.kt")
+        // r927：牌堆引擎拆成两个文件（`CardStack.kt` = 入口/参数；`SwipeableCardStackContent.kt` = 手势/渲染本体），
+        // 所以这里把整块引擎并起来读 —— 探针换到哪个文件都继续有效，但删了依旧会红。
+        val stack = listOf(
+            source("com/tabula/v3/ui/components/CardStack.kt"),
+            source("com/tabula/v3/ui/components/SwipeableCardStackContent.kt"),
+        ).joinToString("\n")
         // r847 实测：卡片播中点开大图，logcat 只有新 Init、没有旧 Release（两个实例共存）。
         assertTrue(
             "查看器是浮层、卡片不离屏，必须由牌堆主动把 videoPlaying 置 false",
