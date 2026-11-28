@@ -1129,87 +1129,25 @@ private fun SwipeableCardStackContent(p: SwipeableParams) {
             },
         contentAlignment = Alignment.Center
     ) {
-        // ========== 底层卡片 (Prev) ==========
-        // 只有当有前一张图片时才显示，少量图片时不显示 Placeholder 避免视觉混乱
-        if (prevItem != null && hasPrev) {
-            key(prevItem.key) {
-                DeckCardView(
-                    item = prevItem,
-                    p = p,
-                    modifier = Modifier
-                        .zIndex(0f)
-                        .fillMaxWidth(0.85f)
-                        .aspectRatio(actualCardAspectRatio)
-                        .graphicsLayer {
-                            transformOrigin = TransformOrigin.Center
-                            scaleX = 0.90f + breathScale * 0.01f
-                            scaleY = 0.90f + breathScale * 0.01f
-                            translationX = -baseOffsetPx
-                            rotationZ = -8f
-                        },
-                    cornerRadius = 16.dp,
-                    elevation = 4.dp
-                )
-            }
-        } else if (p.items.size >= 3) {
-            // 只有当图片数量 >= 3 时才显示 Placeholder，营造堆叠效果
-            ImageCardPlaceholder(
-                modifier = Modifier
-                    .zIndex(0f)
-                    .fillMaxWidth(0.85f)
-                    .aspectRatio(actualCardAspectRatio)
-                    .graphicsLayer {
-                        transformOrigin = TransformOrigin.Center
-                        scaleX = 0.90f
-                        scaleY = 0.90f
-                        translationX = -baseOffsetPx
-                        rotationZ = -8f
-                    },
-                cornerRadius = 16.dp,
-                elevation = 4.dp
-            )
-        }
-
-        // ========== 中层卡片 (Next) ==========
-        // 只有当有下一张图片时才显示，少量图片时不显示 Placeholder
-        if (nextItem != null && hasNext) {
-            key(nextItem.key) {
-                DeckCardView(
-                    item = nextItem,
-                    p = p,
-                    modifier = Modifier
-                        .zIndex(1f)
-                        .fillMaxWidth(0.85f)
-                        .aspectRatio(actualCardAspectRatio)
-                        .graphicsLayer {
-                            transformOrigin = TransformOrigin.Center
-                            scaleX = 0.95f + breathScale * 0.01f
-                            scaleY = 0.95f + breathScale * 0.01f
-                            translationX = baseOffsetPx
-                            rotationZ = 8f
-                        },
-                    cornerRadius = 16.dp,
-                    elevation = 6.dp
-                )
-            }
-        } else if (p.items.size >= 3) {
-            // 只有当图片数量 >= 3 时才显示 Placeholder
-            ImageCardPlaceholder(
-                modifier = Modifier
-                    .zIndex(1f)
-                    .fillMaxWidth(0.85f)
-                    .aspectRatio(actualCardAspectRatio)
-                    .graphicsLayer {
-                        transformOrigin = TransformOrigin.Center
-                        scaleX = 0.95f
-                        scaleY = 0.95f
-                        translationX = baseOffsetPx
-                        rotationZ = 8f
-                    },
-                cornerRadius = 16.dp,
-                elevation = 6.dp
-            )
-        }
+        val showSidePlaceholder = p.items.size >= 3
+        DeckPrevSideCard(
+            item = prevItem,
+            visible = hasPrev,
+            showPlaceholder = showSidePlaceholder,
+            p = p,
+            aspectRatio = actualCardAspectRatio,
+            breathScale = breathScale,
+            baseOffsetPx = baseOffsetPx
+        )
+        DeckNextSideCard(
+            item = nextItem,
+            visible = hasNext,
+            showPlaceholder = showSidePlaceholder,
+            p = p,
+            aspectRatio = actualCardAspectRatio,
+            breathScale = breathScale,
+            baseOffsetPx = baseOffsetPx
+        )
 
         // ========== 顶层卡片 (Current) - 可交互 ==========
         if (currentItem != null) {
