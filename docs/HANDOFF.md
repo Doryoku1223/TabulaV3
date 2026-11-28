@@ -1,6 +1,6 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r925 快照 · 2026-11-28 07:4x）
+## 🚨 换手第一屏（r926 交接快照 · 2026-11-28 10:4x · **真机不可用**）
 
 > **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近记账（r912–r922）在 `## r896` 之前；
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
@@ -14,9 +14,15 @@
 - **GATE** = `testDebugUnitTest` **1652 / 0 失败 / 8 skipped**（r925；详见 `## r925`）
   + detekt **0** + lint **0 Error** + `assembleDebug` 成功。
   ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
-- **P1-02 大文件拆分**：`SettingsScreen.kt` 3427 → **560**（`SettingsRowEnv.kt` / `ThemeModeSheet.kt`）；
-  `CardStack.kt` 3560 → **1713**；`SwipeableViewerOverlay` r922 从 **2073 → 908**（拆 4 个文件）。
-  剩 `SwipeableCardStackContent` **≈1441 行** —— **必须真机滑一轮验手感（按 `docs/DECK-GESTURE-ZONES.md` 五段锚点），不要盲切**。
+- ⚠️ **真机当前不可用**（2026-11-28 10:3x 起）：S10e 无线调试掉线，`adb devices` 为空、mDNS 无广播。
+  本轮只做文档/分支整理 —— **任何需要设备验证的活都还没做**，别把"待验"读成"已验"。
+- ⚠️ **WIP 分支 `wip/r926-cardstack-sidecards`**：CardStack 侧位卡片纯搬移（函数 1441→1379、文件 1713→1652），
+  机器门禁已过（1652/0/8、detekt 0、lint 0 Error），**未做真机手势回归 ⇒ 不许直接出货**。
+  master 上没有这一刀（master == 出货基线 738）。恢复/验收步骤见 `## r926`。
+- **P1-02 大文件拆分**：`SettingsScreen.kt` 3427 → **560**；`CardStack.kt` 3560 → **1652**
+  （r922 拆出 `DeckCardView` / `DrawModeParams`；r926 的侧位卡片拆分**停在 WIP 分支**，见下）。
+  `SwipeableCardStackContent` 现 **1379 行**（WIP 分支上）／**1441 行**（master）—— 仍是拖拽状态机本体，
+  **必须真机滑一轮（`docs/DECK-GESTURE-ZONES.md` 五段锚点），不要盲切**。
 - **P1-7 拆分现状（`docs/TODO.md` P1-7 是唯一明细）**：`NasSyncViewModel` **2588 → 1819**
   （r922 把 `cleanBacklog` 全家下沉到 `NasCleanBacklogActions.kt`）；`DeckScreen` **2463 → 2432**
   （r922 抽 3 个纯函数到 `DeckScreenCalc.kt`）；`MainActivity` **2661** —— **已定案「拆不动」**：
@@ -421,6 +427,72 @@ sticky 由 `markSynced()` 从 proposed 同步），**不是第三条漏网**。
 
 > 结论：**「改成全 app 扫描」不是万能解**。钉单文件会随搬家误报，但改成全 app 搜索又会变松。
 > 正确的粒度是**函数体**（`funBodyOf`），前提是签名稳定。
+
+## r926（2026-11-28 10:3x–10:5x）—— 交接整理：真机不可用，CardStack 那刀停在 WIP 分支
+
+### 一、这一轮为什么没代码进 master
+
+S10e 的无线调试本轮连续掉线三次（`adb devices` 空、`mDNS` 无广播、`reconnect offline` 拉不回来），
+按仓库规矩「**动 `CardStack` 必须真机滑一轮**」，那把已经改完的刀**不能留在 master 上冒充完成**。
+所以：**master 保持与出货包 738 一致，未验证的改动单独放分支**。
+
+### 二、WIP 分支：`wip/r926-cardstack-sidecards`
+
+- 内容：把 `SwipeableCardStackContent` 里「底层卡片(Prev) / 中层卡片(Next)」两个静态块**纯搬移**到
+  新文件 `DeckSideLayers.kt`（`DeckPrevSideCard` / `DeckNextSideCard`）。
+  内容逐字未改，只把外层捕获的 7 个值改成参数；拆成两个函数是因为 detekt 不允许一个 Composable
+  并排两个顶层发射源。
+- 效果：`SwipeableCardStackContent` **1441 → 1379 行**；`CardStack.kt` **1713 → 1652 行**。
+- 机器门禁：**1652 / 0 / 8** + detekt **0** + lint **0 Error**（已在分支上跑过）。
+- **没做的**：真机手势回归（左滑/右滑/点卡进查看器/下滑归类/上滑删除+撤销）。
+
+**怎么接着干（三步）**：
+
+```bash
+git checkout wip/r926-cardstack-sidecards
+cmd //c ".\gradlew.bat :app:assembleDebug"
+# 装机后按 docs/DECK-GESTURE-ZONES.md 五段锚点逐条滑
+```
+
+- 全通过 ⇒ `git checkout master && git merge wip/r926-cardstack-sidecards`，
+  升 `versionCode 739 / versionName 0.62.51`，`python tools/lq_ship.py --name "…-0.62.51.apk"`，
+  再把本节与 TODO P1-7 改成「已验证」。
+- 有任何一条手感不对 ⇒ **直接丢弃分支**（`git branch -D wip/r926-cardstack-sidecards`），
+  不要带着问题改。
+
+### 三、下一刀为什么不能继续"纯搬移"了
+
+`SwipeableCardStackContent` 剩下的 1379 行是**拖拽状态机本体**：
+约 50 个 `remember` 状态（`dragOffsetX/Y`、`dragRotation`、`dragAlpha/Scale`、`lockedDirection`、
+`isDragging/hasDragged`、三个阈值振动标志、`dragStartTime`、归类模式的一整套 selectedIndex…）
+同时被「3 个 `detectDragGestures` 回调」和「顶层卡片渲染 + Genie 覆盖层」读写。
+
+再往下拆必须做**状态持有者重构**：把这些状态收进 `rememberDeckDragState()` 一个类，
+再把手势回调与渲染各自下沉。这一步改的是**行为边界**（状态读写时机、重组范围），
+风险比纯搬移高一个量级 —— 按仓库口径属「必须真机逐条验」的活，不要在没设备的时候开。
+
+**另一个更保守的选项（零行为风险）**：把 `SwipeableCardStackContent` + `SwipeableParams`
+整体搬到 `SwipeableCardStackContent.kt`（纯文件移动，函数体一行不改），`CardStack.kt` 降到 ~290 行。
+它的收益只是「文件不再 1700 行」，函数仍是 1379 —— 如果只是嫌文件大，这条路随时可做且不需要设备。
+
+### 四、给下一手的现状盘（别重复查）
+
+| 项 | 状态 |
+|---|---|
+| 出货基线 | **738 / 0.62.50**（`两清-r925-图库回前台自刷新-0.62.50.apk`，S10e 已装过） |
+| P0-2 release 端到端 | ✅ 全通（通知 r922 / OCR r924） |
+| P1-9 图库回前台刷新 | ✅ r925 已修并真机验过（边界：只覆盖新增，删除不触发） |
+| P1-7 大文件 | 剩 `SwipeableCardStackContent`（状态机）与 `MainActivity`（已定案拆不动） |
+| 待拍板 | 4 条，见 `docs/TODO.md`（release 出货口径 / 搜索别名本地化 / 最大 20 张入口 / …） |
+| 已知未验 | 隔离区永久删除（不做）、大小不同页有数据、相似算法准确率、ColorOS 胶囊 |
+
+### 五、真机连接的实测经验（省下一手的时间）
+
+- S10e 熄屏后无线调试**经常直接断**，`adb devices` 会从 `offline` 变成消失；`adb reconnect offline` 有时要连试 3 次。
+- 稳妥写法：**一条命令内自包含** `adb start-server; adb -s "$S" wait-for-device; …`，串名用
+  `adb-R58M21V1JTB-Zzsjom._adb-tls-connect._tcp`（`adb devices` 现取）。
+- `adb mdns services` 在设备断连时会返回空列表 —— **空列表不等于没设备**，要结合 `adb devices` 看。
+- S10e 锁屏 PIN **1234**；判据 `dumpsys trust | grep deviceLocked`（0 = 已解锁）。
 
 ## r925（2026-11-28 07:2x–07:4x）—— P1-9：图库回前台按「媒体代数」自刷新（出货 738）
 

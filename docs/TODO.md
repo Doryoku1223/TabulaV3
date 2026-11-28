@@ -177,14 +177,22 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
   **`EmptyStateView` 零改动**——这是判断"统一方向对不对"的标志：要给共享件加一堆参数才能统一，
   说明那些地方本来就不该统一。
 
-### ⬜ P1-7 大文件 —— **行数已于 r916 重测；拆分方案已出，Step 1–3 已落三刀**
+### 🟡 P1-7 大文件 —— **只剩 CardStack 状态机；侧位卡片那刀停在 WIP 分支等真机验（r926）**
 
-**实测行数（r922 重测）**：`MainActivity 2661` / `NasSyncViewModel 1819` / `DeckScreen 2432` /
+**r926 现状**：侧位卡片（Prev/Next）已从 `SwipeableCardStackContent` 纯搬移到 `DeckSideLayers.kt`
+（函数 1441 → 1379、文件 1713 → 1652），**机器门禁已过**（1652/0/8 + detekt 0 + lint 0），
+但**没做真机手势回归** ⇒ 按规矩停在 `wip/r926-cardstack-sidecards` 分支，master 仍是 738。
+接着干的三步（装机 → 五段锚点 → 通过后合并升 739 / 否则 `git branch -D`）写在 HANDOFF `## r926`。
+
+**下一刀只能做状态持有者重构**：剩下 1379 行是约 50 个 `remember` 状态 + 3 个 `detectDragGestures` 回调
+互相纠缠，纯搬移已经到头。要对 `CardStack` 做「纯文件搬移」（`CardStack.kt` → ~290 行）则零风险、不需要设备。
+
+**实测行数（r922 重测，r926 只改了 CardStack）**：`MainActivity 2661` / `NasSyncViewModel 1819` / `DeckScreen 2432` /
 `AlbumViewScreen 1749` / `CategorizedAlbumsView 1741`（在 `ui/components/`，不在 `ui/screens/`）/
 `SwipeableViewerOverlay 908`（r922 拆成 `SwipeableImagePage 572` / `RemoteViewerPage 330` /
 `ViewerViewChrome 303` / `ViewerContentLoaders`，见 `## r922`）。
-**下一刀最大的块是 `CardStack.kt` 的 `SwipeableCardStackContent` ≈1441 行** —— 必须真机滑一轮，
-按 `docs/DECK-GESTURE-ZONES.md` 的五段锚点逐条核，不要盲切。
+`CardStack.kt` **1713（master）／1652（WIP 分支）** —— `SwipeableCardStackContent`
+**1441（master）／1379（WIP）**。动它必须真机滑一轮，按 `docs/DECK-GESTURE-ZONES.md` 五段锚点核，不要盲切。
 
 **`NasSyncViewModel` 2588 → 2004（-584）**。注意这不是单调下降：
 r912–r914 三轮抽走 **730 行**（-27%），r916 为把「三写」收成唯一写口又**加回 43 行**
