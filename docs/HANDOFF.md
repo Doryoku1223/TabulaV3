@@ -1,19 +1,19 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r926 交接快照 · 2026-11-28 10:4x · **真机不可用**）
+## 🚨 换手第一屏（r930 交接快照 · 2026-11-28 16:2x · **真机不可用**）
 
 > **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近记账（r912–r922）在 `## r896` 之前；
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准。**代码基线 = r929**（r927 拆文件 + r928 视频图集名统一 + r929 a11y 基线口径），
-  版本 **741 / 0.62.53-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包**：`两清-r929-a11y基线口径-0.62.53.apk`（134,899,628 B，md5 `6dd0132453f3ba32abcfaa4a6e9b1b0e`，debug）。
-  r929 只改测试/工具/文档 ⇒ 包体积与 r928 逐字节相同，dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。
+- **HEAD** 以 `git log -1` 为准。**代码基线 = r930**（r927 拆文件 + r928 视频图集名统一 + r929 a11y 基线口径
+  + r930 NAS 连接/配置块下沉），版本 **742 / 0.62.54-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包**：`两清-r930-连接配置下沉-0.62.54.apk`（134,916,012 B，md5 `90ed4c1a55b4773acf073cf78120eeb3`，debug）。
+  r930 是**纯搬移 + 补单测**（行为零变化）⇒ 体积与 r929 只差 16 KB，dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。
   出货口径**仍是 debug**（`lq_ship.py:27` 未改，release 换口径在 `docs/TODO.md`「待拍板」第 4 条）。
   ⚠️ 上一版 `两清-r925-…-0.62.50.apk` 才是 S10e 上装过的那一个；**739 只在本机模拟器装过**（见 `## r927`）。
-- **GATE** = `testDebugUnitTest` **1656 / 0 失败 / 8 skipped**（r929 全量，+1 条 a11y contentDescription 闸）+ detekt **0** + lint **0 Error**（236 warning，与基线同）。
+- **GATE** = `testDebugUnitTest` **1667 / 0 失败 / 8 skipped**（r930 全量，+11 条 `NasConnectionActionsTest`）+ detekt **0** + lint **0 Error**（236 warning，与基线同）。
   ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
 - ✅ **r928 补齐了 r927 没覆盖的两块（模拟器口径）**：720dp 档牌堆（左滑换卡、点卡进大图 `2/15`）、
   大字号 `font_scale 1.5` 档（左滑、上滑删除 + 回执）、**手机独有牌堆下滑归类**
@@ -42,8 +42,9 @@
   r927 把引擎本体 1448 行搬到 `SwipeableCardStackContent.kt`）。
   现在 `CardStack.kt` 只剩 **入口 + `SwipeableParams` 参数容器**；拖拽状态机本体在
   `SwipeableCardStackContent.kt` —— 仍是约 50 个 `remember` 互相纠缠，**再往下拆必须做状态持有者重构**。
-- **P1-7 拆分现状（`docs/TODO.md` P1-7 是唯一明细）**：`NasSyncViewModel` **2588 → 1819**
-  （r922 把 `cleanBacklog` 全家下沉到 `NasCleanBacklogActions.kt`）；`DeckScreen` **2463 → 2432**
+- **P1-7 拆分现状（`docs/TODO.md` P1-7 是唯一明细）**：`NasSyncViewModel` **2588 → 1812**
+  （r922 把 `cleanBacklog` 全家下沉到 `NasCleanBacklogActions.kt`；r930 把连接/配置块下沉到
+  `NasConnectionActions.kt`——**行数只降 7 行，换来 11 条行为单测**，见 `## r930`）；`DeckScreen` **2463 → 2432**
   （r922 抽 3 个纯函数到 `DeckScreenCalc.kt`）；`MainActivity` **2661** —— **已定案「拆不动」**：
   `TabulaApp` 一个 `@Composable` 占 79%，26 个 content lambda 里没有「中等大小 + 低耦合」的块。
 - ✅ **P0-2 release 端到端已全通（r924）**：通知 r922 验通、**OCR r924 验通**（release 下 native 加载 mlkit 模型，
@@ -176,6 +177,66 @@
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列）→ 最近三轮记账（r912–r914）→ r896 及更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r930（2026-11-28 16:1x）—— P1-7 第三刀：NAS 连接/配置块下沉 + 11 条行为单测（出货 742）
+
+### 一、拆的是哪一块，为什么是它
+
+r929 在 `docs/TODO.md` P1-7 里把 `NasSyncViewModel` 剩下的两个候选逐项核过：
+**扫描链不能整条拆**（约 20 样宿主状态，其中 8 样是扫描/执行/清理三条路共用写回），
+**连接/配置块能拆**（约 90 行、7 样宿主状态）⇒ 本轮就做后者。
+
+| 搬走的 | 落在哪 |
+|---|---|
+| `urlFor` / `authHeader`（配置的下游产物） | `NasConnectionActions.urlFor` / `.authHeader` |
+| `isConnectionConfigured` | `NasConnectionActions.isConfigured` |
+| `saveConnection` / `ensureConnectionChecked` / `testConnection` | 同名方法；`connectionJob` 也搬进去 |
+| 关开关时的横幅复位 | 新增 `resetStatus()`（VM 的 `updateNasEnabled(false)` 调它） |
+
+**宿主侧只剩 `ConnectionConfigHost` 一张窄口**（与 `CleanBacklogHost` 同一套写法）：
+7 个读（配置四件套 / 照片根 / `nasEnabled` / 当前横幅）+ 3 个写（落盘六件套 + 连锁后果、
+回写 `connectionStatus`、取文案）。`preferences` 一个都没递出去。
+
+**刻意留在 VM 的**：`connectionStatus` 本身（界面直接读的 Compose 状态，`scanAndPlan` 收尾也要写它，
+搬走只会多一层转发）、`policy` / `proposed` / `activeRoot`（换配置后的连锁后果，收在
+`applyConnection` 一个调用里，顺序与搬出前逐字一致）、以及 `withClient`（全 VM 6 处直接调用 +
+4 个子模块的 `runWithClient` 注入，是整条网络链的异常转 `Failed` 口）。
+
+### 二、这批单测以前写不出来，卡在哪
+
+`testConnection` 里 `WebDavNasClient(...)` 是**直接 new** 的，探针要发真实 PROPFIND ——
+纯 JVM 单测里根本跑不到，所以三条分支一直是零覆盖（`NasConnectionBannerPolicyTest` 只钉「探针报告 → 横幅」
+那一半映射）。搬出时把建客户端换成注入的 `clientFactory`，同样是**为了可测**，不是顺手重构。
+
+`NasConnectionActionsTest`（**11 条**）钉的是用户能感知的东西：
+
+1. 一个字段都没填 → `Unknown` 且**不发任何请求**（全新安装不该红着脸报「连接失败」）；
+2. 填了一部分 → `Failed(没填全)`，hint 必须是 `null`（这不是网络问题）；
+3. 拼不出照片根（共享名/路径空）→ 同样按配置不全（`root == null || !isConfigured` 的短路，搬移时最容易漏）；
+4. 探针通过 → `Ok(照片根)`，且状态序列必须是 `[Checking, Ok]`（先闪「检测中」再落结论）；
+5. 探针抛异常 → `Failed(异常消息, 连不上的提示)`，**不碰**宿主的 `state`（这就是不复用 `withClient` 的理由）；
+6/7. 客户端在成功与失败两条路上都必须 `close()`（不关就是连接泄漏）；
+8. 已经测过 → 进页面不再白探一轮；开关关着 → 一次都不探；
+9. 保存后**立刻用新配置**自检（先落盘后自检，顺序反了探的就是旧配置）；
+10. `urlFor` 逐段严格编码（r485 那个括号路径真机取不到图的坑）+ 前缀只去尾部 `/`；
+11. `authHeader` 逐字节 = `Basic ` + base64(`用户名:密码`)。
+
+**顺带一处等价替换**：`authHeader` 的 `android.util.Base64` → `java.util.Base64`。
+输出逐字节相同（`NO_WRAP` 与基本编码器都不折行），但前者在纯 JVM 里是桩实现 ——
+不换这句，第 11 条护栏根本跑不起来。minSdk 31 ⇒ 新 API 一直可用。
+
+### 三、门禁、出货、验到哪一步
+
+- GATE（`--rerun-tasks`，3m29s，`.shots/r930-gate.log`）：
+  **1667 / 0 失败 / 8 skipped**（1656 → 1667，新增 11）+ detekt **0** + lint **0 Error**。
+- **行数几乎没降：`NasSyncViewModel` 1819 → 1812**（搬走约 90 行，窄口 + 注释又占回去）。
+  这是本轮唯一需要说清的事：**这刀的价值不在行数，在「连接三条分支终于有行为护栏」**。
+  `NasConnectionActions.kt` 223 行（含长注释）、测试 340 行。
+- 出货：`两清-r930-连接配置下沉-0.62.54.apk`，134,916,012 B，md5 `90ed4c1a55b4773acf073cf78120eeb3`，
+  版本 **742 / 0.62.54-liangqing**，dex 19、最高 207（`NasDeckScreenKt`），`PASS (<255)`。
+- **行为零变化**（纯搬移），所以本轮**没有需要设备验的观感/手势项**；但按红线**也没装真机**
+  （S10e 仍不可用）⇒ 「连接页仍能保存/自检/显示横幅」这一条只到**单测 + 编译**，
+  真机上没点过 —— 用户装 742 时顺手点一下「NAS 同步 → 重新检测」即可覆盖。
 
 ## r929（2026-11-28 15:1x）—— a11y contentDescription 进基线口径（出货 741）
 

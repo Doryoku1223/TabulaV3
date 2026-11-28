@@ -10,13 +10,13 @@
 > **多任务并行时先看 `docs/DISPATCH-2026-11-26.md`**（r888 的旧派单：轮次与行号已过期，只剩「冲突矩阵」可参考）：那里面有每条的「文件白名单 + 冲突矩阵」
 > （例：大文件页接线与 snooze 落盘都改 `MainActivity.kt`，必须串行；`TopBar.kt` 归无障碍那条独占）。
 
-**当前基线（r929 复核 · 2026-11-28）**：`git log -1` 为准（`6b833b0c`，**未 push**；之后若还有提交只应是文档）；
-最近一次出货 **741 / 0.62.53-liangqing**（`两清-r929-a11y基线口径-0.62.53.apk`，134,899,628 B）。
+**当前基线（r930 复核 · 2026-11-28）**：`git log -1` 为准（`fe0a537b`，**未 push**；之后若还有提交只应是文档）；
+最近一次出货 **742 / 0.62.54-liangqing**（`两清-r930-连接配置下沉-0.62.54.apk`，134,916,012 B）。
 i18n **`migratable=0`**，实际余量 **325 处 / 40 文件**（r921 归零；不该迁的锁在 `docs/i18n-locked.txt`）；
-a11y `contentDescription` 另立一条口径 **2 处**（r929 起，`docs/i18n-baseline-a11y.txt`）；tests **1656 / 0 / 8**；
+a11y `contentDescription` 另立一条口径 **2 处**（r929 起，`docs/i18n-baseline-a11y.txt`）；tests **1667 / 0 / 8**；
 dex 19 个最高 **207**（`NasDeckScreenKt`，以 `tools/lq_ship.py` 输出为准）。
 release 变体 **已能构建 + 已真机冒烟**（r893 八条 / r922 通知链），**出货口径仍是 debug**，换口径在「待拍板」第 4 条。
-⚠️ **真机上最后装过的是 r925 / 0.62.50**；r926 之后（739 / 740 / 741）只在模拟器与本机验过（S10e 现不可用）。
+⚠️ **真机上最后装过的是 r925 / 0.62.50**；r926 之后（739 / 740 / 741 / 742）只在模拟器与本机验过（S10e 现不可用）。
 
 ---
 
@@ -195,7 +195,7 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
 `detectDragGestures` 回调互相纠缠，纯文件搬移已经到头（`CardStack.kt` 已只剩 270 行入口 + `SwipeableParams`）。
 再拆必须动「谁持有拖拽状态」，会改手势时序 ⇒ **必须有设备**（模拟器 `tdashcam_phone` 也算）才能验。
 
-**实测行数（r929 复核）**：`MainActivity 2685` / `NasSyncViewModel 1819` / `DeckScreen 2432` /
+**实测行数（r930 复核）**：`MainActivity 2685` / `NasSyncViewModel 1812` / `DeckScreen 2432` /
 `AlbumViewScreen 1751` / `CategorizedAlbumsView 1741`（在 `ui/components/`，不在 `ui/screens/`）/
 `SwipeableViewerOverlay 908`（r922 拆成 `SwipeableImagePage 572` / `RemoteViewerPage 330` /
 `ViewerViewChrome 303` / `ViewerContentLoaders`，见 `## r922`）。
@@ -215,18 +215,25 @@ r912–r914 三轮抽走 **730 行**（-27%），r916 为把「三写」收成�
 不再读源码字符串）。**这段台账停在 r922 之前，是过期记录** —— 又撞了一次「派活前先 `git log` 核一遍」
 （见本文件 §「r909 Step 0 的两条」上方那条教训）。
 
-**`NasSyncViewModel` 当前 1819 行**（r922 之后未变）。r929 把剩下两个候选逐项核过了（不是估的）：
+**`NasSyncViewModel` 当前 1812 行**（r930 拆连接块之后；r922 之后一直 1819）。
+r929 把剩下两个候选逐项核过了（不是估的），r930 落地了第一个：
 
-- **✅ 连接/配置块能拆（推荐下一刀）**：两段合计约 **90 行** —— `L1568–1578` 的 `urlFor` +
-  `L1648–1724` 的 `authHeader` / `isConnectionConfigured` / `saveConnection` / `ensureConnectionChecked` /
-  `testConnection`（夹在中间的 `runTailProbe` 不属这块，见下）。
-  只碰 **7 样**宿主状态（`preferences` / `connectionStatus` / `connectionJob` / `viewModelScope` / `ui()` /
-  `saveConnection` 里的 `proposed` 与 `activeRoot` 两项写回）⇒ 窄口与 `CleanBacklogHost`（8 项）同量级。
-  **真正的收益是补测试**：`testConnection` 现在**零单测**（`NasConnectionBannerPolicyTest` 只钉映射那一半），
-  搬出时把写死的 `WebDavNasClient` 换成注入的 `clientFactory`，就能用假 client 钉死三条分支
-  （配置缺失不报红 / 只有「填过一部分」才报错 / 探测抛异常落 `Failed`）。
-  **不能一起搬的**：`withClient`（`L1726`）—— 全 VM **6 处**直接调用，另加 4 个已抽出的子模块经
-  `runWithClient` 注入，是整条网络链的异常转 `Failed` 口。
+- **✅ 连接/配置块已拆（r930，出货 742）**：搬出到 `NasConnectionActions.kt`（223 行）——
+  `urlFor` / `authHeader` / `isConfigured` / `saveConnection` / `ensureConnectionChecked` /
+  `testConnection` / `resetStatus`；宿主侧只剩 `ConnectionConfigHost` 一张窄口（7 读 3 写：
+  配置四件套 + 照片根 + 开关 + 当前横幅；落盘六件套 + 回写横幅 + 取文案）。
+  **`withClient` 按评估原样留在 VM**（6 处直接调用 + 4 个子模块的 `runWithClient` 注入）。
+  **行数几乎没降：1819 → 1812**（搬走约 90 行，窄口与注释又占回去）—— **收益是 11 条行为单测**
+  （`NasConnectionActionsTest` 340 行，`testConnection` 以前零单测）：
+  一个字段没填 → `Unknown` 且不发请求 / 填了一部分 → `Failed(没填全)` 且 hint 为 null /
+  拼不出根 → 同样按配置不全 / 探针通过 → `Ok(根)` 且先过 `Checking`、客户端必须 `close()` /
+  探针抛异常 → `Failed(异常消息, 连不上)` 且不清 `state` / 已测过不重复探 / 开关关着不探 /
+  保存后立刻用**新**配置自检 / `urlFor` 逐段严格编码（r485 那种括号路径）/ `authHeader` 逐字节。
+  两处顺带的改动都记在这里，别当成「顺手重构」：①把写死的 `WebDavNasClient` 换成注入的
+  `clientFactory`（**就是为了这三条分支能被测**，没有它就等于把耦合换个文件放）；
+  ②`authHeader` 的 `android.util.Base64` 换成 `java.util.Base64`——输出逐字节相同
+  （`NO_WRAP` 与基本编码器都不折行），但前者在纯 JVM 单测里是桩实现，这条护栏原本跑不起来；
+  minSdk 31 ⇒ 新 API 一直可用。
 - **❌ 扫描链不能整条拆**：`scanAndPlanInternal`（`L869–965`）本身才 ~100 行，但连上 `autoScanIfNeeded` /
   `autoScanForBacklogIfNeeded` / `updateAutoScanInterval`（`L785–852`）要读写**约 20 样**宿主状态
   （`nasEnabled` / `scanJob` / `proposed` / `state` / `updateBacklog` / `lastPlanned` / `lastScanDirs` /
@@ -236,8 +243,9 @@ r912–r914 三轮抽走 **730 行**（-27%），r916 为把「三写」收成�
 - **扫描链里有两小块值得单独摘**（比整条搬便宜得多）：
   ① `recordScanReport`（`L968–1013`，~46 行）本质是**纯映射**（`state` + `proposed` + `quarantineCount` →
   `NasScanReportRow`），抽成纯函数可直接单测「失败轮只留原因、一个数字都不采信 / 成功轮数字取自本轮」；
-  ② `runTailProbe`（`L1587–1646`，~60 行）依赖只有 `viewModelScope` / `urlFor` / `authHeader` /
-  `currentBacklog` / `tailProbe` 状态 / `ui()` 六样，是现成的窄口候选，而且它同样零单测。
+  ② `runTailProbe`（依赖只有 `viewModelScope` / `urlFor` / `authHeader` /
+  `currentBacklog` / `tailProbe` 状态 / `ui()` 六样——r930 拆完连接块后这几样都已就位），
+  是现成的窄口候选，而且它同样零单测。
 
 （r908 原始拆分方案的三条结论保留如下，供后续步骤参考。）
 
