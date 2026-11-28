@@ -7,12 +7,11 @@
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准（r925），版本 **738 / 0.62.50-liangqing**（`app/build.gradle.kts:34`），
+- **HEAD** 以 `git log -1` 为准（r926 是 docs-only；**代码基线 = r925**），版本 **738 / 0.62.50-liangqing**（`app/build.gradle.kts:34`），
   **未 push**（用户没让推）。
 - **出货包**：`两清-r925-图库回前台自刷新-0.62.50.apk`（134,899,628 B，debug，S10e 已装）。
   出货口径**仍是 debug**（`lq_ship.py:27` 未改，release 换口径在 `docs/TODO.md`「待拍板」第 4 条）。
-- **GATE** = `testDebugUnitTest` **1652 / 0 失败 / 8 skipped**（r925；详见 `## r925`）
-  + detekt **0** + lint **0 Error** + `assembleDebug` 成功。
+- **GATE** = `testDebugUnitTest` **1652 / 0 失败 / 8 skipped**（r925 全量；WIP 分支同数）+ detekt **0** + lint **0 Error**。
   ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
 - ⚠️ **真机当前不可用**（2026-11-28 10:3x 起）：S10e 无线调试掉线，`adb devices` 为空、mDNS 无广播。
   本轮只做文档/分支整理 —— **任何需要设备验证的活都还没做**，别把"待验"读成"已验"。
