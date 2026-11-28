@@ -19,12 +19,8 @@ import org.junit.Test
 /**
  * task: p1-7-scan-report —— [NasScanReportMapping] 的纯函数单测。
  *
- * 这段以前绑在 `NasSyncViewModel.recordScanReport()` 里，只能靠「读源码字符串」的护栏看着，
- * 而它最容易错的两处恰好都是用户能感知的：
- *
- * ① **失败轮一个数字都不采信** —— `proposed` 还是上一轮的，照抄就把旧清单记成这一轮的结论；
- * ② **成功轮每个数字都取自本轮** —— 漏抄一个（`dirsVisited` / `sizeMismatch` / 目录名单）
- *    历史里就永久少一列，且没有任何测试会红。
+ * 钉住两条用户能感知的不变式（背景见 [NasScanReportMapping]）：
+ * ① 失败轮一个数字都不采信；② 成功轮每个数字都取自本轮。
  */
 class NasScanReportMappingTest {
 

@@ -16,29 +16,22 @@ import kotlinx.coroutines.withContext
 
 // task: p1-7-connection —— NAS「连接 / 配置」块从 NasSyncViewModel 原位搬出。
 //
-// 边界为什么是这几个函数：它们共同回答同一个问题 —— **这套 WebDAV 配置对不对、能不能连上，
-// 以及连上以后拼 URL / 认证头怎么拼**。urlFor / authHeader 是「配置的下游产物」，
-// saveConnection / ensureConnectionChecked / testConnection / isConnectionConfigured 是
-// 「配置的写入与自检」，两者共用同一份 `endpoint/username/password/shareName` 读数，
-// 拆成两处就会各自去读偏好、各自判断「填全了没有」。
+// 边界：这一组函数共同回答「这套 WebDAV 配置对不对、能不能连上，以及拼 URL / 认证头怎么拼」，
+// 共用同一份 endpoint / username / password / shareName 读数（拆开就会各自读偏好、各自判「填全了没有」）。
 //
-// 留在宿主的（刻意不搬）：
-// ① `connectionStatus` 本身 —— 它是界面直接读的 Compose 状态（`vm.connectionStatus`），
-//    而且扫描收尾（scanAndPlan）也要写它（NasConnectionBannerPolicy.afterScan）；搬进普通类
-//    会多一层转发却没有多出任何可测性。这里只通过 [ConnectionConfigHost.setStatus] 回写。
-// ② `policy` / `proposed` / `activeRoot` —— 换配置后的连锁后果，属于宿主的清单三载体；
-//    收在 [ConnectionConfigHost.applyConnection] 一个调用里，顺序与搬出前逐字一致。
+// 留在宿主的：
+// ① `connectionStatus` —— 界面直接读的 Compose 状态，扫描收尾也要写（NasConnectionBannerPolicy.afterScan），
+//    搬进来只会多一层转发；这里通过 [ConnectionConfigHost.setStatus] 回写。
+// ② `policy` / `proposed` / `activeRoot` —— 换配置后的连锁后果，收在 [ConnectionConfigHost.applyConnection]。
 //
-// 这条窄口的意义：`testConnection` 以前绑在 AndroidViewModel 上，`WebDavNasClient` 直接 new，
-// 探针根本没法在纯 JVM 里跑（要 Context / Keystore / 网络）。现在客户端走 [NasConnectionActions]
-// 的 `clientFactory` 注入，三条分支（配置不全 / 探针通过 / 探针抛异常）都能被单测钉住，
-// 见 `NasConnectionActionsTest`。
+// 以前 `testConnection` 绑在 AndroidViewModel 上、`WebDavNasClient` 直接 new，在纯 JVM 里跑不起来；
+// 现在客户端走 `clientFactory` 注入，三条分支（配置不全 / 探针通过 / 探针抛异常）见 `NasConnectionActionsTest`。
 
 /**
  * task: p1-7-connection —— 设置页「保存」一次性提交的六件套。
  *
- * 单独建类型只是为了让 [ConnectionConfigHost.applyConnection] 只有**一个**参数：
- * 六个回调参数（还是六个 String）在宿主的匿名实现里全是同名同类型，写反了编译器不吭声。
+ * 六个字段同为 String，逐个数传写反了编译器不吭声；收成一个类型后 [saveConnection] 与
+ * [ConnectionConfigHost.applyConnection] 都只有一个参数。
  */
 internal data class NasConnectionDraft(
     val endpoint: String,
@@ -127,9 +120,8 @@ internal class NasConnectionActions(
     /**
      * Basic 头只在内存里拼，绝不写日志。
      *
-     * r9xx（task: p1-7-connection）：从 `android.util.Base64` 换成 `java.util.Base64`。
-     * 输出逐字节相同（NO_WRAP 与基本编码器都不折行），但前者在纯 JVM 单测里是桩实现，
-     * 这条「认证头怎么拼」的护栏根本跑不起来。minSdk 31 ⇒ java.util.Base64 一直可用。
+     * 用 `java.util.Base64` 而不是 `android.util.Base64`：输出逐字节相同，但后者在纯 JVM 单测里
+     * 是桩实现。minSdk 31 ⇒ java.util.Base64 一直可用。
      */
     fun authHeader(): String =
         "Basic " + java.util.Base64.getEncoder()
@@ -138,38 +130,21 @@ internal class NasConnectionActions(
     /**
      * 保存连接设置。落盘后立刻验证一次：不然用户只能"猜"自己填对没有。
      *
-     * 落盘 + 宿主连锁后果（policy / proposed / activeRoot）都在 [ConnectionConfigHost.applyConnection]
-     * 里，**顺序不能动**：`policy` 与 `activeRoot` 读的是刚写进去的新值。
+     * 落盘 + 连锁后果（policy / proposed / activeRoot）在 [ConnectionConfigHost.applyConnection]，
+     * **顺序不能动**：`testConnection` 必须在新配置生效之后跑，否则探的是旧配置。
      */
-    fun saveConnection(
-        endpoint: String,
-        username: String,
-        password: String,
-        shareName: String,
-        photosBackupPath: String,
-        quarantinePath: String
-    ): Job? {
-        host.applyConnection(
-            NasConnectionDraft(
-                endpoint = endpoint,
-                username = username,
-                password = password,
-                shareName = shareName,
-                photosBackupPath = photosBackupPath,
-                quarantinePath = quarantinePath
-            )
-        )
+    fun saveConnection(draft: NasConnectionDraft): Job? {
+        host.applyConnection(draft)
         return testConnection()
     }
 
-    /**
-     * 进页面时补跑一次（只在还没测过、且配置齐全时），避免每次返回都白打几个请求。
-     */
-    fun ensureConnectionChecked(): Job? {
-        if (!host.nasEnabled) return null
-        if (host.status is ConnectionStatus.Unknown && isConfigured) return testConnection()
-        return null
-    }
+    /** 进页面时补跑一次（只在还没测过、且配置齐全时），避免每次返回都白打几个请求。 */
+    fun ensureConnectionChecked(): Job? =
+        if (host.nasEnabled && host.status is ConnectionStatus.Unknown && isConfigured) {
+            testConnection()
+        } else {
+            null
+        }
 
     /** 关掉 NAS 总开关时把横幅放回「没测过」。 */
     fun resetStatus() {
@@ -180,7 +155,7 @@ internal class NasConnectionActions(
      * 连接自检。刻意不复用宿主的 `withClient`：那条路径会把异常写成 `state = Failed`，
      * 而"测一下连接"不该把页面上已有的扫描结果清掉。
      *
-     * 返回 Job（搬出前是 Unit）只为让单测能 `join()`：MVVM 侧的调用点照样当 Unit 用。
+     * 返回 Job 只为让单测能 `join()`，界面侧照样当 Unit 用。
      */
     fun testConnection(): Job? {
         val root = host.photosRoot
@@ -201,9 +176,7 @@ internal class NasConnectionActions(
         job?.cancel()
         host.setStatus(ConnectionStatus.Checking)
         return scope.launch {
-            val client = clientFactory(
-                WebDavConfig(host.endpoint, host.username, host.password)
-            )
+            val client = clientFactory(WebDavConfig(host.endpoint, host.username, host.password))
             try {
                 val report = withContext(Dispatchers.IO) { NasConnectivityProbe(client).probe(root) }
                 // r275：映射提为 NasConnectionBannerPolicy.fromProbe（与扫描后刷新共用一份），文案零变化。

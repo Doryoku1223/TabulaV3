@@ -275,12 +275,14 @@ class NasConnectionActionsTest {
 
         runBlocking {
             rig.actions.saveConnection(
-                endpoint = "http://192.168.6.110:5005/",
-                username = "lqtest",
-                password = "lqtest",
-                shareName = "sata11",
-                photosBackupPath = "相册备份",
-                quarantinePath = "临时备份/图片暂存"
+                NasConnectionDraft(
+                    endpoint = "http://192.168.6.110:5005/",
+                    username = "lqtest",
+                    password = "lqtest",
+                    shareName = "sata11",
+                    photosBackupPath = "相册备份",
+                    quarantinePath = "临时备份/图片暂存"
+                )
             )?.join()
         }
 

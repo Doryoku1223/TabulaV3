@@ -1016,8 +1016,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      * 「昨天为什么整批被熔断」事后只能从历史里查。
      */
     private suspend fun recordScanReport() {
-        // task: p1-7-scan-report —— 摊行的逻辑全在 [NasScanReportMapping]（纯函数，可单测）；
-        // 这里只剩落库与刷新历史。拿不到 proposal（非失败轮且什么都没扫出来）时不记也不刷。
+        // task: p1-7-scan-report —— 摊行在 [NasScanReportMapping]（纯函数，可单测）；这里只剩落库与刷新历史。
         val row = NasScanReportMapping.row(
             state = state,
             proposed = proposed,
@@ -1583,24 +1582,13 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         policy = preferences.policy()
     }
 
-    /**
-     * 拼出 NAS 上某个绝对路径的完整 URL，供清单里的缩略图直接用。
-     *
-     * r485：改用 [NasEncoding.encode] 逐段**严格**编码。`Uri.encode` 不会编码 `( ) ! * '`
-     * 这些子分隔符，而极空间对未编码的括号实测取不到（`QuarkScan/…_001(1).jpg` 取图失败
-     * ⇒ 缩略图空白格，日志里随后落到 `loadVideoFrame` 的 MediaMetadataRetriever）。
-     * WebDAV 的扫描/搬运一直走 `NasEncoding`，所以「文件操作正常、只有缩略图空白」。
-     */
+    /** 清单缩略图用的完整 URL。实现（含 r485 的严格逐段编码）见 [NasConnectionActions.urlFor]。 */
     fun urlFor(nasPath: String): String = connection.urlFor(nasPath)
 
     /**
-     * task: p1-7-tail-probe —— 抽样内容探针从本 VM 原位搬出（见 [NasTailProbeActions]）。
+     * task: p1-7-tail-probe —— 抽样内容探针，实现见 [NasTailProbeActions]。
      *
-     * 宿主这边只剩这一张窄口：读就是当前清单的 NAS 独有条目 + 当前探针状态，
-     * 写只有「回写状态」一件；两个配置下游产物（URL / 认证头）转发给已有的连接块。
-     *
-     * `tailProbe` 刻意留在这里：界面读的是 `vm.tailProbe`（Compose 状态），
-     * 搬进普通类只会多一层转发。
+     * `tailProbe` 刻意留在这里：界面读的是 `vm.tailProbe`（Compose 状态）。
      */
     private val tailProbeActions: NasTailProbeActions = NasTailProbeActions(
         scope = viewModelScope,
@@ -1639,10 +1627,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     var tailProbe by mutableStateOf(TailProbeState())
         private set
 
-    /**
-     * 抽样内容探针：从「NAS 独有」里挑命名判不出、体积够大的 jpg/jpeg，随机取 [sampleSize] 项，
-     * 每项只拉尾部 64 KB 找内嵌 MP4/QuickTime 头，结论写进缓存（含"测过但不是"，下次不再重复下载）。
-     */
+    /** 抽样内容探针：挑命名判不出、体积够大的 jpg/jpeg 抽样看尾部有没有内嵌视频。 */
     fun runTailProbe(sampleSize: Int = 200) {
         tailProbeActions.run(sampleSize)
     }
@@ -1650,6 +1635,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     /** Basic 头只在内存里拼，绝不写日志。实现见 [NasConnectionActions.authHeader]。 */
     fun authHeader(): String = connection.authHeader()
 
+    /** 保存连接设置（设置页表单原样提交），落盘后立刻自检。实现见 [NasConnectionActions.saveConnection]。 */
     fun saveConnection(
         endpoint: String,
         username: String,
@@ -1658,10 +1644,15 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         photosBackupPath: String,
         quarantinePath: String
     ) {
-        // 落盘 + 连锁后果（policy / proposed / activeRoot）+ 立刻自检，都在搬出去的类里；
-        // 顺序与搬出前逐字一致（自检必须在 applyConnection 之后，否则探的是旧配置）。
         connection.saveConnection(
-            endpoint, username, password, shareName, photosBackupPath, quarantinePath
+            NasConnectionDraft(
+                endpoint = endpoint,
+                username = username,
+                password = password,
+                shareName = shareName,
+                photosBackupPath = photosBackupPath,
+                quarantinePath = quarantinePath
+            )
         )
     }
 
