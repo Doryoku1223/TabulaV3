@@ -1615,6 +1615,49 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      */
     fun urlFor(nasPath: String): String = connection.urlFor(nasPath)
 
+    /**
+     * task: p1-7-tail-probe —— 抽样内容探针从本 VM 原位搬出（见 [NasTailProbeActions]）。
+     *
+     * 宿主这边只剩这一张窄口：读就是当前清单的 NAS 独有条目 + 当前探针状态，
+     * 写只有「回写状态」一件；两个配置下游产物（URL / 认证头）转发给已有的连接块。
+     *
+     * `tailProbe` 刻意留在这里：界面读的是 `vm.tailProbe`（Compose 状态），
+     * 搬进普通类只会多一层转发。
+     */
+    private val tailProbeActions: NasTailProbeActions = NasTailProbeActions(
+        scope = viewModelScope,
+        host = object : TailProbeHost {
+            override val nasOnly: List<com.liangqing.photos.sync.NasOnlyItem>
+                get() = currentBacklog?.nasOnly.orEmpty()
+            override val state: TailProbeState get() = tailProbe
+            override fun urlFor(path: String): String = this@NasSyncViewModel.urlFor(path)
+            override fun authHeader(): String = this@NasSyncViewModel.authHeader()
+
+            // detekt SpreadOperator：`ui()` 是 vararg，而窄口回传的是 Array；
+            // 改成逐个数传就要在两边都写死参数上限，而资源里的占位符数量是随文案变的。
+            @Suppress("SpreadOperator")
+            override fun string(id: Int, vararg args: Any): String = ui(id, *args)
+
+            override fun setState(next: TailProbeState) {
+                tailProbe = next
+            }
+        },
+        features = object : TailProbeFeatureStore {
+            private val repo: com.tabula.v3.data.media.MediaFeatureRepository
+                get() = com.tabula.v3.data.media.MediaFeatureRepository.get(getApplication())
+
+            override val knownVerdicts: Map<String, Boolean> get() = repo.nasVerdicts
+
+            override suspend fun record(results: Map<String, Boolean>): Int =
+                repo.recordNasVerdicts(results)
+
+            override val storePath: String
+                get() = getApplication<Application>()
+                    .getDatabasePath(com.liangqing.photos.index.MediaFeatureDatabase.FILE_NAME)
+                    .absolutePath
+        }
+    )
+
     var tailProbe by mutableStateOf(TailProbeState())
         private set
 
@@ -1623,64 +1666,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      * 每项只拉尾部 64 KB 找内嵌 MP4/QuickTime 头，结论写进缓存（含"测过但不是"，下次不再重复下载）。
      */
     fun runTailProbe(sampleSize: Int = 200) {
-        if (tailProbe.running) return
-        val repo = com.tabula.v3.data.media.MediaFeatureRepository.get(getApplication())
-        val resolver = com.liangqing.photos.nas.NasLiveResolver(repo.nasVerdicts)
-        val candidates = currentBacklog?.nasOnly.orEmpty().filter { item ->
-            val name = item.identity.key.substringBeforeLast('@')
-            val path = item.paths.firstOrNull().orEmpty()
-            resolver.needsContentProbe(urlFor(path), path, name, item.sizeBytes)
-        }.shuffled().take(sampleSize)
-        if (candidates.isEmpty()) {
-            tailProbe = TailProbeState(
-                note = ui(R.string.nasx_probe_nothing)
-            )
-            return
-        }
-        tailProbe = TailProbeState(running = true, total = candidates.size)
-        viewModelScope.launch {
-            var done = 0
-            var hits = 0
-            var failed = 0
-            val results = mutableMapOf<String, Boolean>()
-            // 计数在这里直接累加是安全的：mapLimited 的 async 跑在调用方上下文（Main.immediate），
-            // 四个任务只是交错、并不并行，下载本身在 NasTailProbe 内部切到 IO。
-            com.liangqing.photos.nas.mapLimited(candidates, limit = 4) { item ->
-                val path = item.paths.firstOrNull().orEmpty()
-                val url = urlFor(path)
-                val verdict = com.liangqing.photos.nas.NasTailProbe.verdict(url, authHeader(), item.sizeBytes)
-                done += 1
-                // 键必须走 nasFeatureKey：读侧（NasLiveResolver）查的是 "nasurl|<url>"，
-                // 这里以前直接写裸 URL，实测库里 147 条全对不上，等于每开一次 App 就重测一遍。
-                val cacheKey = com.liangqing.photos.nas.nasFeatureKey(url)
-                when (verdict) {
-                    true -> { hits += 1; results[cacheKey] = true }
-                    false -> results[cacheKey] = false
-                    // 拉不到 = 不知道，不写"不是"，下次还能重测
-                    null -> failed += 1
-                }
-                tailProbe = tailProbe.copy(done = done, hits = hits, failed = failed)
-                Unit
-            }
-            val stored = repo.recordNasVerdicts(results)
-            // 回执要读回库里的条数，不能只报"测到多少"：r196 在模拟器上实测「命中 63 项」
-            // 而 `nas_content_feature` 始终 0 行 —— 结论没落库，下次开机就白测一遍。
-            android.util.Log.i(
-                "NasProbe",
-                "wrote=${results.size} stored=$stored db=" +
-                    getApplication<android.app.Application>()
-                        .getDatabasePath(com.liangqing.photos.index.MediaFeatureDatabase.FILE_NAME)
-                        .absolutePath
-            )
-            tailProbe = tailProbe.copy(
-                running = false,
-                note = ui(R.string.nasx_probe_head, done, hits) +
-                    (if (failed > 0) ui(R.string.nasx_probe_failed, failed) else "") +
-                    ui(R.string.nasx_probe_stored, stored) +
-                    if (stored < results.size) ui(R.string.nasx_probe_partial, results.size)
-                    else ui(R.string.nasx_note_end)
-            )
-        }
+        tailProbeActions.run(sampleSize)
     }
 
     /** Basic 头只在内存里拼，绝不写日志。实现见 [NasConnectionActions.authHeader]。 */
