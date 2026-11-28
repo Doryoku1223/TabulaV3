@@ -143,7 +143,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             // task: nas-step0 —— 三件套（proposed / stickyBacklog / state）整体清空，走同一写口。
             updateBacklog(null)
             activeRoot = null
-            connectionStatus = ConnectionStatus.Unknown
+            connection.resetStatus()
             showingCachedBacklog = false
             cacheSavedAtMillis = null
         } else {
@@ -294,11 +294,51 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
     var policy: SyncPolicy by mutableStateOf(preferences.policy())
         private set
 
-    private var connectionJob: Job? = null
-
     /** 连接自检结果。保存设置后自动跑一次，也可以手动「重新检测」。 */
     var connectionStatus: ConnectionStatus by mutableStateOf(ConnectionStatus.Unknown)
         private set
+
+    /**
+     * task: p1-7-connection —— 连接/配置块从本 VM 原位搬出（见 [NasConnectionActions]）。
+     *
+     * 宿主这边只剩这一张窄口：读就是偏好里的四个字段 + 配置出来的照片根 + 开关 + 当前横幅，
+     * 写只有「六个字段落盘 + 连锁后果」「回写横幅」「取一条文案」三件。
+     *
+     * `connectionStatus` 刻意留在这里：界面读的是 `vm.connectionStatus`（Compose 状态），
+     * 扫描收尾也要写它（[NasConnectionBannerPolicy.afterScan]），搬进普通类只会多一层转发。
+     */
+    private val connection: NasConnectionActions = NasConnectionActions(
+        scope = viewModelScope,
+        host = object : ConnectionConfigHost {
+            override val endpoint: String get() = preferences.endpoint
+            override val username: String get() = preferences.username
+            override val password: String get() = preferences.password
+            override val shareName: String get() = preferences.shareName
+            override val photosRoot: NasPath? get() = preferences.configuredPhotosRoot()
+            override val nasEnabled: Boolean get() = this@NasSyncViewModel.nasEnabled
+            override val status: ConnectionStatus get() = connectionStatus
+
+            override fun applyConnection(draft: NasConnectionDraft) {
+                preferences.endpoint = draft.endpoint
+                preferences.username = draft.username
+                preferences.password = draft.password
+                preferences.shareName = draft.shareName
+                preferences.photosBackupRelativePath = draft.photosBackupPath
+                preferences.quarantineRelativePath = draft.quarantinePath
+                policy = preferences.policy()
+                // task: nas-step0 C 类（有意保留）：换连接只作废「本轮提案」（下一次扫描重算），
+                // 不碰 state / stickyBacklog —— 缓存清单照常可看，testConnection 也会保住它。
+                proposed = null
+                activeRoot = preferences.configuredPhotosRoot()
+            }
+
+            override fun string(id: Int): String = ui(id)
+
+            override fun setStatus(next: ConnectionStatus) {
+                connectionStatus = next
+            }
+        }
+    )
 
     val endpoint: String get() = preferences.endpoint
     val username: String get() = preferences.username
@@ -1573,9 +1613,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      * ⇒ 缩略图空白格，日志里随后落到 `loadVideoFrame` 的 MediaMetadataRetriever）。
      * WebDAV 的扫描/搬运一直走 `NasEncoding`，所以「文件操作正常、只有缩略图空白」。
      */
-    fun urlFor(nasPath: String): String =
-        preferences.endpoint.trimEnd('/') +
-            nasPath.split('/').joinToString("/") { com.liangqing.photos.nas.NasEncoding.encode(it) }
+    fun urlFor(nasPath: String): String = connection.urlFor(nasPath)
 
     var tailProbe by mutableStateOf(TailProbeState())
         private set
@@ -1645,12 +1683,8 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    /** Basic 头只在内存里拼，绝不写日志。 */
-    fun authHeader(): String =
-        "Basic " + android.util.Base64.encodeToString(
-            "${preferences.username}:${preferences.password}".toByteArray(),
-            android.util.Base64.NO_WRAP
-        )
+    /** Basic 头只在内存里拼，绝不写日志。实现见 [NasConnectionActions.authHeader]。 */
+    fun authHeader(): String = connection.authHeader()
 
     fun saveConnection(
         endpoint: String,
@@ -1660,67 +1694,26 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
         photosBackupPath: String,
         quarantinePath: String
     ) {
-        preferences.endpoint = endpoint
-        preferences.username = username
-        preferences.password = password
-        preferences.shareName = shareName
-        preferences.photosBackupRelativePath = photosBackupPath
-        preferences.quarantineRelativePath = quarantinePath
-        policy = preferences.policy()
-        // task: nas-step0 C 类（有意保留）：换连接只作废「本轮提案」（下一次扫描重算），
-        // 不碰 state / stickyBacklog —— 缓存清单照常可看，testConnection 也会保住它。
-        proposed = null
-        activeRoot = preferences.configuredPhotosRoot()
-        // 保存完立刻验证一次：不然用户只能"猜"自己填对没有。
-        testConnection()
+        // 落盘 + 连锁后果（policy / proposed / activeRoot）+ 立刻自检，都在搬出去的类里；
+        // 顺序与搬出前逐字一致（自检必须在 applyConnection 之后，否则探的是旧配置）。
+        connection.saveConnection(
+            endpoint, username, password, shareName, photosBackupPath, quarantinePath
+        )
     }
 
     /** 进页面时补跑一次（只在还没测过、且配置齐全时），避免每次返回都白打几个请求。 */
     fun ensureConnectionChecked() {
-        if (!nasEnabled) return
-        if (connectionStatus is ConnectionStatus.Unknown && isConnectionConfigured) testConnection()
+        connection.ensureConnectionChecked()
     }
 
-    val isConnectionConfigured: Boolean
-        get() = endpoint.isNotBlank() && username.isNotBlank() &&
-            password.isNotBlank() && shareName.isNotBlank()
+    val isConnectionConfigured: Boolean get() = connection.isConfigured
 
     /**
      * 连接自检。刻意不复用 [withClient]：那条路径会把异常写成 `state = Failed`，
-     * 而"测一下连接"不该把页面上已有的扫描结果清掉。
+     * 而"测一下连接"不该把页面上已有的扫描结果清掉。三条分支的护栏见 [NasConnectionActions]。
      */
     fun testConnection() {
-        val root = preferences.configuredPhotosRoot()
-        if (root == null || !isConnectionConfigured) {
-            // 全新安装时一个字段都没填，标成红色的"连接失败"是在吓人；
-            // 只有"填了一部分"才值得报错。
-            val touched = endpoint.isNotBlank() || username.isNotBlank() ||
-                password.isNotBlank() || shareName.isNotBlank()
-            connectionStatus = if (touched) {
-                ConnectionStatus.Failed(ui(R.string.nasx_err_conn_missing_fields), null)
-            } else {
-                ConnectionStatus.Unknown
-            }
-            return
-        }
-        // 连点「重新检测」时只保留最后一次：上一次探测晚回来会把新结果覆盖成旧的。
-        connectionJob?.cancel()
-        connectionStatus = ConnectionStatus.Checking
-        connectionJob = viewModelScope.launch {
-            val client = WebDavNasClient(WebDavConfig(preferences.endpoint, preferences.username, preferences.password))
-            try {
-                val report = withContext(Dispatchers.IO) { NasConnectivityProbe(client).probe(root) }
-                // r275：映射提为 NasConnectionBannerPolicy.fromProbe（与扫描后刷新共用一份），文案零变化。
-                connectionStatus = NasConnectionBannerPolicy.fromProbe(report, root)
-            } catch (e: Exception) {
-                connectionStatus = ConnectionStatus.Failed(
-                    reason = e.message ?: e.javaClass.simpleName,
-                    hint = ui(R.string.nasx_err_conn_unreachable)
-                )
-            } finally {
-                runCatching { client.close() }
-            }
-        }
+        connection.testConnection()
     }
 
     private suspend fun withClient(block: suspend (NasClient) -> Unit) {
