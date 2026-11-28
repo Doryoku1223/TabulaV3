@@ -7,14 +7,16 @@
 > 维护规则：做完一条就把状态改成 ✅ 并注明轮次；**不要删行**（删了就没人知道做过）。
 > 新增缺陷先判断"是不是已有条目的另一面"，避免同一件事记三处。
 >
-> **多任务并行时先看 `docs/DISPATCH-2026-11-26.md`**：那里面有每条的「文件白名单 + 冲突矩阵」
+> **多任务并行时先看 `docs/DISPATCH-2026-11-26.md`**（r888 的旧派单：轮次与行号已过期，只剩「冲突矩阵」可参考）：那里面有每条的「文件白名单 + 冲突矩阵」
 > （例：大文件页接线与 snooze 落盘都改 `MainActivity.kt`，必须串行；`TopBar.kt` 归无障碍那条独占）。
 
-**当前基线（r922 复核 · 2026-11-28 06:4x）**：`git log -1` 为准（`6b03ed90` 之后仅文档）；
-最近一次出货 **736 / 0.62.48**（`两清-r922-查看器拆分-牌堆地图-0.62.48.apk`，134,883,244 B）。
-i18n **`migratable=0`**（r921 归零；不该迁的锁在 `docs/i18n-locked.txt`）；tests **1644 / 0 / 8**；
-dex 19 个最高 **208**（自研关注类最高 167，以 `tools/lq_ship.py` 输出为准）。
+**当前基线（r929 复核 · 2026-11-28）**：`git log -1` 为准（`6b833b0c`，**未 push**；之后若还有提交只应是文档）；
+最近一次出货 **741 / 0.62.53-liangqing**（`两清-r929-a11y基线口径-0.62.53.apk`，134,899,628 B）。
+i18n **`migratable=0`**，实际余量 **325 处 / 40 文件**（r921 归零；不该迁的锁在 `docs/i18n-locked.txt`）；
+a11y `contentDescription` 另立一条口径 **2 处**（r929 起，`docs/i18n-baseline-a11y.txt`）；tests **1656 / 0 / 8**；
+dex 19 个最高 **207**（`NasDeckScreenKt`，以 `tools/lq_ship.py` 输出为准）。
 release 变体 **已能构建 + 已真机冒烟**（r893 八条 / r922 通知链），**出货口径仍是 debug**，换口径在「待拍板」第 4 条。
+⚠️ **真机上最后装过的是 r925 / 0.62.50**；r926 之后（739 / 740 / 741）只在模拟器与本机验过（S10e 现不可用）。
 
 ---
 
@@ -137,7 +139,7 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
 ① `values/strings*.xml` × `values-en` **文件成对**；② 同名文件**键集合相等**（失败信息点名具体键）；
 ③ 每键**`%` 占位符多重集相等**（`%1$s` 写成 `%s`、`%1$d` 丢了、位置调换都会红）；④ plurals / string-array 只比名字集合。
 纯 JVM（JDK DOM 直接读 XML，不依赖 Robolectric/Resources），res 目录找不到时 `assumeTrue` 跳过并打印试过的路径。
-**当前基线验证：绿**（1571 测试 / 0 失败）。
+**r889 当时的基线：绿**（1571 测试 / 0 失败；当前 1656）。
 **r890 补齐**：`TopBar.kt` 四条 `contentDescription` 已迁到新建的 `res/values/strings_a11y.xml` + `values-en/strings_a11y.xml`
 （`a11y_top_bar_albums` / `_duplicates` / `_recycle_bin` / `_settings`；中文值与原文逐字相同 ⇒ 中文环境零变化）。
 同时把 `docs/i18n-baseline.txt` 里 `TopBar.kt` 的基线 **6 → 2**（全仓 1809 → 1805），否则 `I18nBaselineTest` 会因"基线虚高"红。
@@ -189,11 +191,12 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
 `CardStack.kt` **1713 → 270 行**（`DeckSideLayers.kt` 127 / `SwipeableCardStackContent.kt` 1448）。
 门禁 **1652 / 0 / 8** + detekt 0 + lint 0；**S10e 未装 739**，真手指手感仍待真机。
 
-**下一刀只能做状态持有者重构**：剩下 1379 行是约 50 个 `remember` 状态 + 3 个 `detectDragGestures` 回调
-互相纠缠，纯搬移已经到头。要对 `CardStack` 做「纯文件搬移」（`CardStack.kt` → ~290 行）则零风险、不需要设备。
+**下一刀只剩状态持有者重构**：`SwipeableCardStackContent` 那 1448 行是约 50 个 `remember` 状态 + 3 个
+`detectDragGestures` 回调互相纠缠，纯文件搬移已经到头（`CardStack.kt` 已只剩 270 行入口 + `SwipeableParams`）。
+再拆必须动「谁持有拖拽状态」，会改手势时序 ⇒ **必须有设备**（模拟器 `tdashcam_phone` 也算）才能验。
 
-**实测行数（r922 重测，r926 只改了 CardStack）**：`MainActivity 2661` / `NasSyncViewModel 1819` / `DeckScreen 2432` /
-`AlbumViewScreen 1749` / `CategorizedAlbumsView 1741`（在 `ui/components/`，不在 `ui/screens/`）/
+**实测行数（r929 复核）**：`MainActivity 2685` / `NasSyncViewModel 1819` / `DeckScreen 2432` /
+`AlbumViewScreen 1751` / `CategorizedAlbumsView 1741`（在 `ui/components/`，不在 `ui/screens/`）/
 `SwipeableViewerOverlay 908`（r922 拆成 `SwipeableImagePage 572` / `RemoteViewerPage 330` /
 `ViewerViewChrome 303` / `ViewerContentLoaders`，见 `## r922`）。
 `CardStack.kt` **270（r927）** —— 只剩入口 + `SwipeableParams`；引擎本体在 `SwipeableCardStackContent.kt`
@@ -212,8 +215,30 @@ r912–r914 三轮抽走 **730 行**（-27%），r916 为把「三写」收成�
 不再读源码字符串）。**这段台账停在 r922 之前，是过期记录** —— 又撞了一次「派活前先 `git log` 核一遍」
 （见本文件 §「r909 Step 0 的两条」上方那条教训）。
 
-**`NasSyncViewModel` 当前 1819 行**（r922 之后未变）。再往下拆的候选：`scanAndPlanInternal` 那条扫描链、
-连接/配置一块；`cleanBacklog` 已不在名单里。
+**`NasSyncViewModel` 当前 1819 行**（r922 之后未变）。r929 把剩下两个候选逐项核过了（不是估的）：
+
+- **✅ 连接/配置块能拆（推荐下一刀）**：两段合计约 **90 行** —— `L1568–1578` 的 `urlFor` +
+  `L1648–1724` 的 `authHeader` / `isConnectionConfigured` / `saveConnection` / `ensureConnectionChecked` /
+  `testConnection`（夹在中间的 `runTailProbe` 不属这块，见下）。
+  只碰 **7 样**宿主状态（`preferences` / `connectionStatus` / `connectionJob` / `viewModelScope` / `ui()` /
+  `saveConnection` 里的 `proposed` 与 `activeRoot` 两项写回）⇒ 窄口与 `CleanBacklogHost`（8 项）同量级。
+  **真正的收益是补测试**：`testConnection` 现在**零单测**（`NasConnectionBannerPolicyTest` 只钉映射那一半），
+  搬出时把写死的 `WebDavNasClient` 换成注入的 `clientFactory`，就能用假 client 钉死三条分支
+  （配置缺失不报红 / 只有「填过一部分」才报错 / 探测抛异常落 `Failed`）。
+  **不能一起搬的**：`withClient`（`L1726`）—— 全 VM **6 处**直接调用，另加 4 个已抽出的子模块经
+  `runWithClient` 注入，是整条网络链的异常转 `Failed` 口。
+- **❌ 扫描链不能整条拆**：`scanAndPlanInternal`（`L869–965`）本身才 ~100 行，但连上 `autoScanIfNeeded` /
+  `autoScanForBacklogIfNeeded` / `updateAutoScanInterval`（`L785–852`）要读写**约 20 样**宿主状态
+  （`nasEnabled` / `scanJob` / `proposed` / `state` / `updateBacklog` / `lastPlanned` / `lastScanDirs` /
+  `lastProbe` / `connectionStatus` / `showingCachedBacklog` / `cacheSavedAtMillis` / `lastScanAtMillis` …），
+  其中 8 样是**扫描 / 执行 / 清理三条路共用的写回**。按这个口径搬，host 接口就是 VM 的镜像 ——
+  只是把耦合换个文件放，行数降了、可测性一点没涨。
+- **扫描链里有两小块值得单独摘**（比整条搬便宜得多）：
+  ① `recordScanReport`（`L968–1013`，~46 行）本质是**纯映射**（`state` + `proposed` + `quarantineCount` →
+  `NasScanReportRow`），抽成纯函数可直接单测「失败轮只留原因、一个数字都不采信 / 成功轮数字取自本轮」；
+  ② `runTailProbe`（`L1587–1646`，~60 行）依赖只有 `viewModelScope` / `urlFor` / `authHeader` /
+  `currentBacklog` / `tailProbe` 状态 / `ui()` 六样，是现成的窄口候选，而且它同样零单测。
+
 （r908 原始拆分方案的三条结论保留如下，供后续步骤参考。）
 
 1. **原来的"五桶"模型少了一整个桶**：**重复文件**（列表 / 组级隔离 / 内容校验 / 对齐抽查 / 尾部探针）
@@ -273,10 +298,11 @@ r912–r914 三轮抽走 **730 行**（-27%），r916 为把「三写」收成�
 - `NasReceiptPolicy`：`startsWith("已撤销")` 决定**回执类型**
 - `NasPreferences`：是 **NAS 服务端路径**，不是文案
 
-**当前分布**：`SettingsRowEnv 117`（搜索别名，待拍板）/ `VisionQueryMap 61` / `CardPlaceResolver 34` /
-`SystemTrashCheck 20` / `WidgetGuideBottomSheet 14`
+**r909 当时的分布**（此后迁的迁、锁的锁，见上）：`SettingsRowEnv 117` / `VisionQueryMap 61` /
+`CardPlaceResolver 34` / `SystemTrashCheck 20` / `WidgetGuideBottomSheet 14`
 
-**文档滞后**：TODO 这段还停在 r896 的 964 处，HANDOFF 停在 r903 的 403 处，**实际 392**。
+**数字口径**：本节正文里的 1027 / 964 / 392 都是 r896–r909 的当时值（当时确实如此，留档不改）；
+r921 起实际是 **325 处 / 40 文件**，r929 复核仍为 325 且全部锁定，`migratable=0`。
 
 ---
 
@@ -419,8 +445,8 @@ Camera 相册首格就是这张、相册页显示「8 张照片 · 3 个视频�
 | 自研桌面在 6/7 页**吃触摸**（r906 实测） | 桌面 52 个图标（5 页），第 3/4/5 页图标点不动：拖拽容器重排逻辑只给第 1/3/5 页绑了 touch，第 2/4 页是"重排网格"但仍吃触摸。**不是两清 App 的 bug**，是自研启动器的问题。记下来别混进本 App 的排查 |
 | ✅ **720dp 牌堆底部切换器 a11y 塌陷 —— r909 已修** | 现象：320dp 有 `[~1877-2178]` 的 `卡片/图库` 节点，**720dp 完全没有**，且整个页面无任何 `ModeToggle` 行。<br>**不是 dump 抖动**（连续两次都无）、**不是划走**（冷启固定坐标点击能切换）。<br>**根因指向 `DeckScreen.kt:1772`**：`AnimatedVisibility` 在舞台高度 ≤200dp（720dp 竖屏只剩 1–2dp）时直接 `return@Reaper4` **整条不 compose** —— 底部两枚胶囊的隐藏逻辑因此没有替代路径；与它配套的 `navigationBarsPadding()`（L2155）在底部把宿主高度扩出 0.15–0.4%，正好让空舞台吃到那 1–2dp，`AnimatedVisibility` 判定"有空间"。<br>**r909 修法（真因和最初判断不同）**：根因**不是** `AnimatedVisibility`——是 **a11y 根节点高度取 `appBounds` 高度、但位置从 0 起算，漏掉状态栏偏移**（实测 `mAppBounds [0,116][1080,2229]` vs a11y 根 `[0,0][1080,2113]`，差正好 116px；**系统「设置」也一样** ⇒ 是这台机器 edge-to-edge + 改 density 的 a11y 报数缺陷）。<br>修法：宽屏档把胶囊抬出被裁带（`max(24dp, 状态栏高 + 8dp)`），手机档恒 24dp。实测 720dp `卡片 [462,2081][499,2110]`、320dp 与改前逐字一致。<br>原记录：待验，不是事实 |
  320dp 有 `[60,2186][180,2222]`，720dp 没有。两套 `ModeToggle` 均为 `minimumInteractiveComponentSize + clickable`（≥80×80dp）。可能是 Grid 最后一行被裁、它在滚动区外或 dump 超时。**待验，不是事实**，没跑全量 uiautomator 快照 |
-| 无 instrumentation 测试 | `app/src/androidTest` 不存在 ⇒ 牌堆手势、删除端到端、NAS 鉴权**只能靠人眼**，这是"未验清单清不完"的根因 |
-| 静态护栏占比 28% | 264 个测试文件里 73 个读源码文本做 `contains`。r799/r857/r858 都栽过 ⇒ 新护栏优先钉"行为契约"（纯函数/状态机），文件级 `contains` 逐步换掉 |
+| instrumentation 测试只有一点 | `app/src/androidTest` **存在但很小**：2 个文件 / 5 条用例（r908 起能跑，r927 就是靠它在模拟器上验的牌堆手势）⇒ 删除端到端、NAS 鉴权仍然**只能靠人眼**，这才是"未验清单清不完"的根因。旧记录写「不存在」是 r908 之前的结论 |
+| 静态护栏占比 26% | 277 个测试文件里 73 个读源码文本做 `contains`（r929 复核：文件的涨了、73 个没涨）。r799/r857/r858 都栽过 ⇒ 新护栏优先钉"行为契约"（纯函数/状态机），文件级 `contains` 逐步换掉 |
 | ✅ 底部动作栏只有图标可点 —— **r896 复验：不成立，文字行可点** | 备机 Galaxy S10e / 320dp / 711，Camera 图集长按进多选（已选 1 项），底栏四动作 `复制到图集 / 移动到图集 / 分享 / 删除`。<br>① `uiautomator dump` 记的是 clickable 容器 `[783,1967][1026,2113]`、标签文本节点 `[870,2103][940,2113]`（**被裁到 2113**，看着像标签在热区外）；<br>② 但实测**先点「取消」确认框回到无框状态**（截图核对），再**只点文字行 (894,2148)** —— 距 clickable 下缘 **35px**、压在「删除」字上 —— **弹出「删除图片」确认框**。<br>⇒ 视觉框与真实热区不一致是 uiautomator 裁剪报告造成的误判，**不是 App 缺陷**。旧记录里"点两次都没反应"当轮 adb 掉线取不到 bounds，属误记。**无需修复** |
 | ✅ **不可恢复链路已验（r908）** | 造测试图 → 彻底删除 → `content query` 查 `is_trashed` **确实变 1**（原记录"两次都只关了框"是因为查询条件没对上，不是 App 没删）。<br>⚠️ **但「相册删除」那条路径是纯记账软删，`is_trashed` 仍是 0 —— 那是设计，不是缺陷**：照片留在系统里，回执台账 `photo_deleted` 记一笔。两条路径语义不同，别混。<br>⚠️ **备份时踩的坑**：`content query` 用 `sendOutput` 重定向会被 `content` CLI 覆写成 `java.io.FileNotFoundException`，**要用 `adb exec-out content query …` 直接吃 stdout**。原记录：已验文案、未验 `is_trashed` |
  已验：相册删除的"可还原"确认框、回收站多选 还原/彻底删除、彻底删除的"进系统最近删除 / 30 天 / 还需再删一次"文案。**未验**：点确认后 `is_trashed` 是否真的变 1（两次都只关了框）。补测法：`screencap` 造自己的测试图 → 删除 → 回收站彻底删除 → `content query … is_trashed` 复核，中途别插入别的 adb 会话（并行工具会把 server 拉走） |
