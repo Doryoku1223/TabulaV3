@@ -54,7 +54,10 @@ class LocalImageRepository(private val context: Context) {
         MediaStore.Images.Media.WIDTH,
         MediaStore.Images.Media.HEIGHT,
         MediaStore.Images.Media.BUCKET_DISPLAY_NAME,
-        MediaStore.Images.Media.ORIENTATION
+        MediaStore.Images.Media.ORIENTATION,
+        // 图集名在 BUCKET_DISPLAY_NAME 为 NULL 时要退回路径末段（BucketMedia.bucketNameOf），
+        // 所以基础投影必须带路径，缺了它这条规则在 queryImages 出来的条目上就失效。
+        MediaStore.Images.Media.RELATIVE_PATH
     )
 
     /**
@@ -219,9 +222,19 @@ class LocalImageRepository(private val context: Context) {
     ): List<ImageFile> = withContext(Dispatchers.IO) {
         val selection = "${MediaStore.MediaColumns.BUCKET_DISPLAY_NAME} = ?"
         val args = arrayOf(bucketName)
+        val photos = queryImages(selection = selection, selectionArgs = args, sortOrder = sortOrder)
+        val videos = queryVideos(selection = selection, selectionArgs = args, sortOrder = sortOrder)
+        // `= ?` 匹配不到 BUCKET_DISPLAY_NAME 为 NULL 的行，可它们的 RELATIVE_PATH 就在某个相册里。
+        // 这类行很少（根目录探针、旧库遗留），单捞 NULL 那一小撮、按同一条规则过滤后并进来，
+        // 让瓦片上的「N 张」和这里点进去的条目数永远是同一个数。
+        val orphanSelection = "${MediaStore.MediaColumns.BUCKET_DISPLAY_NAME} IS NULL"
+        val orphanPhotos = queryImages(selection = orphanSelection, selectionArgs = null, sortOrder = sortOrder)
+            .filter { BucketMedia.bucketNameOf(it.bucketDisplayName, it.relativePath) == bucketName }
+        val orphanVideos = queryVideos(selection = orphanSelection, selectionArgs = null, sortOrder = sortOrder)
+            .filter { BucketMedia.bucketNameOf(it.bucketDisplayName, it.relativePath) == bucketName }
         BucketMedia.mergeOrdered(
-            photos = queryImages(selection = selection, selectionArgs = args, sortOrder = sortOrder),
-            videos = queryVideos(selection = selection, selectionArgs = args, sortOrder = sortOrder),
+            photos = photos + orphanPhotos,
+            videos = videos + orphanVideos,
             order = sortOrder
         )
     }
@@ -433,9 +446,11 @@ class LocalImageRepository(private val context: Context) {
             val pathColumn = cursor.getColumnIndex(MediaStore.Images.Media.RELATIVE_PATH)
 
             while (cursor.moveToNext()) {
-                val bucketName = cursor.getString(bucketColumn) ?: continue
-                val imageId = cursor.getLong(idColumn)
                 val relativePath = if (pathColumn >= 0) cursor.getString(pathColumn) else null
+                // 与视频补张数同一条规则：NULL 退回 RELATIVE_PATH 末段，根目录仍算「不属于任何图集」。
+                val bucketName = BucketMedia.bucketNameOf(cursor.getString(bucketColumn), relativePath)
+                    ?: continue
+                val imageId = cursor.getLong(idColumn)
 
                 val existing = bucketMap[bucketName]
                 if (existing != null) {
@@ -450,19 +465,9 @@ class LocalImageRepository(private val context: Context) {
         // 会因此冒成图集，而首屏那条路径（loadAllData）又不这么做 —— 同一个列表两套规则，
         // 数字随「刚做过什么操作」变。现在两条路径共用 BucketMedia.withVideoCounts 这一条规则：
         // 只给已经在列表里的图集补张数，封面仍是照片（视频封面要解首帧，瓦片层自己处理）。
-        val videoBucketNames = mutableListOf<String>()
-        contentResolver.query(
-            MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-            arrayOf(MediaStore.Video.Media.BUCKET_DISPLAY_NAME),
-            null,
-            null,
-            null
-        )?.use { cursor ->
-            val bucketColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.BUCKET_DISPLAY_NAME)
-            while (cursor.moveToNext()) {
-                cursor.getString(bucketColumn)?.let { videoBucketNames.add(it) }
-            }
-        }
+        // 这里原来手写一遍「只读名字 + 丢掉 NULL」，首屏（MainActivity）另写一遍 —— 两个补数
+        // 调用点各错各的。现在两边都走 queryVideos + BucketMedia.bucketNamesOf 这一条解析规则。
+        val videoBucketNames = BucketMedia.bucketNamesOf(queryVideos())
 
         BucketMedia.withVideoCounts(
             bucketMap.map { (name, data) ->
@@ -503,6 +508,7 @@ class LocalImageRepository(private val context: Context) {
             val heightColumn = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.HEIGHT)
             val bucketColumn = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
             val orientationColumn = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.ORIENTATION)
+            val relativePathColumn = cursor.getColumnIndex(MediaStore.Images.Media.RELATIVE_PATH)
 
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idColumn)
@@ -521,7 +527,8 @@ class LocalImageRepository(private val context: Context) {
                         width = cursor.getInt(widthColumn),
                         height = cursor.getInt(heightColumn),
                         bucketDisplayName = cursor.getString(bucketColumn),
-                        orientation = cursor.getInt(orientationColumn)
+                        orientation = cursor.getInt(orientationColumn),
+                        relativePath = if (relativePathColumn >= 0) cursor.getString(relativePathColumn) ?: "" else ""
                     )
                 )
             }
@@ -571,6 +578,7 @@ class LocalImageRepository(private val context: Context) {
             val heightColumn = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.HEIGHT)
             val bucketColumn = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
             val orientationColumn = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.ORIENTATION)
+            val relativePathColumn = cursor.getColumnIndex(MediaStore.Images.Media.RELATIVE_PATH)
 
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idColumn)
@@ -589,7 +597,8 @@ class LocalImageRepository(private val context: Context) {
                         width = cursor.getInt(widthColumn),
                         height = cursor.getInt(heightColumn),
                         bucketDisplayName = cursor.getString(bucketColumn),
-                        orientation = cursor.getInt(orientationColumn)
+                        orientation = cursor.getInt(orientationColumn),
+                        relativePath = if (relativePathColumn >= 0) cursor.getString(relativePathColumn) ?: "" else ""
                     )
                 )
             }
@@ -691,12 +700,14 @@ class LocalImageRepository(private val context: Context) {
                 }
 
                 // 构建 bucket 信息（已按 date desc 排序，首个 ID 即为封面）
-                if (bucketDisplayName != null) {
-                    val existing = bucketMap[bucketDisplayName]
+                // 图集名与视频补张数同一条规则：NULL 退回 RELATIVE_PATH 末段，根目录仍不计。
+                val bucketKey = BucketMedia.bucketNameOf(bucketDisplayName, relativePath)
+                if (bucketKey != null) {
+                    val existing = bucketMap[bucketKey]
                     if (existing != null) {
                         existing.first.add(id)
                     } else {
-                        bucketMap[bucketDisplayName] = Pair(
+                        bucketMap[bucketKey] = Pair(
                             mutableListOf(id),
                             relativePath.trimEnd('/')
                         )

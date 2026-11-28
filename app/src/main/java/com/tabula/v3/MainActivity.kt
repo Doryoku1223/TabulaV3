@@ -928,9 +928,11 @@ fun TabulaApp(
             // 瓦片上的「N 张」必须和点进去的条目数同源：视频补进池子的同时把张数一起补上，
             // 否则外面写 2 张、点进去 4 个。首屏不等这一段（照片先到先整理），
             // 张数在视频落地那一刻对齐一次。
+            // 图集名走 BucketMedia.bucketNamesOf 这一条解析规则（NULL 退回路径末段），
+            // 与仓库侧 getAllBucketsWithInfo 同源 —— 以前两处各写一遍 map/filterNotNull。
             val bucketsWithVideos = com.tabula.v3.data.repository.BucketMedia.withVideoCounts(
                 loadResult.systemBuckets,
-                videos.map { it.bucketDisplayName }
+                com.tabula.v3.data.repository.BucketMedia.bucketNamesOf(videos)
             )
             systemBuckets = bucketsWithVideos
             albumManager.refreshAlbumsFromSystem(bucketsWithVideos)

@@ -14,6 +14,25 @@ import com.tabula.v3.data.repository.LocalImageRepository.SystemBucket
 internal object BucketMedia {
 
     /**
+     * 一条媒体算哪个图集：优先 `BUCKET_DISPLAY_NAME`，为 NULL/空白时退回 `RELATIVE_PATH` 末段。
+     *
+     * 以前两个补张数的调用点各自 `filterNotNull()` 把 NULL 行丢掉：同一个视频在瓦片计数里消失、
+     * 在相册页里也翻不到，可它的路径明明就在那个相册文件夹里。根目录（`/`）的行仍然给 null ——
+     * 它不属于任何图集，「纯视频文件夹不冒成图集」这条规则照旧。
+     */
+    fun bucketNameOf(displayName: String?, relativePath: String?): String? {
+        displayName?.takeIf { it.isNotBlank() }?.let { return it }
+        return relativePath
+            ?.trim('/')
+            ?.substringAfterLast('/')
+            ?.takeIf { it.isNotBlank() }
+    }
+
+    /** 条目 → 图集名。补张数的两个调用点都走它，别再各自 `map { it.bucketDisplayName }`。 */
+    fun bucketNamesOf(items: List<ImageFile>): List<String?> =
+        items.map { bucketNameOf(it.bucketDisplayName, it.relativePath) }
+
+    /**
      * 视频补进**已经在图集列表里**的文件夹的张数。
      *
      * 刻意不新建条目：纯视频的文件夹（Download、Movies 这类）不会因为补计数就冒成图集，

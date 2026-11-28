@@ -4,6 +4,7 @@ import android.net.Uri
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.data.repository.LocalImageRepository.SortOrder
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,7 +20,15 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class BucketMediaTest {
 
-    private fun media(id: Long, video: Boolean, name: String, at: Long, bytes: Long = 1000L) = ImageFile(
+    private fun media(
+        id: Long,
+        video: Boolean,
+        name: String,
+        at: Long,
+        bytes: Long = 1000L,
+        bucket: String? = "Camera",
+        path: String = "DCIM/Camera/"
+    ) = ImageFile(
         id = id,
         uri = Uri.parse(
             if (video) "content://media/external/video/media/$id"
@@ -30,8 +39,9 @@ class BucketMediaTest {
         size = bytes,
         width = 1920,
         height = 1080,
-        bucketDisplayName = if (video) "Camera" else "Camera",
-        isVideo = video
+        bucketDisplayName = bucket,
+        isVideo = video,
+        relativePath = path
     )
 
     private fun bucket(name: String, count: Int, cover: Long?) =
@@ -67,6 +77,41 @@ class BucketMediaTest {
     fun noVideosLeavesTheListUntouched() {
         val buckets = listOf(bucket("Camera", 1, 7L))
         assertTrue(BucketMedia.withVideoCounts(buckets, emptyList()) === buckets)
+    }
+
+    // ===== 图集名解析（bucket_display_name 为 NULL） =====
+
+    /**
+     * `BUCKET_DISPLAY_NAME` 为 NULL 而路径在某个相册文件夹里：名字退回路径末段。
+     * 以前两个补张数的地方各自 `filterNotNull()` 把这类行丢掉 —— 瓦片少一张、点进去也没有。
+     */
+    @Test
+    fun nullBucketFallsBackToTheFolderName() {
+        assertEquals("Camera", BucketMedia.bucketNameOf(null, "DCIM/Camera/"))
+        assertEquals("Camera", BucketMedia.bucketNameOf(null, "DCIM/Camera"))
+        assertEquals("Camera", BucketMedia.bucketNameOf("   ", "DCIM/Camera/"))
+        assertEquals("Camera", BucketMedia.bucketNameOf("Camera", "/"))
+    }
+
+    /** 根目录没有图集可言：仍给 null，探针文件不能凭空冒出一个相册。 */
+    @Test
+    fun rootPathWithNullBucketStaysUnassigned() {
+        assertNull(BucketMedia.bucketNameOf(null, "/"))
+        assertNull(BucketMedia.bucketNameOf(null, ""))
+        assertNull(BucketMedia.bucketNameOf(null, null))
+    }
+
+    /** 补张数必须用同一条解析规则，否则「瓦片 N 张」和「点进去张」又各数各的。 */
+    @Test
+    fun nullBucketVideosStillCountIntoTheirFolder() {
+        val buckets = listOf(bucket("Camera", 29, 7L), bucket("Download", 1, 9L))
+        val videos = listOf(
+            media(1, true, "a.mp4", 10L),
+            media(2, true, "b.mp4", 11L, bucket = null, path = "Download/")
+        )
+        val merged = BucketMedia.withVideoCounts(buckets, BucketMedia.bucketNamesOf(videos))
+        assertEquals(30, merged.first { it.name == "Camera" }.imageCount)
+        assertEquals(2, merged.first { it.name == "Download" }.imageCount)
     }
 
     // ===== 并列 =====

@@ -7,13 +7,20 @@
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准。**代码基线 = r927**（r926 停在 WIP 分支的侧位卡片那一刀已在 r927 合并并删分支），
-  版本 **739 / 0.62.51-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包**：`两清-r927-CardStack拆文件-0.62.51.apk`（134,899,628 B，md5 `5c7fa4b9161693c8fa1ee16afb3b932a`，debug）。
+- **HEAD** 以 `git log -1` 为准。**代码基线 = r928**（r927 的 CardStack 拆文件 + r928 的视频图集名统一），
+  版本 **740 / 0.62.52-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包**：`两清-r928-视频NULL图集名统一-0.62.52.apk`（134,899,628 B，md5 `190fd81fc73f4a88b48bec83c49ea6db`，debug）。
   出货口径**仍是 debug**（`lq_ship.py:27` 未改，release 换口径在 `docs/TODO.md`「待拍板」第 4 条）。
   ⚠️ 上一版 `两清-r925-…-0.62.50.apk` 才是 S10e 上装过的那一个；**739 只在本机模拟器装过**（见 `## r927`）。
-- **GATE** = `testDebugUnitTest` **1652 / 0 失败 / 8 skipped**（r927 全量）+ detekt **0** + lint **0 Error**。
+- **GATE** = `testDebugUnitTest` **1655 / 0 失败 / 8 skipped**（r928 全量，+3 条新的图集名解析守卫）+ detekt **0** + lint **0 Error**。
   ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
+- ✅ **r928 补齐了 r927 没覆盖的两块（模拟器口径）**：720dp 档牌堆（左滑换卡、点卡进大图 `2/15`）、
+  大字号 `font_scale 1.5` 档（左滑、上滑删除 + 回执）、**手机独有牌堆下滑归类**
+  （mid-drag 拍到图集条 `+ New album / Camera / Download / …`，松手出「Added to Camera ＋ Undo」回执）。
+  走通它需要先配 mock NAS：匹配率闸门 ≥~90% 才不放行（`docs/HANDOFF.md` 里旧说的 44%→90% 就是这个数），
+  做法与踩坑记在 `## r928`。
+- ⚠️ **大字号 1.5 档发现一处真实排版缺陷（未修，待拍板）**：牌堆底部 `Cards / Albums` 切换器的
+  `Albums` 折成两行、指示胶囊压字。不是这轮引入的，但确实是大字号档的第一眼问题。
 - ⚠️ **真机仍不可用**（2026-11-28 10:3x 起 S10e 无线调试掉线，`adb devices` 为空、mDNS 无广播）。
   **r927 改用模拟器 `tdashcam_phone` 做手势回归**（模拟器可用、真机不可用时的替代口径），
   并按 `docs/DECK-GESTURE-ZONES.md` 五段锚点逐条走了 `adb input swipe/tap`，证据在 `.shots/r927_*.png`。
@@ -160,6 +167,68 @@
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列）→ 最近三轮记账（r912–r914）→ r896 及更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r928（2026-11-28 06:2x）—— 720dp/大字号牌堆回归 + 手机独有下滑归类 + 视频图集名统一（出货 740）
+
+### 一、720dp 档牌堆（`wm density 240` ⇒ 720dp 宽）
+
+- 左滑换卡：卡片元数据 60.15 KB → 63.06 KB，侧位卡（r926 `DeckSideLayers`）跟着换色。
+- 点卡进大图：页码 `2 / 15`；顶栏、页码条与状态栏不重叠；底部信息条 `63.06 KB · JPEG` 完整。
+- 证据：`.shots/r928_01_720dp_home.png` … `r928_04_720dp_viewer.png`。
+
+### 二、大字号档（`settings put system font_scale 1.5`）
+
+- 左滑换卡正常（63.13 KB、`14 left to sort`）；上滑删除 + 回执`Moved to Recycle Bin / Undo` 显示完整
+  （回执盖住底部切换器 3 秒，属覆盖层）。
+- ⚠️ **缺陷（未修）**：牌堆底部 `Cards / Albums` 切换器在大字号下 `Albums` 折成两行，指示胶囊压字。
+  不是本轮引入，但属共享组件的观感改动 ⇒ 按「先列清单、不擅自改」挂起。证据 `.shots/r928_05..07_font150_*.png`。
+
+### 三、手机独有牌堆下滑归类（第一次真的在设备上跑通）
+
+r765 之后一直没验，是因为它要 NAS 侧有**对齐数据**：匹配率闸门不过就直接 circuit-break（`Phone only 0 items`）。做法：
+
+1. `node tools/mock-nas/disk_server.mjs .lq-mock-nas 8645` —— **root 要给 `.lq-mock-nas`，不是 `.../lqshare`**：
+   App 的 share name 会拼进请求路径，root 给错就是 `404 /lqshare`（`Check again` 直接报 404）。
+2. App 内：设置 → NAS Sync → 开 → Connection：`http://10.0.2.2:8645` / `lqtest` / `lqtest` / share name `lqshare`，
+   Photo backup relative path `Backup/Albums`。**share name 必填**（空着报 “Address, account, password and share name are not all filled in”）。
+3. **收窄同步范围到 `DCIM/Camera`**：默认「全部 20 个文件夹」里有 TeslaCam 的一万多张，匹配率算出来 0%。
+4. 把模拟器 Camera 的照片按**同名同字节**灌进 mock（`adb pull`），再故意删几张造出「手机独有」。
+
+结果：`Phone 34 / NAS 79 / aligned 32`、`Match rate 94%` ⇒ 闸门放开，`Phone only 2 items`。下滑（**mid-drag 截图是关键**）：
+图集条 `+ New album｜Camera ✓｜Download｜SummerV…` 真的画出来了；松手落在 Camera 上 → 回执「Added to Camera ＋ Undo」；
+随后系统弹「Detected 2 photos already copied to an album」⇒ **文件真的复制进了图集**，不只是回执。
+
+- ⚠️ **没验到**：下滑落到**非同名**图集（如 Camera 的图落到 Download）后，目标相册里是否真多出这一张 ——
+  这次落点就是它原本所在的 Camera，位移不可观测。下次要验请挑一张往 Download 上滑。
+- ⚠️ 指尖直接拉到屏幕下方（越过图集条）松手时，卡片是被**「保留」跳过**的（2→1、无回执），不回弹也不归类 ——
+  「落到目标外」的既有语义，记一笔免得下次误判。证据 `.shots/r928_41..44`。
+- 手势方法：`adb shell input swipe` 打不开「按住不放」的中间态，要看图集条得用
+  `(adb shell input swipe ... 4000 &)` 后台跑一条 4s 的慢滑，再 `screencap` 抓中途帧。
+
+### 四、视频 bucket 为 NULL 时瓦片计数丢数 —— 收成一条规则
+
+- 病根：`withVideoCounts` 的两个调用点各写一遍「取名字 + `filterNotNull()`」，`BUCKET_DISPLAY_NAME` 为 NULL 的行
+  在瓦片计数里被丢掉；相册页 `getMediaByBucket` 走 SQL 等值也匹配不到 ⇒ 这个视频两边都看不见。
+- 改法：`BucketMedia.bucketNameOf(displayName, relativePath)` 一条纯函数 —— 名字优先，NULL/空白时退回
+  `RELATIVE_PATH` 末段，根目录（`/`）仍给 null（「纯视频文件夹不冒成图集」不变）；`bucketNamesOf(items)` 给条目用。
+  - `getAllBucketsWithInfo` 不再手写游标循环 ⇒ `bucketNamesOf(queryVideos())`；`MainActivity` 首屏 ⇒ `bucketNamesOf(videos)`。
+  - `loadAllData` 的图集分组走同一函数（照片 NULL bucket 同样退回路径）。
+  - `getMediaByBucket` 补一次 `BUCKET_DISPLAY_NAME IS NULL` 的小查询，按同一函数过滤后并进来 ——
+    否则瓦片数对了、点进去还是少一张（r193 那个病的同一形状）。
+  - `queryImages` / `queryImagesWithBundle` 的投影补上 `RELATIVE_PATH`（缺这列，规则在那些条目上就失效）。
+- **验证边界（如实）**：API 36 的 MediaStore 会重算 `BUCKET_DISPLAY_NAME`，`content update` 改不成 NULL，
+  所以「NULL + 非根路径」这条分支在模拟器上造不出来，只由 3 条新单测覆盖；真机自然出现的 NULL 行都是根目录探针
+  （模拟器现存 3 条 `rec180.mp4` 这类），它们的表现**必须**是「不计数、不冒相册」，设备上确认无变化。
+- 模拟器侧影响：`Camera 34 / Download 15` 与改前逐字一致（视频都在纯视频的 TeslaCam 文件夹里，本来就不计数）。
+
+### 五、门禁与出货
+
+- GATE：**1655 / 0 / 8** + detekt **0** + lint **0 Error**（`--rerun-tasks`，7m02s，`.shots/gate928.log`）
+- 出货：`两清-r928-视频NULL图集名统一-0.62.52.apk`，134,899,628 B，md5 `190fd81fc73f4a88b48bec83c49ea6db`，
+  版本 740 / 0.62.52-liangqing，dex 19 个、最高 207（`NasDeckScreenKt`），`PASS (<255)`
+- 真机仍不可用 ⇒ 本轮全部是**模拟器 `tdashcam_phone` 口径**。
+- 模拟器现状：NAS 已配置成指向本机 mock（`10.0.2.2:8645`，mock 已停 ⇒ 会报连接失败，属预期）；
+  `wm density` / `font_scale` 已复原；`.lq-mock-nas` 里多了一批从模拟器拉过去的同图（该目录 gitignore，不影响仓库）。
 
 ## r912（2026-11-27 18:1x）—— Step 1 抽类 + i18n 第二批 + 并发补丁（出货 728）
 
