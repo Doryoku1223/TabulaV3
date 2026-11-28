@@ -1,0 +1,7 @@
+# a11y 基线（r929 起）：每个文件里硬编码的 contentDescription 字面量，**只减不增**。
+# 口径：contentDescription = "字面量"，任何语种都算（contentDescription = null 不算）。
+# 生成：python tools/lq_i18n_baseline.py --write
+# 品牌名这类两语同形的例外才允许留在基线里；新代码请用 stringResource 或 null。
+
+com/tabula/v3/ui/screens/AboutScreen.kt 1
+com/tabula/v3/ui/screens/AlbumViewScreen.kt 1

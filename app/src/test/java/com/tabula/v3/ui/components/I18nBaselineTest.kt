@@ -17,11 +17,18 @@ import org.junit.Test
  * 让闸保持精确（否则改回中文也不会被发现）。
  *
  * 口径与脚本一致：只统计**字符串字面量**里的 CJK 字符（注释里的中文不算 —— 注释该写中文就写）。
+ *
+ * r929 补第二条闸：**硬编码的 `contentDescription` 字面量**（任何语种）单独计数，基线
+ * `docs/i18n-baseline-a11y.txt`、同样只减不增。为什么必须单列 —— CJK 口径看不见
+ * `contentDescription = "GitHub"` 这类纯英文 a11y 文案，而那正是「读屏没得读」的那一类。
  */
 class I18nBaselineTest {
 
     /** 与本测试同源的正则：抓含 CJK 的字符串字面量。 */
     private val cjkLiteral = Regex("\"([^\"\\\\\\n]*[\\u4e00-\\u9fff][^\"\\\\\\n]*)\"")
+
+    /** r929：抓 `contentDescription = "字面量"`（任何语种；空串由过滤排除）。 */
+    private val a11yLiteral = Regex("contentDescription\\s*=\\s*\"([^\"\\\\\\n]+)\"")
 
 
     /**
@@ -71,10 +78,10 @@ class I18nBaselineTest {
         candidates.map { File(it) }.firstOrNull { it.isDirectory }
             ?: throw AssertionError("找不到目录 ${candidates.toList()}，测试需在 app 模块目录下运行")
 
-    private fun loadBaseline(): Map<String, Int> {
-        val f = listOf(File("../docs/i18n-baseline.txt"), File("docs/i18n-baseline.txt"))
+    private fun loadBaseline(fileName: String = "i18n-baseline.txt"): Map<String, Int> {
+        val f = listOf(File("../docs/$fileName"), File("docs/$fileName"))
             .firstOrNull { it.isFile }
-            ?: throw AssertionError("找不到 docs/i18n-baseline.txt（基线文件被删了？）")
+            ?: throw AssertionError("找不到 docs/$fileName（基线文件被删了？）")
         return f.readLines()
             .map { it.trim() }
             .filter { it.isNotEmpty() && !it.startsWith("#") }
@@ -115,6 +122,54 @@ class I18nBaselineTest {
         assertTrue("扫描到的源文件太少（$scanned），目录定位可能错了", scanned > 100)
         assertTrue(
             "i18n 基线被突破：\n" + problems.joinToString("\n"),
+            problems.isEmpty()
+        )
+    }
+
+    /**
+     * r929：硬编码 `contentDescription` 的闸。
+     *
+     * 为什么不能靠上面那条：`literals` 只认 CJK，`contentDescription = "GitHub"` 一处都数不到，
+     * 而英文环境 / 中文环境的读屏都靠它。所以任何语种的 contentDescription 字面量都算一处，
+     * 基线只减不增；要写 a11y 文案请走 `stringResource(...)`，装饰图写 `null`。
+     */
+    @Test
+    fun `no file may exceed its a11y contentDescription baseline`() {
+        val main = root("src/main/java", "app/src/main/java")
+        val baseline = loadBaseline("i18n-baseline-a11y.txt")
+
+        val problems = mutableListOf<String>()
+        val scannedFiles = mutableSetOf<String>()
+        var total = 0
+        main.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .forEach { file ->
+                val count = a11yLiteral.findAll(stripComments(file.readText()))
+                    .count { it.groupValues[1].isNotBlank() }
+                if (count == 0) return@forEach
+                total += count
+                val rel = file.relativeTo(main).path.replace("\\", "/")
+                scannedFiles += rel
+                val allowed = baseline[rel]
+                when {
+                    allowed == null ->
+                        problems += "新增 $count 处硬编码 contentDescription：$rel —— " +
+                            "改成 stringResource(...) 或 null（确属品牌名再用 --write --file 入基线）"
+                    count > allowed ->
+                        problems += "$rel 的硬编码 contentDescription 从 $allowed 涨到 $count —— 只减不增"
+                    count < allowed ->
+                        problems += "$rel 已降到 $count（基线还记 $allowed）—— 请运行 " +
+                            "tools/lq_i18n_baseline.py --write --file $rel 让闸保持精确"
+                }
+            }
+        baseline.keys.filter { it !in scannedFiles }.forEach { rel ->
+            problems += "$rel 在 a11y 基线里，但实际已经没有硬编码 contentDescription（--write 删行）"
+        }
+
+        assertTrue("a11y 基线为空，护栏会失去意义", baseline.isNotEmpty())
+        assertTrue("a11y 口径扫描到的处数太少（$total），正则可能与脚本不同源", total > 0)
+        assertTrue(
+            "a11y 基线被突破：\n" + problems.joinToString("\n"),
             problems.isEmpty()
         )
     }

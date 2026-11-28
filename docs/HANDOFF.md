@@ -7,18 +7,27 @@
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准。**代码基线 = r928**（r927 的 CardStack 拆文件 + r928 的视频图集名统一），
-  版本 **740 / 0.62.52-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包**：`两清-r928-视频NULL图集名统一-0.62.52.apk`（134,899,628 B，md5 `190fd81fc73f4a88b48bec83c49ea6db`，debug）。
+- **HEAD** 以 `git log -1` 为准。**代码基线 = r929**（r927 拆文件 + r928 视频图集名统一 + r929 a11y 基线口径），
+  版本 **741 / 0.62.53-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包**：`两清-r929-a11y基线口径-0.62.53.apk`（134,899,628 B，md5 `6dd0132453f3ba32abcfaa4a6e9b1b0e`，debug）。
+  r929 只改测试/工具/文档 ⇒ 包体积与 r928 逐字节相同，dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。
   出货口径**仍是 debug**（`lq_ship.py:27` 未改，release 换口径在 `docs/TODO.md`「待拍板」第 4 条）。
   ⚠️ 上一版 `两清-r925-…-0.62.50.apk` 才是 S10e 上装过的那一个；**739 只在本机模拟器装过**（见 `## r927`）。
-- **GATE** = `testDebugUnitTest` **1655 / 0 失败 / 8 skipped**（r928 全量，+3 条新的图集名解析守卫）+ detekt **0** + lint **0 Error**。
+- **GATE** = `testDebugUnitTest` **1656 / 0 失败 / 8 skipped**（r929 全量，+1 条 a11y contentDescription 闸）+ detekt **0** + lint **0 Error**（236 warning，与基线同）。
   ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
 - ✅ **r928 补齐了 r927 没覆盖的两块（模拟器口径）**：720dp 档牌堆（左滑换卡、点卡进大图 `2/15`）、
   大字号 `font_scale 1.5` 档（左滑、上滑删除 + 回执）、**手机独有牌堆下滑归类**
   （mid-drag 拍到图集条 `+ New album / Camera / Download / …`，松手出「Added to Camera ＋ Undo」回执）。
   走通它需要先配 mock NAS：匹配率闸门 ≥~90% 才不放行（`docs/HANDOFF.md` 里旧说的 44%→90% 就是这个数），
   做法与踩坑记在 `## r928`。
+- ✅ **r929 先核后动，纠正了一处过期台账**：`cleanBacklog` 全家（`cancelClean`/`retryClean`/`applyPartialClean`）
+  **r922 就已经下沉完**（`NasCleanBacklogActions.kt` 398 行，VM 只剩 5 行同名转调），
+  `NasCleanCancelStateTest` 也早已改成行为断言（假宿主 + 假记账，不再读源码字符串）。TODO 里「还剩 221 行、
+  被测试钉函数体」是停在 r922 之前的记录。**本轮真正落地的只有第二件事**：`contentDescription` 独立基线口径。
+- ✅ **r929 新口径**：`tools/lq_i18n_baseline.py` 多输出 `a11y=`，`I18nBaselineTest` 多一条同名闸，
+  基线文件 `docs/i18n-baseline-a11y.txt`（存量 2 处，都是品牌名 `GitHub` / `TaTa`）。
+  口径 = **任何语种**的 `contentDescription = "字面量"`（`null` 与变量不算）—— 补的正是
+  「CJK 口径看不见纯英文 a11y 文案」那个洞。
 - ⚠️ **大字号 1.5 档发现一处真实排版缺陷（未修，待拍板）**：牌堆底部 `Cards / Albums` 切换器的
   `Albums` 折成两行、指示胶囊压字。不是这轮引入的，但确实是大字号档的第一眼问题。
 - ⚠️ **真机仍不可用**（2026-11-28 10:3x 起 S10e 无线调试掉线，`adb devices` 为空、mDNS 无广播）。
@@ -167,6 +176,49 @@
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列）→ 最近三轮记账（r912–r914）→ r896 及更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r929（2026-11-28 15:1x）—— a11y contentDescription 进基线口径（出货 741）
+
+### 一、先核后动：`cleanBacklog` 那半边不用做
+
+用户这轮点名「把 `cleanBacklog` 全家下沉成独立类、先解 `NasCleanCancelStateTest` 对函数体的耦合」。
+`git log -- NasCleanBacklogActions.kt` 一查：**r922（`32f7a392`）就做完了**。
+
+- `NasCleanBacklogActions.kt` 398 行，含 `cleanBacklog` / `cancelClean` / `retryClean` / `applyPartialClean`；
+- `NasSyncViewModel` 1819 行，那一段只剩 5 个同名转调（`fun cleanBacklog() = cleanActions.cleanBacklog(...)`）；
+- `NasCleanCancelStateTest` 同一轮已改成**行为断言**：直接构造 `NasCleanBacklogActions` + `FakeHost` / `FakeBookkeeping`，
+  走真实取消分支（`NonCancellable` + `applyPartialClean` + 终态落点），**不再有 `funBodyOf` 那种读源码的护栏**。
+
+⇒ **没重复搬一遍**（搬了就是把 398 行再挪个位置，零收益）。只把 `docs/TODO.md` P1-7 里那段过期记录划掉并写明现状。
+这是本仓第二次撞「TODO 过期」：上次是 r910 已修的三写，r916 照文档白查一轮 —— **派活前先 `git log` 核。**
+
+### 二、`contentDescription` 纳入 i18n 基线（本轮唯一代码/工具改动）
+
+**洞在哪**：`literals` 口径只认 CJK，于是
+`contentDescription = "GitHub"` 这种**纯英文 a11y 文案一处都数不到** —— 而它正是「读屏没得读」的那一类。
+
+改法（三处，口径必须逐字同源）：
+
+| 文件 | 改了什么 |
+|---|---|
+| `tools/lq_i18n_baseline.py` | 新增 `A11Y_LITERAL` 扫描（`contentDescription\s*=\s*"字面量"`，空串不算）+ `a11y=` 输出 + 漂移检测 + `--write` 同时写两份基线 |
+| `app/src/test/java/com/tabula/v3/ui/components/I18nBaselineTest.kt` | 新增闸 `no file may exceed its a11y contentDescription baseline`；`loadBaseline(fileName)` 参数化 |
+| `docs/i18n-baseline-a11y.txt` | 新基线文件，存量 **2 处**：`AboutScreen.kt` 的 `"GitHub"`、`AlbumViewScreen.kt` 的 `"TaTa"`，都是两语同形的品牌名 |
+
+- 统计口径：**任何语种**的字面量；`contentDescription = null`（装饰图）与 `contentDescription = variable`
+  （值来自资源/状态，源头另有基线）都不算。
+- 闸是「只减不增」：新增文件只要写一句硬编码 contentDescription 就红；基线里登记了但实际归零也会红（逼着删行保持精确）。
+- `migratable` 不变（仍 **0**）、`literals=325 / locked=325` 不变 —— 新口径是**另一条独立计数**，没有把中文重复算进旧数字。
+
+### 三、门禁与出货
+
+- GATE：**1656 / 0 / 8** + detekt **0** + lint **0 Error / 236 warning**（`--rerun-tasks`，5m21s，`.shots/gate929.log`）。
+  新增的那 1 条就是 a11y 闸（1655 → 1656）。
+- `python tools/lq_i18n_baseline.py` 自检：`a11y=2`、漂移 0、`EXIT=0`。
+- 出货：`两清-r929-a11y基线口径-0.62.53.apk`，134,899,628 B，md5 `6dd0132453f3ba32abcfaa4a6e9b1b0e`，
+  版本 **741 / 0.62.53-liangqing**，dex 19、最高 207（`NasDeckScreenKt`），`PASS (<255)`。
+- 本轮**没有主源码改动**（只测试/工具/文档 + 版本号）⇒ 包体积与 r928 逐字节相同，`assembleDebug` 20s。
+- 真机仍不可用 ⇒ 与 r928 一样是**模拟器/静态口径**；本轮没有需要设备验的行为。
 
 ## r928（2026-11-28 06:2x）—— 720dp/大字号牌堆回归 + 手机独有下滑归类 + 视频图集名统一（出货 740）
 

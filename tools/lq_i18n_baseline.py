@@ -9,8 +9,8 @@
 
 用法：
     python tools/lq_i18n_baseline.py            # 打印当前统计
-    python tools/lq_i18n_baseline.py --write    # 写入 docs/i18n-baseline.txt
-    python tools/lq_i18n_baseline.py --write --file 路径  # 只更新单个文件的行
+    python tools/lq_i18n_baseline.py --write    # 写入 docs/i18n-baseline.txt + docs/i18n-baseline-a11y.txt
+    python tools/lq_i18n_baseline.py --write --file 路径  # 只更新单个文件的行（两份基线都更新）
 
 统计口径：字符串字面量里含 CJK 字符。**注释、KDoc、日志格式串也算**（日志不该进 strings.xml，
 但统计它们能让基线更保守 —— 误报比漏报安全）。
@@ -28,6 +28,22 @@ strings.xml**（contains/startsWith 判据、NAS 服务端路径、Log/error/req
 
 （r911 起点是 392 / 303 / 89；本轮把 `LqDateFormat` 的「yyyy年M月d日」换成
 `ofLocalizedDate(MEDIUM)`，literals -1、F -2，剩下的「时间未知」转入 migratable ⇒ 90。）
+
+## 第四个数字：a11y（`contentDescription`）
+
+`literals` 只认 CJK，于是 `contentDescription` 有一整类写法完全隐形：
+
+    contentDescription = "GitHub"        // 一个中文字都没有 ⇒ 上一条口径看不见
+    contentDescription = stringResource(R.string.x)  // 正确写法
+
+也就是说「a11y 文案必须进资源」这件事，只靠 CJK 计数守不住（英文硬编码永远 0 处）。
+所以另起一条独立口径：**任何语种的 `contentDescription = "字面量"`**，按文件计数，
+基线 `docs/i18n-baseline-a11y.txt`，同样「只减不增」——
+新增文件只要写了一句硬编码 contentDescription 就红，必须改成 `stringResource(...)` 或 `null`。
+品牌名这类两语同形的（`GitHub` / `TaTa`）显式留在基线里，属于已审过的例外。
+
+不统计 `contentDescription = null`（装饰图，本就该 null）与 `contentDescription = variable`
+（值从资源/状态来，源头另有基线管）。
 
 **漂移检测**：某文件的实际处数 ≠ 登记处数就报警并退出 1。白名单过期时这两个数字必然
 失真（可能把 303 里的某几条又算成债，也可能反过来把真债藏进 locked），所以宁可红。
@@ -123,6 +139,9 @@ def strip_comments(src: str) -> str:
 CJK = re.compile(r'"([^"\\\n]*[\u4e00-\u9fff][^"\\\n]*)"')
 ROOT = pathlib.Path("app/src/main/java")
 BASELINE = pathlib.Path("docs/i18n-baseline.txt")
+# a11y 口径：硬编码的 contentDescription 字面量（任何语种，空串不算）。
+A11Y_LITERAL = re.compile(r'contentDescription\s*=\s*"([^"\\\n]+)"')
+A11Y_BASELINE = pathlib.Path("docs/i18n-baseline-a11y.txt")
 LOCKED = pathlib.Path("docs/i18n-locked.txt")
 LOCK_LINE = re.compile(r"^(?P<path>[^:#\s][^:]*):(?P<n>\d+)\s*(?:#.*)?$")
 LOCK_SECTION = re.compile(r"^#\s*@@\s*(?P<cls>[A-Za-z]+)\s*(?P<name>.*)$")
@@ -135,6 +154,67 @@ def scan() -> dict[str, int]:
         if n:
             out[str(p.relative_to(ROOT)).replace("\\", "/")] = n
     return out
+
+
+def scan_a11y() -> dict[str, int]:
+    """按文件统计硬编码 contentDescription 字面量（口径见文件头「第四个数字」）。"""
+    out: dict[str, int] = {}
+    for p in sorted(ROOT.rglob("*.kt")):
+        src = strip_comments(p.read_text(encoding="utf-8", errors="ignore"))
+        n = sum(1 for m in A11Y_LITERAL.finditer(src) if m.group(1).strip())
+        if n:
+            out[str(p.relative_to(ROOT)).replace("\\", "/")] = n
+    return out
+
+
+def load_a11y() -> dict[str, int]:
+    if not A11Y_BASELINE.is_file():
+        return {}
+    out: dict[str, int] = {}
+    for line in A11Y_BASELINE.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split()
+        if len(parts) == 2 and parts[1].isdigit():
+            out[parts[0]] = int(parts[1])
+    return out
+
+
+def report_a11y(cur: dict[str, int]) -> int:
+    """打印 a11y 口径并与基线比对，返回问题条数。"""
+    base = load_a11y()
+    total = sum(cur.values())
+    print(f"a11y={total}  (硬编码 contentDescription 字面量；基线 {sum(base.values())} 处 / {len(base)} 文件)")
+    problems = []
+    for path, count in sorted(cur.items()):
+        allowed = base.get(path)
+        if allowed is None:
+            problems.append(f"  {path}: 新增 {count} 处硬编码 contentDescription（基线里没有这个文件）")
+        elif count > allowed:
+            problems.append(f"  {path}: {allowed} -> {count}（多了 {count - allowed}）")
+        elif count < allowed:
+            problems.append(f"  {path}: {allowed} -> {count}（少了 {allowed - count}，请 --write 调小基线）")
+    for path in sorted(set(base) - set(cur)):
+        problems.append(f"  {path}: 基线登记 {base[path]} 处，实际已归零（--write 删行）")
+    if problems:
+        print("[a11y] 与基线不一致（硬编码 contentDescription 只减不增，应改 stringResource/null）：")
+        for line in problems:
+            print(line)
+    return len(problems)
+
+
+def write_a11y(base: dict[str, int]) -> None:
+    A11Y_BASELINE.parent.mkdir(parents=True, exist_ok=True)
+    lines = ["# a11y 基线（r929 起）：每个文件里硬编码的 contentDescription 字面量，**只减不增**。",
+             "# 口径：contentDescription = \"字面量\"，任何语种都算（contentDescription = null 不算）。",
+             "# 生成：python tools/lq_i18n_baseline.py --write",
+             "# 品牌名这类两语同形的例外才允许留在基线里；新代码请用 stringResource 或 null。",
+             ""]
+    for k in sorted(base):
+        lines.append(f"{k} {base[k]}")
+    A11Y_BASELINE.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"a11y baseline written: {len(base)} files")
 
 
 def load_locked() -> tuple[dict[str, int], dict[str, tuple[str, int]]]:
@@ -230,6 +310,8 @@ def main() -> int:
 
     cur = scan()
     drift = report_locked(cur)
+    a11y = scan_a11y()
+    a11y_drift = report_a11y(a11y)
 
     if not args.write:
         base = load()
@@ -243,16 +325,23 @@ def main() -> int:
             print("超出基线的文件:")
             for k, (b, v) in sorted(grown.items()):
                 print(f"  {b} -> {v}  {k}")
-        return 0 if not (new_files or grown or drift) else 1
+        return 0 if not (new_files or grown or drift or a11y_drift) else 1
 
     base = load()
+    a11y_base = load_a11y()
     if args.file:
         if args.file in cur:
             base[args.file] = cur[args.file]
         else:
             base.pop(args.file, None)
+        if args.file in a11y:
+            a11y_base[args.file] = a11y[args.file]
+        else:
+            a11y_base.pop(args.file, None)
     else:
         base = dict(cur)
+        a11y_base = dict(a11y)
+    write_a11y(a11y_base)
     BASELINE.parent.mkdir(parents=True, exist_ok=True)
     lines = ["# i18n 基线（r872 起）：每个文件的中文字面量数量，**只减不增**。",
              "# 生成：python tools/lq_i18n_baseline.py --write",

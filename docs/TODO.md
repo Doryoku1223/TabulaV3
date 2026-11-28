@@ -141,7 +141,12 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
 **r890 补齐**：`TopBar.kt` 四条 `contentDescription` 已迁到新建的 `res/values/strings_a11y.xml` + `values-en/strings_a11y.xml`
 （`a11y_top_bar_albums` / `_duplicates` / `_recycle_bin` / `_settings`；中文值与原文逐字相同 ⇒ 中文环境零变化）。
 同时把 `docs/i18n-baseline.txt` 里 `TopBar.kt` 的基线 **6 → 2**（全仓 1809 → 1805），否则 `I18nBaselineTest` 会因"基线虚高"红。
-**仍建议**：把 contentDescription 也纳入 i18n 基线统计口径（现在基线只扫字符串字面量，看不见 screamer）。
+**✅ r929 已做：contentDescription 纳入独立基线口径**（`docs/i18n-baseline-a11y.txt`）。
+原建议：基线只扫字符串字面量，`contentDescription = "GitHub"` 这种纯英文 a11y 文案一处都数不到。
+现在 `tools/lq_i18n_baseline.py` 多输出一条 `a11y=` 并做漂移检测，`I18nBaselineTest` 多一条同名闸
+（`no file may exceed its a11y contentDescription baseline`），口径=**任何语种**的
+`contentDescription = "字面量"`（`null` 与变量不算）。存量只有 2 处，都是品牌名（`GitHub` / `TaTa`），
+显式留在基线里。
 
 ### ✅ P1-4 NAS 清单副标题：`if` 与 `+` 的优先级把时间吞了 —— r889 已修
 `CollectionPages.kt`（清单两处调用点）原来直接拼
@@ -200,8 +205,15 @@ r912–r914 三轮抽走 **730 行**（-27%），r916 为把「三写」收成�
 （`NasCarrierTriple` 纯函数核 + `pruneNasCarriers`）。
 **这个取舍是对的** —— 宁可行数多一点，也不要「两个写点各自手写三份赋值」。已抽出：
 `NasDuplicateActions.kt`（466）/ `NasBacklogConvergenceActions.kt`（433）/ `NasQuarantineRecoveryActions.kt`（406）。
-剩余最大块是 `cleanBacklog` 全家约 **221 行**（本体 199 + `cancelClean`/`retryClean`/`applyPartialClean` 22），
-**25+ 依赖，且被 `NasCleanCancelStateTest` 钉函数体**，继续下沉前要先处理测试耦合。
+~~剩余最大块是 `cleanBacklog` 全家约 221 行，25+ 依赖且被 `NasCleanCancelStateTest` 钉函数体~~
+→ **✅ r929 核实：这件事 r922 就已经做完了**（`NasCleanBacklogActions.kt` 398 行，含
+`cleanBacklog` / `cancelClean` / `retryClean` / `applyPartialClean`；VM 只剩 5 行同名转调）。
+测试同一轮已改成**行为断言**（直接构造 `NasCleanBacklogActions` + `FakeHost`/`FakeBookkeeping`，
+不再读源码字符串）。**这段台账停在 r922 之前，是过期记录** —— 又撞了一次「派活前先 `git log` 核一遍」
+（见本文件 §「r909 Step 0 的两条」上方那条教训）。
+
+**`NasSyncViewModel` 当前 1819 行**（r922 之后未变）。再往下拆的候选：`scanAndPlanInternal` 那条扫描链、
+连接/配置一块；`cleanBacklog` 已不在名单里。
 （r908 原始拆分方案的三条结论保留如下，供后续步骤参考。）
 
 1. **原来的"五桶"模型少了一整个桶**：**重复文件**（列表 / 组级隔离 / 内容校验 / 对齐抽查 / 尾部探针）
