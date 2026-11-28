@@ -1,19 +1,19 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r931 交接快照 · 2026-11-28 17:0x · **真机不可用**）
+## 🚨 换手第一屏（r932 交接快照 · 2026-11-28 17:5x · **真机不可用**）
 
 > **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近记账（r912–r922）在 `## r896` 之前；
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准。**代码基线 = r931**（r927 拆文件 + r928 视频图集名统一 + r929 a11y 基线口径
-  + r930 NAS 连接/配置块下沉 + r931 尾部探针下沉），版本 **743 / 0.62.55-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包**：`两清-r931-尾部探针下沉-0.62.55.apk`（134,916,012 B，md5 `9aaf4f4b3d854e94266da1ac5cd04553`，debug）。
-  r931 同样是**纯搬移 + 补单测**（行为零变化）⇒ 体积与 r930 **逐字节同长**，dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。
+- **HEAD** 以 `git log -1` 为准。**代码基线 = r932**（r927 拆文件 + r928 视频图集名统一 + r929 a11y 基线口径
+  + r930 NAS 连接/配置块下沉 + r931 尾部探针下沉 + r932 扫描历史纯映射），版本 **744 / 0.62.56-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包**：`两清-r932-扫描历史纯映射-0.62.56.apk`（134,916,012 B，md5 `0370858dc0bd7799186a7a3635dc25ac`，debug）。
+  r932 是**纯函数抽取 + 补单测**（行为零变化）⇒ 体积与 r930/r931 **逐字节同长**，dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。
   出货口径**仍是 debug**（`lq_ship.py:27` 未改，release 换口径在 `docs/TODO.md`「待拍板」第 4 条）。
   ⚠️ 上一版 `两清-r925-…-0.62.50.apk` 才是 S10e 上装过的那一个；**739 只在本机模拟器装过**（见 `## r927`）。
-- **GATE** = `testDebugUnitTest` **1674 / 0 失败 / 8 skipped**（r931 全量，+7 条 `NasTailProbeActionsTest`）+ detekt **0** + lint **0 Error**（236 warning，与基线同）。
+- **GATE** = `testDebugUnitTest` **1680 / 0 失败 / 8 skipped**（r932 全量，+6 条 `NasScanReportMappingTest`）+ detekt **0** + lint **0 Error**（236 warning，与基线同）。
   ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
 - ✅ **r928 补齐了 r927 没覆盖的两块（模拟器口径）**：720dp 档牌堆（左滑换卡、点卡进大图 `2/15`）、
   大字号 `font_scale 1.5` 档（左滑、上滑删除 + 回执）、**手机独有牌堆下滑归类**
@@ -42,10 +42,11 @@
   r927 把引擎本体 1448 行搬到 `SwipeableCardStackContent.kt`）。
   现在 `CardStack.kt` 只剩 **入口 + `SwipeableParams` 参数容器**；拖拽状态机本体在
   `SwipeableCardStackContent.kt` —— 仍是约 50 个 `remember` 互相纠缠，**再往下拆必须做状态持有者重构**。
-- **P1-7 拆分现状（`docs/TODO.md` P1-7 是唯一明细）**：`NasSyncViewModel` **2588 → 1798**
+- **P1-7 拆分现状（`docs/TODO.md` P1-7 是唯一明细）**：`NasSyncViewModel` **2588 → 1776**
   （r922 把 `cleanBacklog` 全家下沉到 `NasCleanBacklogActions.kt`；r930 把连接/配置块下沉到
   `NasConnectionActions.kt`——**行数只降 7 行，换来 11 条行为单测**，见 `## r930`；r931 把尾部探针下沉到
-  `NasTailProbeActions.kt`——1812 → **1798**，换来 7 条行为单测，见 `## r931`）；`DeckScreen` **2463 → 2432**
+  `NasTailProbeActions.kt`——1812 → 1798，换来 7 条行为单测，见 `## r931`；r932 把扫描历史行摘成纯映射
+  `NasScanReportMapping.kt`——1798 → **1776**，换来 6 条行为单测，见 `## r932`）；`DeckScreen` **2463 → 2432**
   （r922 抽 3 个纯函数到 `DeckScreenCalc.kt`）；`MainActivity` **2661** —— **已定案「拆不动」**：
   `TabulaApp` 一个 `@Composable` 占 79%，26 个 content lambda 里没有「中等大小 + 低耦合」的块。
 - ✅ **P0-2 release 端到端已全通（r924）**：通知 r922 验通、**OCR r924 验通**（release 下 native 加载 mlkit 模型，
@@ -178,6 +179,47 @@
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列）→ 最近三轮记账（r912–r914）→ r896 及更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r932（2026-11-28 17:5x）—— P1-7 第五刀：扫描历史行摘成纯映射 + 6 条行为单测（出货 744）
+
+### 一、拆的是哪一块
+
+`recordScanReport()` 里「摊成一行 `NasScanReportRow`」的那半边。它本来就没有 IO，只是把
+`state` + `proposed` + `quarantineCount` 映射成历史行 —— 所以这刀**不引入任何窄口**，
+直接是一个纯对象：`NasScanReportMapping.row(state, proposed, quarantineCount, scopeKey, atMillis)`。
+
+| 搬走的 | 落在哪 |
+|---|---|
+| 失败轮 → 只留原因 + 隔离区计数（数字全 0） | `NasScanReportMapping.row` 第一分支 |
+| 成功轮 → backlog 六个计数 + 目录/问题元数据 + 两列名单 | `NasScanReportMapping.row` 第三分支 |
+| `proposed == null` 且非失败 ⇒ 不记 | 返回 `null`，VM 侧 `?: return` |
+
+**刻意留在 VM 的**：`cache.recordReport(row)`（挂起 Room 写）、`scanHistory` 刷新、
+以及「先 `autoPruneAfterScan()` 再 `recordScanReport()`」那个调用顺序 —— `NasAutoPruneAfterScanTest`
+读源码文本钉的就是这段顺序，没动。
+
+### 二、6 条单测钉的是什么
+
+以前这段只有「读源码字符串」的护栏，最容易错的两处恰好是用户能感知的：
+
+1. 失败轮**一个数字都不采信**（`proposed` 还是上一轮的，照抄就把旧清单记成这一轮结论），隔离区计数照实带上（它与扫描无关）；
+2. 成功轮**逐字段取自本轮 proposal**（`nasTotal` / `phoneTotal` / `aligned` / `nasOnly` / `phoneOnly` / `sizeMismatch` /
+   `dirsVisited` / `dirsPruned` / `quarantined` / `scopeKey` / `atMillis`）+ 名单按换行编码、空白项丢掉；
+3. 读不出来的条目 ⇒ 定性降级成 `SCAN_INCOMPLETE`、`note` 留第一条、`problemItems` 存**完整名单**（`problems` 只存条数）；
+4. 熔断按方向定性（手机侧空 → `BREAKER_PHONE`，匹配率 → `BREAKER_SCALE`），不被「扫描不完整」盖掉；
+5. 非失败轮且没有 proposal ⇒ `null`（不落库也不刷历史，别造出一行「NAS 0 项」的假扫描）；
+6. 失败轮**即使**没有 proposal 也要留一行（熔断/断连原因必须事后能查）。
+
+### 三、门禁、出货、验到哪一步
+
+- GATE（`--rerun-tasks`，4m48s，`.shots/r932-gate.log`）：**1680 / 0 失败 / 8 skipped**（1674 → 1680）
+  + detekt **0** + lint **0 Error**（236 warning，与基线同）。
+- **`NasSyncViewModel` 1798 → 1776**（`NasScanReportMapping.kt` 66 行、测试 242 行）。
+- 出货：`两清-r932-扫描历史纯映射-0.62.56.apk`，134,916,012 B，md5 `0370858dc0bd7799186a7a3635dc25ac`，
+  版本 **744 / 0.62.56-liangqing**，dex 19、最高 207（`NasDeckScreenKt`），`PASS (<255)`。
+- **行为零变化**；真机仍不可用 ⇒「NAS 同步页历史明细」只到单测 + 编译，模拟器与真机都没点过。
+- **P1-7 拆分到此告一段落**：r929 核过的三个候选（连接块 / 尾部探针 / 扫描历史映射）全部落地；
+  剩下的只有「扫描链不整条拆」这条结论与 2588 → 1776 的现状。
 
 ## r931（2026-11-28 17:0x）—— P1-7 第四刀：NAS 尾部内容探针下沉 + 7 条行为单测（出货 743）
 
