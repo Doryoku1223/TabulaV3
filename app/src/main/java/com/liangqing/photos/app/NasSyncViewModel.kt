@@ -1016,37 +1016,15 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      * 「昨天为什么整批被熔断」事后只能从历史里查。
      */
     private suspend fun recordScanReport() {
-        val scope = cacheScopeKey()
-        val now = System.currentTimeMillis()
-        val failure = state as? SyncUiState.Failed
-        val row = if (failure != null) {
-            // 失败时 proposed 还是上一轮的，一个数字都不能采信，只留原因。
-            com.liangqing.photos.cache.NasScanReportRow(
-                scopeKey = scope, atMillis = now,
-                outcome = com.liangqing.photos.nas.NasScanReport.OUTCOME_FAILED,
-                quarantined = quarantineCount, note = failure.message
-            )
-        } else {
-            val proposal = proposed ?: return
-            val backlog = proposal.backlog
-            com.liangqing.photos.cache.NasScanReportRow(
-                scopeKey = scope, atMillis = now,
-                outcome = com.liangqing.photos.nas.NasScanReport.outcomeOf(
-                    proposal.plan.abort, backlog.block, proposal.scanProblems.size
-                ),
-                nasTotal = backlog.nasTotal, phoneTotal = backlog.phoneTotal,
-                alignedCount = backlog.alignedCount, nasOnly = backlog.nasOnly.size,
-                phoneOnly = backlog.phoneOnlyCount, sizeMismatch = backlog.sizeMismatch.size,
-                quarantined = quarantineCount,
-                dirsVisited = proposal.nasDirectoriesVisited,
-                dirsPruned = proposal.nasDirectoriesPruned,
-                problems = proposal.scanProblems.size,
-                note = proposal.scanProblems.firstOrNull().orEmpty(),
-                // r199 ⑧：目录名单按轮次落库，历史明细里才能逐条展开核对（只存内存只能看最新一轮）。
-                prunedDirs = com.liangqing.photos.nas.NasScanReport.encodeList(proposal.prunedDirectories),
-                problemItems = com.liangqing.photos.nas.NasScanReport.encodeList(proposal.scanProblems)
-            )
-        }
+        // task: p1-7-scan-report —— 摊行的逻辑全在 [NasScanReportMapping]（纯函数，可单测）；
+        // 这里只剩落库与刷新历史。拿不到 proposal（非失败轮且什么都没扫出来）时不记也不刷。
+        val row = NasScanReportMapping.row(
+            state = state,
+            proposed = proposed,
+            quarantineCount = quarantineCount,
+            scopeKey = cacheScopeKey(),
+            atMillis = System.currentTimeMillis()
+        ) ?: return
         runCatching { cache.recordReport(row) }
         scanHistory = runCatching { cache.reports() }.getOrDefault(scanHistory)
     }
