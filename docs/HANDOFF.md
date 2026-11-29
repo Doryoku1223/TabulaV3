@@ -7,15 +7,15 @@
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准。**代码基线 = r933**（r927 拆文件 + r928 视频图集名统一 + r929 a11y 基线口径
-  + r930 NAS 连接/配置块下沉 + r931 尾部探针下沉 + r932 扫描历史纯映射 + r933 三刀复查收口），
-  版本 **745 / 0.62.57-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包**：`两清-r933-三处收口-0.62.57.apk`（134,916,012 B，md5 `e000e34b01c8168a4633f60ea785e4f3`，debug）。
-  r933 只是**删重复注释 + 收转发层**（行为零变化，不加测试）⇒ 体积与 r929–r932 **逐字节同长**，
+- **HEAD** 以 `git log -1` 为准。**代码基线 = r934**（r927 拆文件 + r928 视频图集名统一 + r929 a11y 基线口径
+  + r930 NAS 连接/配置块下沉 + r931 尾部探针下沉 + r932 扫描历史纯映射 + r933 三刀复查收口
+  + r934 图库瓦片计数跟随），版本 **746 / 0.62.58-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包**：`两清-r934-图库瓦片计数跟随-0.62.58.apk`（134,916,012 B，md5 `af1193de7afb296d1185056f84fe0c61`，debug）。
+  r934 只改 `CategorizedAlbumsView` 一个同步 key + 三行注释（行为变化仅限「瓦片计数跟手」）⇒ **体积与 r929–r933 逐字节同长**，
   dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。
   出货口径**仍是 debug**（`lq_ship.py:27` 未改，release 换口径在 `docs/TODO.md`「待拍板」第 4 条）。
   ⚠️ 上一版 `两清-r925-…-0.62.50.apk` 才是 S10e 上装过的那一个；**739 只在本机模拟器装过**（见 `## r927`）。
-- **GATE** = `testDebugUnitTest` **1680 / 0 失败 / 8 skipped**（r933 全量复核；r932 起 +6 条 `NasScanReportMappingTest`，r933 未加测试）+ detekt **0** + lint **0 Error**（236 warning，与基线同）。
+- **GATE** = `testDebugUnitTest` **1680 / 0 失败 / 8 skipped**（r934 全量复核，本轮未加测试）+ detekt **0** + lint **0 Error**（236 warning，与基线同）。
   ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
 - ✅ **r928 补齐了 r927 没覆盖的两块（模拟器口径）**：720dp 档牌堆（左滑换卡、点卡进大图 `2/15`）、
   大字号 `font_scale 1.5` 档（左滑、上滑删除 + 回执）、**手机独有牌堆下滑归类**
@@ -182,6 +182,52 @@
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列）→ 最近三轮记账（r912–r914）→ r896 及更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r934（2026-11-29 09:3x）—— P1-9 残留：图库瓦片「N 张」不跟随（出货 746）
+
+### 一、现象与定位
+
+r925 记的残留（瓦片「Camera 10 张」，相册页 8 照片 + 3 视频 = 11，下拉刷新也不变）本轮在模拟器上重放：
+
+- 造 `DCIM/lqcount` = 2 照片 + 3 视频：**初装 / 重启后**瓦片 5、相册页「2 photos · 3 videos」——计数算法本身是对的。
+- **会话内**从相册页软删一个视频 → 相册页变「2 photos · 2 videos」，**瓦片纹丝不动**；重启后才变 4。
+- 临时日志确认 `deletedImages` 与 `shownAlbums` 都算对了（`recycled={lqcount=4}`），网格显示的仍是旧值。
+
+根因在 `CategorizedAlbumsView` 的 `DraggableAlbumsGridInternal`：
+
+```kotlin
+var orderedAlbums by remember { mutableStateOf(albums) }
+val albumIds = remember(albums) { albums.map { it.id }.toSet() }
+LaunchedEffect(albumIds) { orderedAlbums = albums }
+```
+
+同步 key 只取**相册 id 集合** ⇒ 只有增删相册才把入参抄进本地副本；`imageCount`、封面、名字变化一律不同步。
+软删、回前台新增照片都只改计数不改 id，于是瓦片停在旧值，而相册页每次都直查 MediaStore ⇒ 两处数字对不上。
+这也解释了 r925「下拉刷新也不变」：刷新同样不改 id 集合。
+
+### 二、修法
+
+`LaunchedEffect(albums)` 用整份列表做 key（`ImmutableList` 结构相等，内容不变不会重跑）：一变就用最新
+`Album` 对象覆盖本地副本。拖拽排序仍在本地改 `orderedAlbums`、落手后 `onReorder` 写回 AlbumManager，
+外部顺序仍是唯一事实来源。
+
+### 三、模拟器验证（tdashcam_phone / API 36）
+
+| 步骤 | 旧包 | 新包 |
+|---|---|---|
+| 初始（2 照片 + 3 视频） | 瓦片 5 / 相册页 5 | 同左 |
+| 会话内软删 1 个视频 | 瓦片仍 5 | 瓦片 4 / 相册页 4 |
+| 再删到 0 | 瓦片仍 2 | 瓦片当场消失（3 albums） |
+| 新增 1 张照片 + 下拉刷新 | — | 瓦片 1 / 相册页「1 photo」 |
+
+探针已清理（`DCIM/lqcount` 文件与 MediaStore 行 0 残留、App 回收站里 5 条 `lqcount` 记账已还原）。
+
+### 四、门禁与出货
+
+GATE **1680 / 0 / 8** + detekt **0** + lint **0 Error**（236 warning，`--rerun-tasks` 6m09s，`.shots/gate934.log`）。
+出货 `两清-r934-图库瓦片计数跟随-0.62.58.apk`（746，134,916,012 B，md5 `af1193de7afb296d1185056f84fe0c61`，
+dex 19 / 最高 207 `NasDeckScreenKt` / `PASS (<255)`）。
+真机仍不可用 ⇒ 本轮全部是模拟器口径；「连续软删 / 新增后瓦片跟手」这条真机手感仍值得再看一眼。
 
 ## r933（2026-11-28 18:0x）—— 三刀复查收口：去重复注释 + 收转发层（出货 745）
 
@@ -896,6 +942,7 @@ cmd //c ".\gradlew.bat :app:assembleDebug"
 - **残留观察（疑似老问题，已记 TODO P1-9 末尾）**：图库**瓦片**仍写「Camera 10 张」，
   而相册页是 8 张照片 + 3 个视频 = **11**；**下拉刷新后瓦片仍是 10** ⇒ 与本次改动无关，
   是 `AlbumManager.imageCount` 那条计数路径的问题，需要单独排。
+  → **r934 已定位并修掉**：不是计数算法，而是图库网格把入参相册抄进本地副本、同步 key 只取 id 集合，见 `## r934`。
 
 门禁 **1652 / 0 / 8** + detekt 0 + lint 0E；护栏 `MediaLibraryRefreshTest` 5 条；
 出货 `两清-r925-图库回前台自刷新-0.62.50.apk`（738，S10e 已装并启动自检）。
