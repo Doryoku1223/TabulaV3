@@ -253,7 +253,7 @@ r933 又对这三刀做了一轮复查收口（只删重复注释与转发层，
   `TailProbeFeatureStore`（已测结论 / 落库 / 库路径）。`tailProbe` 仍是 VM 的 Compose 状态（界面直读）。
   **行数 1812 → 1798，收益是 7 条 `NasTailProbeActionsTest`** —— 这块以前零单测。
   ③ **✅ r933 复查收口（出货 745）** —— 三刀逐条问过「有没有更简单的写法」，落地四条：
-  `saveConnection` 的六参数签名只在 `NasConnectionActions` 留一份（VM 侧组装 `NasConnectionDraft`）；
+  `NasConnectionActions.saveConnection` 改收 `NasConnectionDraft`，六参数只剩 VM 公共方法这一处（VM 自己组装）；
   `ensureConnectionChecked` 两条 `return null` 合成一个表达式；探针里 `mapLimited` 尾部多余的 `Unit` 删掉；
   同一段「为什么」不再在文件头 / KDoc / VM 转发处各写一遍。`NasSyncViewModel` **1776 → 1767**，
   GATE 仍 **1680 / 0 / 8**（这刀不加测试）。

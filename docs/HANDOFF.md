@@ -192,7 +192,7 @@ r930 连接块 / r931 尾部探针 / r932 扫描历史映射，逐条问「有�
 
 | 收掉的 | 落在哪 | 为什么 |
 |---|---|---|
-| 六参数签名写两遍 | `NasConnectionActions.saveConnection(draft)` 只留一份，VM 组装 `NasConnectionDraft` | 同一个签名在 UI / VM / 类里各写一遍，改名要改三处 |
+| 六参数签名写两遍 | `NasConnectionActions.saveConnection` 改收 `NasConnectionDraft`；六参数只剩 VM 公共方法一处，VM 自己组装 | 同一个签名在 VM / 类里各写一遍，改名要改两处 |
 | 两条 `return null` 分支 | `ensureConnectionChecked()` 改成一个 `if` 表达式 | 同一条判断被拆成三段 return |
 | `mapLimited` 尾部的 `Unit` | 删掉 | 块的最后一句 `setState(...)` 本来就返回 Unit，编译器不需要它 |
 | 「为什么」写三遍 | 文件头留结论、KDoc 留契约、VM 转发处只留一行指针 | r930–r932 同一段理由在文件头 / KDoc / VM 各一次 |
