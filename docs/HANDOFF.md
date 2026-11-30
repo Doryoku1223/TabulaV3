@@ -226,9 +226,37 @@ r934 的 `LaunchedEffect(albums) { orderedAlbums = albums }` 让**计数**跟上
 | 点卡进大图 | `1 / 15`；大图内右滑 `2 / 15` |
 | 大图上滑删除 | 删除后回到底层，计数递减 |
 | `Cards ↔ Albums` | 来回切换正常；图集页 `3 albums` / `Camera 34 photos` / `Download 15 photos` / `SummerVacationHawaii2026 1 photos`（瓦片与相册页一致） |
-| 图集瓦片**长按拖拽排序** | ❌ **模拟器没驱动成功**：`input draganddrop` 与 `sendevent` 注入都被系统提前 cancel（logcat 只有 `onDragStart` 紧跟 `onDragCancel dragged=false`），换不出真手势 ⇒ 这一条由 `AlbumDropReorderTest`（8 条：往后搬 / 搬回首位 / 落在自己身上 / 被拖相册已删 / 目标越界 / 负数 / 单张）在 JVM 上钉住，**真手指手感仍待真机** |
+| 图集瓦片**长按拖拽排序** | ⚠️ 见下节：手势本身在这台模拟器上合成不出来（原因已查清），**落点行为另用临时调试入口验过**；真手指仍待真机 |
 
-证据：`.shots/r935_01..09.png`、`.shots/ui935*.xml`（探针日志 `AlbumsDrag` 已删）。
+#### 4.1 手势为什么合成不出来（换过四种注入，逐条记录）
+
+| 注入方式 | 结果 |
+|---|---|
+| `input draganddrop x1 y1 x2 y2 ms` | 能进 `onDragStart`，50ms 后就是 `onDragCancel`（框架自己发 cancel，收不到任何 move） |
+| `input motionevent DOWN/MOVE/UP` 分次调用 | 每次调用都是新的一次手势（downTime 不同）⇒ 第一次 MOVE 就被判成新手势，`onDragCancel` |
+| 一条命令里连发 `sendevent` | **能用**：长按确实触发（`onDragStart`）、点按与牌堆左滑都能走通；但每个 `sendevent` 是一次进程启动（~0.1s），等第一个 MOVE 落地时已经过了 `onDragStart + 600ms` ⇒ 触发「长按 1 秒进多选」那条定时器，`isSelectionMode` 一变 `pointerInput` 重启 → `onDragCancel` |
+| 直接把 `struct input_event` 写 `/dev/input/event2`（一次 `cat` 一串） | 写入被拒（`cat: xwrite: Invalid argument`，只能一次一个事件），拿不到更快的时序 |
+
+`PointerEventPass.Initial` 探针还看到另一种情况：快速跳变的 MOVE 在到达格子之前就被祖先消费（`isConsumed=true`），格子里的 `detectDragGesturesAfterLongPress` 于是直接走 cancel 分支。
+结论：**这台模拟器上「按住 → 拖 → 松」合成不出来**（真手指不会有 0.1s/事件的粒度，所以这不是应用缺陷）。
+
+#### 4.2 落点行为：用临时调试入口真跑了一遍（验完已删）
+
+在格子里临时挂了一个「读外部文件 `dbg_drop`（`id:target`）→ 走 `onDragEnd` 同一段
+`albumOrderAfterDrop` + `localOrder` + `onReorder`」的探针，用 `adb shell echo` 触发：
+
+1. 起始顺序 `Camera / Download / SummerVacationHawaii2026`；
+2. 触发 `Camera:1`（等价于把 Camera 拖到第 2 格松手）⇒ UI 当场变 `Download / Camera / SummerVacationHawaii2026`，
+   日志 `DEBUG applied=[Download, Camera, SummerVacationHawaii2026]`；
+3. 约 3s 后日志出现 `external caught up -> drop localOrder`（`AlbumManager.reorderAlbums` 写完盘重发列表，顺序一致 ⇒ 丢掉本地覆盖）；
+4. **外部刷新不覆盖**：下拉刷新一次、`Home → 回前台`（会走 resume 重载）各一次，顺序都还是 `Download / Camera / …`；
+5. **冷启动**：`am force-stop` 后重开，顺序仍是 `Download / Camera / …`（说明 `order` 真的落盘了）；
+6. 再用 `Download:1` 把顺序改回 `Camera / Download / SummerVacationHawaii2026`，确认已复原。
+
+探针删除后 `git diff` 为空（树与出货提交 `75ed0110` 逐字节一致）⇒ 出货包就是验过的这一份代码。
+证据：`.shots/k4..k9.png`、`.shots/m1..m3.xml`、`.shots/restore.xml`；注入脚本在 `.shots/ev/`（gitignore）。
+
+**仍然没验的**：真手指从长按到松手的整条 `onDragEnd` 路径与手感 —— 上面第 2 步验的是同一条落点逻辑，不是手势本身。
 
 ### 五、门禁与出货
 

@@ -451,6 +451,11 @@ Camera 相册首格就是这张、相册页显示「8 张照片 · 3 个视频�
 （`albumOrderAfterDrop`，越界夹紧；`AlbumDropReorderTest` 8 条钉住「往后搬 / 搬回首位 / 落在自己身上 / 相册已被删 /
 越界 / 单张相册」）；外部顺序追上本地顺序后自动丢掉覆盖，之后仍以 AlbumManager 为唯一事实来源。
 
+**r935 手势实测（模拟器换四种注入）**：`input draganddrop` / 分次 `input motionevent` / `sendevent` / 直写 `/dev/input/event2`
+都合不出「按住 → 拖 → 松」（原因逐条记在 `docs/HANDOFF.md` 的 `## r935` §4.1：要么框架自 cancel，要么撞上 600ms 多选定时器，
+要么内核拒收整串事件）。落点行为另用**临时调试入口**（走 `onDragEnd` 同一段代码）验过：顺序当场变 →
+`external caught up` 交还外部 → 下拉刷新 / 回前台 / 冷启动均不回弹；探针验完已删，`git diff` 为空。**真手指排序仍待真机。**
+
 **现象**：App 运行中/后台时新增的照片，**回图库看不到**，要杀进程重开（或显式刷新）才出现；
 搜索也搜不到（索引有了，但搜索排序用的 `images` 是旧列表）。
 

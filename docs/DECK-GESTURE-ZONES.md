@@ -45,9 +45,12 @@
 - **r935（拖拽状态持有者第一刀，出货 747）—— 模拟器可驱动的四段重走了一遍**：
   左滑换卡（`15 → 14 → 13 → 12 → 11`）、点卡进大图（`1 / 15` → 右滑 `2 / 15`）、大图上滑删除、`Cards ↔ Albums` 切页。
   这一刀只换了「拖拽状态放在哪个类里」，`pointerInput` 的三个 `detectDragGestures` 与所有写入时机没动 ⇒ 手感预期不变。
-- **r935 没验到的一段**：图集页瓦片的**长按拖拽排序**。模拟器上 `input draganddrop` / `sendevent` 都被提前 cancel
-  （logcat 只有 `onDragStart` 紧跟 `onDragCancel`），合成不出「按住 400ms 再拖」。落点算法改由
-  `AlbumDropReorderTest`（8 条）钉住，**真手指排序仍待真机**。
+- **r935 没验到的一段**：图集页瓦片的**长按拖拽排序**手势。四种注入都试过：`input draganddrop` 进 `onDragStart`
+  后 50ms 自 cancel；分次 `input motionevent` 每次都是新手势；`sendevent` 能触发长按但每个事件 ~0.1s 进程开销，
+  第一个 MOVE 落地已过 `onDragStart + 600ms`，于是撞上「长按 1 秒进多选」的定时器 → `pointerInput` 重启 → cancel；
+  直接写 `/dev/input/event2` 一串事件被内核拒（`xwrite: Invalid argument`）。**合成不出「按住→拖→松」是真手指粒度差异，不是应用缺陷。**
+  落点行为改用临时调试入口（走 `onDragEnd` 同一段代码）验过：顺序当场变、`external caught up` 后交还外部、
+  下拉刷新 / 回前台 / 冷启动都不回弹；探针已删（`git diff` 为空）。**真手指排序与手感仍待真机。**
 - **下一刀若要动上表任一段，必须先真机滑一轮（真机没有就用模拟器，但要在交接文档写清是模拟器）。**
 
 ## 3. 为什么这个文件"拆不动"（结构定案，别再试按行数对半切）
