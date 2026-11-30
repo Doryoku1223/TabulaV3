@@ -1,24 +1,31 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r935 交接快照 · 2026-11-30 10:0x · **真机不可用**）
+## 🚨 换手第一屏（r936 交接快照 · 2026-11-30 12:4x · **真机不可用**）
 
 > **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近记账（r912–r922）在 `## r896` 之前；
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准。**代码基线 = r935**（r927 拆文件 + r928 视频图集名统一 + r929 a11y 基线口径
+- **HEAD** 以 `git log -1` 为准。**代码基线 = r936**（r927 拆文件 + r928 视频图集名统一 + r929 a11y 基线口径
   + r930 NAS 连接/配置块下沉 + r931 尾部探针下沉 + r932 扫描历史纯映射 + r933 三刀复查收口
-  + r934 图库瓦片计数跟随 + r935 拖拽状态持有者第一刀 / r934 复查），版本 **747 / 0.62.59-liangqing**
-  （`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包**：`两清-r935-牌堆拖拽状态持有者-0.62.59.apk`（134,866,860 B，md5 `7138949e1c358ca5d1c2f0e1bbc38bcf`，debug）。
-  r935 = 新增 `DeckDragState.kt` + `CategorizedAlbumsView` 顺序/内容分家 + 8 条 `AlbumDropReorderTest`，
-  dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。⚠️ 这次体积**变了**（比 r934 小 49 KB）：新增一个类、删掉一批重复赋值。
+  + r934 图库瓦片计数跟随 + r935 拖拽状态持有者第一刀 / r934 复查 + r936 归类状态持有者第二刀），
+  版本 **748 / 0.62.60-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包**：`两清-r936-归类状态持有者-0.62.60.apk`（134,850,476 B，md5 `0c5103703271a433d9cb813e81c63e70`，debug）。
+  r936 = 新增 `DeckClassifyState.kt`（把归类模式 8 个字段 + `onClassifyModeChange` / `onSelectedIndexChange`
+  两个回调收成一个类）。dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。
+  体积比 r935 小 16 KB：删掉 8 个 `remember`、四段重复的「改字段 + 发回调」，新增一个 166 行的类。
   出货口径**仍是 debug**（`lq_ship.py:27` 未改，release 换口径在 `docs/TODO.md`「待拍板」第 4 条）。
   ⚠️ 上一版 `两清-r925-…-0.62.50.apk` 才是 S10e 上装过的那一个；**739 只在本机模拟器装过**（见 `## r927`）。
-- **GATE** = `testDebugUnitTest` **1688 / 0 失败 / 8 skipped**（r935 全量 `--rerun-tasks`，6m37s，`.shots/gate935b.log`）
-  + detekt **0** + lint **0 Error**（236 warning，与基线同）。新增的 8 条是 `AlbumDropReorderTest`。
+- **GATE** = `testDebugUnitTest` **1688 / 0 失败 / 8 skipped**（r936 全量 `--rerun-tasks`，**15m33s**，`.shots/gate936.log`）
+  + detekt **0** + lint **0 Error / 241 warning**。⚠️ 这轮比 r935 记的 236 多 5 条：逐个看过
+  `lint-results-debug.xml`，**没有一条**指向本轮改动的两个文件（那两个文件里只有 r935 就有的两条 `UseKtx`），
+  多出来的都在资源/依赖类检查上（`PluralsCandidate` / `GradleDependency` 等），属 lint 增量重算的抖动。
   ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
+- ✅ **r936（P1-7 第二刀）**：归类模式 8 个字段 + 两个回调收进 `DeckClassifyState`，**行为零变化**（逐项对照见
+  `## r936` §二）。模拟器上用 `input swipe` 真走了「下滑进归类 → 松手归类」：默认归 Camera（相册 34→35），
+  再斜着拖到 `SummerVacationHawaii2026` 松手（1→2），`15 → 13 left to sort`；mid-drag 截图拍到标签条与高亮。
+  出货包（748）再复验一次 `15 → 14`。
 - ✅ **r928 补齐了 r927 没覆盖的两块（模拟器口径）**：720dp 档牌堆（左滑换卡、点卡进大图 `2/15`）、
   大字号 `font_scale 1.5` 档（左滑、上滑删除 + 回执）、**手机独有牌堆下滑归类**
   （mid-drag 拍到图集条 `+ New album / Camera / Download / …`，松手出「Added to Camera ＋ Undo」回执）。
@@ -184,6 +191,81 @@
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列）→ 最近三轮记账（r912–r914）→ r896 及更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r936（2026-11-30 12:4x）—— P1-7 第二刀：归类状态收成 `DeckClassifyState`（出货 748）
+
+### 一、这轮做了什么
+
+用户点名「接着做 P1-7 剩下那两块里更划算的」—— 选归类模式那组（另一块预加载要连 `createGenieBitmapFast`
+与 `p.genieController.startAnimation` 一起搬才划算，留作下一刀）。
+
+新增 `app/src/main/java/com/tabula/v3/ui/components/DeckClassifyState.kt`（166 行），把原先铺在
+`SwipeableCardStackContent` 里的 8 个 `remember` 收成一个类：
+
+| 原字段 | 现在 |
+|---|---|
+| `isClassifyMode` | `isActive`（`private set`） |
+| `selectedAlbumIndex` | `selectedIndex`（`private set`） |
+| `classifyStartX` / `classifyStartY` | `startX` / `startY`（`private set`，只读给 2D 选择算相对位移） |
+| `lastSelectedIndex` | 同名（`private set`，「同一格只震一次」用） |
+| `lastSelectionChangeAt` | 同名（`private set`，位置新鲜度 + Genie 等待时长） |
+| `lastCalculatedIndex` / `lastIndexUpdateTime` | 同名（`private set`，候选缓存与 16ms 节流） |
+
+**两个回调带进去了**：`onModeChange`、`onIndexChange` 现在是构造函数参数，由持有者自己发 ——
+原来四个地方各发一次（进入 / 退回 / `resetDragState` / Genie `finally`），2D 选择那段再发一次索引，
+现在只剩「入口方法负责通知，调用方管震动」。
+
+五个入口（每个都是原来的一段代码原样搬进来）：
+
+- `enter(startX, startY, hasAlbums)` —— 记起点、默认选索引 1（0 是新建按钮）、发 `true`；
+- `exitBelowThreshold()` —— 手指退回阈值内，选中清 0、发 `false`（**不清**缓存与节流时间，原代码就这样）；
+- `resetForNewCard(hasAlbums)` —— `resetDragState()` 用，比上面多清缓存与节流；
+- `resetAfterAnimation()` —— Genie 的 `finally` 用，只清那几个；
+- `offerSelection(candidate, now, justEntered, allowVibrate): Boolean` —— 节流 + 候选去重 + 索引比较都在里面，
+  真的换了才写 `lastSelectionChangeAt` 并回调，返回值 = 要不要震。
+
+`SwipeableCardStackContent` **1405 → 1352 行**（-53），`CardStack.kt` 未动。
+
+### 二、行为零变化的依据
+
+1. **字段语义一一对应**：默认值（`false` / `0` / `0f` / `-1` / `0L`）与原 `remember { … }` 相同；
+   节流常量 `indexUpdateThrottleMs = 16L` 原样。
+2. **写入时机没挪**：仍在 `detectDragGesturesAfterLongPress` 的 `onDrag` 里、由同一串判定
+   （`newY > classifyThresholdPx` 进 / `newY < classifyExitThresholdPx` 退）；`pointerInput` 的三个回调一行没改。
+3. **回调仍是同步触发**：原代码是 `launch(start = CoroutineStart.UNDISPATCHED) { callback(); haptic }`，
+   `UNDISPATCHED` 下整块同步执行 —— 现在是持有者同步发回调、调用方再 `launch(UNDISPATCHED)` 只做震动，
+   顺序（回调 → 震动）与原来一致。
+4. **两处复位没被顺手统一**：`exitBelowThreshold` 不清缓存、`resetForNewCard` 清 —— 照搬原代码的差异。
+5. **刻意没动的**：`DrawModeParams.kt` 里还有一份同名字段的副本（另一条渲染路径），本轮不碰；
+   预加载那 8 个字段也仍留在 composable 里。
+
+### 三、模拟器验证（`tdashcam_phone`，API 36）
+
+| 锚点 | 结果 |
+|---|---|
+| 下滑进归类 + 默认选中 | `input swipe 540 900 540 1750 500` ⇒ logcat `dragEnd … locked=DOWN dy=470 classify=true`，计数 `15 → 14 left to sort`，`Camera` 相册 34 → 35（默认索引 1 生效） |
+| mid-drag 看得到归类态 | 用 6s 慢 swipe 并在中途截屏：底部出现标签条 `…w album / Camera / Download / SummerVacationHaw…`，卡片被拖到下方，**说明 `isActive` 与选中高亮都在拖动中同步到页面**（页面那份靠 `onSelectedIndexChange` 回写） |
+| 2D 选择真的改选中 | 斜着拖 `460,780 → 830,1850` 后松手 ⇒ 归类进 `SummerVacationHawaii2026`（1 → 2 photos），`Camera` 不再增加；计数 `14 → 13` |
+| 出货包（748）复验 | 装 `两清-r936-归类状态持有者-0.62.60.apk`，下滑一次：`dragEnd … classify=true`，`15 → 14 left to sort`，截图 `.shots/r936_01.png` |
+| crash | `logcat -b crash` 空 |
+
+证据：`.shots/c0.png`（牌堆原始）、`.shots/c2_mid.png`（mid-drag 标签条 + 高亮）、`.shots/c4_after.png`、
+`.shots/c6.xml`（相册计数 35 / 15 / 2）、`.shots/r936_01.png` + `.shots/r936_01.xml`。
+
+### 四、门禁与出货
+
+- GATE `--rerun-tasks`：`testDebugUnitTest` **1688 / 0 失败 / 0 error / 8 skipped** + detekt **0**
+  + lint **0 Error / 241 warning**，15m33s，日志 `.shots/gate936.log`。（测试数没变：这轮是纯重构，没加测试。）
+- 出货：`两清-r936-归类状态持有者-0.62.60.apk`，**134,850,476 B**，md5 `0c5103703271a433d9cb813e81c63e70`，
+  `748 / 0.62.60-liangqing`，dex 19 / 最高 207 `NasDeckScreenKt` / `PASS (<255)`，日志 `.shots/ship936.log`。
+
+### 五、没验到的 / 留给下一刀
+
+- **「拖下去又拖回来」那条中途退出分类**：`input swipe` 只能单向，这一条没在模拟器上走到（代码与原实现同构，
+  但**没有实测**）。真机手感更没验（S10e 仍不可用）。
+- **预加载状态那块**（2 个 bitmap + 2 个 Job + `preloadingImageId`）仍在 composable 里 —— P1-7 剩下的最后一块。
+- 顺带看到的旧账：模拟器上那 4 张「已拷到相册、可删原图」的提示弹窗是既有行为（点 `Later` 关掉，没删任何文件）。
+
 
 ## r935（2026-11-30 10:0x）—— r934 复查 + P1-7 拖拽状态持有者第一刀（出货 747）
 

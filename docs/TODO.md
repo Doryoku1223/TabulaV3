@@ -10,8 +10,8 @@
 > **多任务并行时先看 `docs/DISPATCH-2026-11-26.md`**（r888 的旧派单：轮次与行号已过期，只剩「冲突矩阵」可参考）：那里面有每条的「文件白名单 + 冲突矩阵」
 > （例：大文件页接线与 snooze 落盘都改 `MainActivity.kt`，必须串行；`TopBar.kt` 归无障碍那条独占）。
 
-**当前基线（r935 复核 · 2026-11-30）**：`git log -1` 为准（**未 push**；之后若还有提交只应是文档）；
-最近一次出货 **747 / 0.62.59-liangqing**（`两清-r935-牌堆拖拽状态持有者-0.62.59.apk`，134,866,860 B，md5 `7138949e1c358ca5d1c2f0e1bbc38bcf`）。
+**当前基线（r936 复核 · 2026-11-30）**：`git log -1` 为准（**未 push**；之后若还有提交只应是文档）；
+最近一次出货 **748 / 0.62.60-liangqing**（`两清-r936-归类状态持有者-0.62.60.apk`，134,850,476 B，md5 `0c5103703271a433d9cb813e81c63e70`）。
 i18n **`migratable=0`**，实际余量 **325 处 / 40 文件**（r921 归零；不该迁的锁在 `docs/i18n-locked.txt`）；
 a11y `contentDescription` 另立一条口径 **2 处**（r929 起，`docs/i18n-baseline-a11y.txt`）；tests **1688 / 0 / 8**；
 dex 19 个最高 **207**（`NasDeckScreenKt`，以 `tools/lq_ship.py` 输出为准）。
@@ -199,12 +199,19 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
 `pointerInput` 里三个 `detectDragGestures` 回调一行没改 ⇒「谁在什么时候写状态」与 r927 一致，
 弹簧参数（MediumBouncy + StiffnessLow）与复位时机原样搬过去。
 
-**下一刀剩下的两块**（都要设备，`tdashcam_phone` 也算）：
-① **归类模式状态**（`isClassifyMode` / `selectedAlbumIndex` / `classifyStartX,Y` / `lastSelectedIndex` /
-`lastSelectionChangeAt` / `lastCalculatedIndex` / `lastIndexUpdateTime`）可再收 `DeckClassifyState` —— 2D 选择那段
-每帧都在读它，`onClassifyModeChange` / `onSelectedIndexChange` 两个回调要一起带出去；
-② **预加载状态**（2 个 bitmap + 2 个 Job + 2 个「正在加载的图片 id」）要连 `createGenieBitmapFast` 与
+**✅ r936 第二刀（归类状态持有者，出货 748）**：新增 `DeckClassifyState.kt`（166 行），把归类模式那 8 个字段
+（`isClassifyMode` / `selectedAlbumIndex` / `classifyStartX,Y` / `lastSelectedIndex` / `lastSelectionChangeAt` /
+`lastCalculatedIndex` / `lastIndexUpdateTime`）+ `onClassifyModeChange` / `onSelectedIndexChange` 两个回调收进一个类，
+入口收成 5 个（`enter` / `exitBelowThreshold` / `resetForNewCard` / `resetAfterAnimation` / `offerSelection`），
+**行为零变化**（逐项对照见 HANDOFF `## r936` §二）。`SwipeableCardStackContent` **1405 → 1352 行**。
+模拟器实测下滑归类：默认归 Camera（34→35）、斜拖改选 `SummerVacationHawaii2026`（1→2）、计数 `15 → 13`，
+mid-drag 截图拍到标签条高亮；出货包复验 `15 → 14`。门禁 1688 / 0 / 8 + detekt 0 + lint 0 Error。
+
+**下一刀只剩一块**（要设备，`tdashcam_phone` 也算）：
+**预加载状态**（2 个 bitmap + 2 个 Job + 2 个「正在加载的图片 id」）要连 `createGenieBitmapFast` 与
 `p.genieController.startAnimation` 一起搬才会真降行数，只搬字段等于把脏活留在原地。
+另注：`DrawModeParams.kt` 里还有一份归类字段的**副本**（另一条渲染路径，r936 刻意没碰），
+要不要一并收掉得先确认那条路径是否还活着。
 
 **实测行数（r930 复核）**：`MainActivity 2685` / `NasSyncViewModel 1812` / `DeckScreen 2432` /
 `AlbumViewScreen 1751` / `CategorizedAlbumsView 1741`（在 `ui/components/`，不在 `ui/screens/`）/
