@@ -330,16 +330,4 @@ class StorageStatsManager(private val context: Context) {
         }
     }
     
-    /**
-     * 清除扫描结果
-     */
-    fun clearScanResult() {
-        try {
-            scanResultFile.delete()
-            _scanResult.value = StorageScanResult.EMPTY
-            Log.d(TAG, "Cleared scan result")
-        } catch (e: Exception) {
-            Log.e(TAG, "Error clearing scan result", e)
-        }
-    }
 }

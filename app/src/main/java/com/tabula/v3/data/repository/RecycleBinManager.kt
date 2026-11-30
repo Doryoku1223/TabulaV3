@@ -195,10 +195,4 @@ class RecycleBinManager(private val context: Context) {
         }
     }
 
-    /**
-     * 获取回收站数量
-     */
-    suspend fun getRecycleBinCount(): Int = withContext(Dispatchers.IO) {
-        loadRecycleBin().size
-    }
 }

@@ -89,6 +89,12 @@
 - 刻意**不**注册 ContentObserver 做前台实时刷新：本 App 自己的导入/复制也会触发，会把用户整理到一半的牌堆重排。
 - 图库**瓦片计数**（`AlbumManager.imageCount`）与相册页实物数可能不一致（r925 实测 Camera 瓦片 10 vs 相册 8 照片+3 视频=11，下拉刷新仍 10），是另一条计数路径，别误判成列表没刷新。
 
+## 删死代码（r944）
+- **按「符号名 + 花括号配平」写脚本批量删，一定会吞相邻活函数**（r944 在 AlbumCleanupEngine / RoomMediaFeatureStore 各撞一次）。做法：删完立刻 `compileDebugKotlin`，报未解析引用就整文件 `git checkout --` 回滚，别手工补。
+- 删完必查副产品：空 `companion object`（detekt `EmptyClassBlock`）、只被删函数调用的私有函数（`UnusedPrivateMember`）、孤儿 data class。
+- 删除会让 i18n 基线「变松」（字符数下降），`I18nBaselineTest` 要求精确相等 ⇒ `python tools/lq_i18n_baseline.py --write --file <路径>` 收紧（会重写整份文件，但只有那行变）。
+- **Room `@TypeConverter` 是编译期契约，零引用也不能删**（r922 死代码文档在这里误判过两个）。
+
 ## 排查方法论
 - 「数据不更新」先 logcat 证明数据层；「点了没反应」先查 onClick 第二道判门再查 vm 静默 return。
 - 牌堆**方向语义**：向左滑 = 下一张；向右滑 = 上一张（第一张时 `hasPrev=false` 静默回弹，`dragEnd shuffle` 日志 `locked=HORIZONTAL dx=+N` 而 idx 不变）。用 `input swipe` 批量验手势前先确认方向，否则会把「设计如此」记成「漏飞」。

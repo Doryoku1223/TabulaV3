@@ -117,27 +117,6 @@ class ImageHashCache(context: Context) {
         return cleared
     }
     
-    /**
-     * 获取单个图片的缓存哈希
-     * 
-     * @param imageId 图片 ID
-     * @return CachedHash，如果未缓存则返回 null
-     */
-    fun getHash(imageKey: String): CachedHash? {
-        val hashKey = "$PREFIX_HASH$imageKey"
-        val statusKey = "$PREFIX_STATUS$imageKey"
-        
-        // 检查是否存在缓存
-        if (!prefs.contains(hashKey)) {
-            return null
-        }
-        
-        val hashValue = prefs.getLong(hashKey, NO_HASH_MARKER)
-        val status = prefs.getInt(statusKey, STATUS_FAILED)
-        
-        val hash = if (hashValue == NO_HASH_MARKER) null else hashValue
-        return CachedHash(hash, status)
-    }
     
     /**
      * 批量获取图片的缓存哈希
@@ -169,31 +148,6 @@ class ImageHashCache(context: Context) {
         return result
     }
     
-    /**
-     * 保存单个哈希计算结果
-     * 
-     * @param imageId 图片 ID
-     * @param result 计算结果
-     */
-    fun saveHash(imageKey: String, result: PerceptualHash.HashResult) {
-        val hashKey = "$PREFIX_HASH$imageKey"
-        val statusKey = "$PREFIX_STATUS$imageKey"
-        
-        val editor = prefs.edit()
-        
-        when (result) {
-            is PerceptualHash.HashResult.Success -> {
-                editor.putLong(hashKey, result.hash)
-                editor.putInt(statusKey, STATUS_SUCCESS)
-            }
-            is PerceptualHash.HashResult.Failed -> {
-                editor.putLong(hashKey, NO_HASH_MARKER)
-                editor.putInt(statusKey, STATUS_FAILED)
-            }
-        }
-        
-        editor.apply()
-    }
     
     /**
      * 批量保存哈希计算结果
@@ -226,78 +180,4 @@ class ImageHashCache(context: Context) {
         
         editor.apply()
     }
-    
-    /**
-     * 清理已不存在的图片的缓存
-     * 
-     * @param validImageIds 当前有效的图片 ID 集合
-     */
-    fun cleanupStaleHashes(validImageKeys: Set<String>) {
-        val allEntries = prefs.all
-        val editor = prefs.edit()
-        var cleanupCount = 0
-        
-        // 找出所有缓存的 URI 键。后缀现在就是 URI 本身，不再按数字解析 ——
-        // 旧的数字条目会被当成一个"已经不存在的键"清掉，正好完成一次自我清理。
-        val cachedKeys = mutableSetOf<String>()
-        for (key in allEntries.keys) {
-            if (key.startsWith(PREFIX_HASH)) {
-                cachedKeys.add(key.removePrefix(PREFIX_HASH))
-            }
-        }
-        
-        // 删除不在有效集合中的缓存
-        for (cachedKey in cachedKeys) {
-            if (cachedKey !in validImageKeys) {
-                editor.remove("$PREFIX_HASH$cachedKey")
-                editor.remove("$PREFIX_STATUS$cachedKey")
-                cleanupCount++
-            }
-        }
-        
-        if (cleanupCount > 0) {
-            editor.apply()
-            android.util.Log.d("ImageHashCache", "Cleaned up $cleanupCount stale hash entries")
-        }
-    }
-    
-    /**
-     * 获取缓存统计信息（用于调试）
-     */
-    fun getStats(): CacheStats {
-        val allEntries = prefs.all
-        var successCount = 0
-        var failedCount = 0
-        
-        for ((key, value) in allEntries) {
-            if (key.startsWith(PREFIX_STATUS)) {
-                when (value as? Int) {
-                    STATUS_SUCCESS -> successCount++
-                    STATUS_FAILED -> failedCount++
-                }
-            }
-        }
-        
-        return CacheStats(
-            totalCount = successCount + failedCount,
-            successCount = successCount,
-            failedCount = failedCount
-        )
-    }
-    
-    /**
-     * 清空所有缓存（谨慎使用）
-     */
-    fun clearAll() {
-        prefs.edit().clear().apply()
-    }
-    
-    /**
-     * 缓存统计信息
-     */
-    data class CacheStats(
-        val totalCount: Int,
-        val successCount: Int,
-        val failedCount: Int
-    )
 }

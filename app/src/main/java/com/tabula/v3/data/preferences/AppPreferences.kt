@@ -462,20 +462,6 @@ class AppPreferences(context: Context) {
      */
     private val similarGroupCooldownOptions = listOf(3, 5, 7)
 
-    /**
-     * 记录照片被抽取的时间，并随机分配冷却天数。
-     *
-     * 键用 URI 而不是 MediaStore id：照片与视频两张表的 id 会重号，
-     * 混池后"刚看过的视频"会让同号照片一起被踢出推荐池，表现为照片莫名消失。
-     * 旧的数字后缀条目不会再被查到，等价于冷却期清零 —— 无害。
-     */
-    fun recordImagePicked(imageKey: String) {
-        val randomCooldownDays = cooldownOptions.random()
-        pickTimestampsPrefs.edit()
-            .putLong("time_$imageKey", System.currentTimeMillis())
-            .putInt("days_$imageKey", randomCooldownDays)
-            .apply()
-    }
 
     /**
      * r501（P1-5 用户拍板 A）：**在场短戳**——随机漫步批次生成时打 72 分钟短冷却。
@@ -508,14 +494,6 @@ class AppPreferences(context: Context) {
         return pickTimestampsPrefs.getInt("days_$imageKey", cooldownOptions.first())
     }
 
-    /**
-     * 检查照片是否在冷却期内
-     */
-    fun isImageInCooldown(imageKey: String): Boolean {
-        val pickedTime = getImagePickedTimestamp(imageKey)
-        // r501：冷却判定收口到 companion 纯函数（短戳/长戳共用一套时长语义）。
-        return pickInCooldown(pickedTime, getImageCooldownDays(imageKey), System.currentTimeMillis())
-    }
 
     /**
      * 清理过期的抽取记录
@@ -565,22 +543,6 @@ class AppPreferences(context: Context) {
         return cooldownKeys
     }
 
-    /**
-     * 批量记录照片被抽取的时间
-     */
-    fun recordImagesPicked(imageKeys: List<String>) {
-        if (imageKeys.isEmpty()) return
-        val editor = pickTimestampsPrefs.edit()
-        val now = System.currentTimeMillis()
-
-        imageKeys.forEach { imageKey ->
-            val randomCooldownDays = cooldownOptions.random()
-            editor.putLong("time_$imageKey", now)
-            editor.putInt("days_$imageKey", randomCooldownDays)
-        }
-
-        editor.apply()
-    }
     
     /**
      * 从冷却池中移除指定的照片
@@ -659,20 +621,6 @@ class AppPreferences(context: Context) {
             .apply()
     }
     
-    /**
-     * 检查相似组是否在冷却期内
-     * 
-     * @param groupId 相似组的唯一标识
-     * @return true 如果在冷却期内
-     */
-    fun isSimilarGroupInCooldown(groupId: String): Boolean {
-        val processedTime = similarGroupsPrefs.getLong("time_$groupId", 0L)
-        if (processedTime == 0L) return false
-        
-        val cooldownDays = similarGroupsPrefs.getInt("days_$groupId", similarGroupCooldownOptions.first())
-        val cooldownMillis = cooldownDays.toLong() * 24 * 60 * 60 * 1000
-        return System.currentTimeMillis() - processedTime < cooldownMillis
-    }
     
     /**
      * 获取当前在冷却期内的相似组ID集合
@@ -790,18 +738,6 @@ class AppPreferences(context: Context) {
         return albumCleanupPrefs.getInt("total_images_$albumId", 0)
     }
     
-    /**
-     * 保存组的照片数量
-     * 
-     * @param albumId 图集ID
-     * @param groupId 组ID
-     * @param imageCount 照片数量
-     */
-    fun saveGroupImageCount(albumId: String, groupId: String, imageCount: Int) {
-        albumCleanupPrefs.edit()
-            .putInt("group_size_${albumId}_$groupId", imageCount)
-            .apply()
-    }
     
     /**
      * 批量保存组的照片数量
@@ -979,13 +915,6 @@ class AppPreferences(context: Context) {
             .apply()
     }
     
-    /**
-     * 清除所有图集清理状态
-     */
-    fun clearAllAlbumCleanupState() {
-        albumCleanupPrefs.edit().clear().apply()
-        currentCleanupAlbumId = null
-    }
     
     // ==================== 图集清理断点续传 ====================
     
@@ -1046,18 +975,6 @@ class AppPreferences(context: Context) {
     
     // ==================== 相似组图片 ID 持久化（性能优化）====================
     
-    /**
-     * 保存单个组的图片 ID 列表
-     * 
-     * @param albumId 图集ID
-     * @param groupId 组ID
-     * @param imageIds 组内图片 ID 列表（按顺序）
-     */
-    fun saveGroupImageKeys(albumId: String, groupId: String, imageKeys: List<String>) {
-        albumCleanupPrefs.edit()
-            .putString("group_keys_${albumId}_$groupId", imageKeys.joinToString(","))
-            .apply()
-    }
     
     /**
      * 批量保存多个组的图片 ID 列表

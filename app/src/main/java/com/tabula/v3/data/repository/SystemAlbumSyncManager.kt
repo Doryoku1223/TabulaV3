@@ -200,29 +200,6 @@ class SystemAlbumSyncManager private constructor(private val context: Context) {
         }
     }
 
-    /**
-     * 删除系统相册（文件夹）
-     */
-    suspend fun deleteSystemAlbum(albumName: String): Boolean = withContext(Dispatchers.IO) {
-        try {
-            val albumFolder = getAlbumFolder(albumName)
-            if (albumFolder.exists()) {
-                val placeholder = File(albumFolder, ".tabula_album")
-                if (placeholder.exists()) {
-                    placeholder.delete()
-                }
-
-                if (albumFolder.listFiles()?.isEmpty() == true) {
-                    albumFolder.delete()
-                    Log.d(TAG, "Deleted system album: ${albumFolder.absolutePath}")
-                }
-            }
-            true
-        } catch (e: Exception) {
-            Log.e(TAG, "Error deleting system album: $albumName", e)
-            false
-        }
-    }
 
     /**
      * 删除空的系统相册（根据相对路径）
@@ -269,28 +246,6 @@ class SystemAlbumSyncManager private constructor(private val context: Context) {
         }
     }
 
-    /**
-     * 重命名系统相册
-     */
-    suspend fun renameSystemAlbum(oldName: String, newName: String): String? = withContext(Dispatchers.IO) {
-        try {
-            val oldFolder = getAlbumFolder(oldName)
-            val newFolder = getAlbumFolder(newName)
-
-            if (oldFolder.exists() && !newFolder.exists()) {
-                val renamed = oldFolder.renameTo(newFolder)
-                if (renamed) {
-                    scanMediaFolder(newFolder)
-                    Log.d(TAG, "Renamed album: $oldName -> $newName")
-                    return@withContext newFolder.absolutePath
-                }
-            }
-            null
-        } catch (e: Exception) {
-            Log.e(TAG, "Error renaming system album: $oldName -> $newName", e)
-            null
-        }
-    }
 
     /**
      * 将图片添加到系统相册（复制模式）
@@ -445,58 +400,6 @@ class SystemAlbumSyncManager private constructor(private val context: Context) {
         }
     }
 
-    /**
-     * 根据原始 URI 查找图片在系统相册中的新 URI
-     * 
-     * 当图片被同步（复制/移动）到系统相册后，原始 URI 可能已失效。
-     * 此方法通过文件名在指定相册中查找同步后的新 URI。
-     * 
-     * @param originalUri 原始图片 URI
-     * @param albumName 目标相册名称
-     * @return 系统相册中的新 URI，未找到则返回 null
-     */
-    fun findNewUriInSystemAlbum(originalUri: Uri, albumName: String): Uri? {
-        val fileName = getFileNameFromUri(originalUri)
-        if (fileName == null) {
-            Log.w(TAG, "Cannot get filename from URI: $originalUri")
-            return null
-        }
-        return findExistingImageInAlbum(albumName, fileName)
-    }
-
-    /**
-     * 批量查找图片在系统相册中的新 URI
-     * 
-     * @param originalUris 原始 URI 列表
-     * @param albumName 目标相册名称
-     * @return Map<原始URI字符串, 新URI>，只包含成功找到的映射
-     */
-    fun findNewUrisInSystemAlbum(originalUris: List<Uri>, albumName: String): Map<String, Uri> {
-        val result = mutableMapOf<String, Uri>()
-        var fileNameNotFound = 0
-        var imageNotFound = 0
-        
-        for (uri in originalUris) {
-            val fileName = getFileNameFromUri(uri)
-            if (fileName == null) {
-                fileNameNotFound++
-                Log.w(TAG, "Cannot get filename from URI (might be deleted): $uri")
-                continue
-            }
-            
-            val newUri = findExistingImageInAlbum(albumName, fileName)
-            if (newUri != null) {
-                result[uri.toString()] = newUri
-                Log.d(TAG, "Found new URI: $uri -> $newUri (file: $fileName)")
-            } else {
-                imageNotFound++
-                Log.w(TAG, "Image not found in system album '$albumName': $fileName")
-            }
-        }
-        
-        Log.d(TAG, "findNewUrisInSystemAlbum summary for '$albumName': found=${result.size}, fileNameNotFound=$fileNameNotFound, imageNotFound=$imageNotFound, total=${originalUris.size}")
-        return result
-    }
 
     /**
      * 检查目标相册中是否已存在同名文件
@@ -838,179 +741,9 @@ class SystemAlbumSyncManager private constructor(private val context: Context) {
         }
     }
 
-    /**
-     * 扫描文件夹到媒体库
-     */
-    private fun scanMediaFolder(folder: File) {
-        folder.listFiles()?.forEach { file ->
-            if (file.isFile && isImageFile(file)) {
-                scanMediaFile(file)
-            }
-        }
-    }
 
-    /**
-     * 判断是否为图片文件
-     */
-    private fun isImageFile(file: File): Boolean {
-        val extension = file.extension.lowercase()
-        return extension in listOf("jpg", "jpeg", "png", "gif", "webp", "heic", "heif")
-    }
-
-    /**
-     * 检查相册是否已同步到系统
-     */
-    suspend fun isAlbumSynced(albumName: String): Boolean = withContext(Dispatchers.IO) {
-        val albumFolder = getAlbumFolder(albumName)
-        albumFolder.exists() && albumFolder.isDirectory
-    }
-
-    /**
-     * 获取系统相册中的图片数量
-     */
-    suspend fun getSystemAlbumImageCount(albumName: String): Int = withContext(Dispatchers.IO) {
-        val albumFolder = getAlbumFolder(albumName)
-        if (!albumFolder.exists()) return@withContext 0
-
-        albumFolder.listFiles()?.count { file ->
-            file.isFile && isImageFile(file)
-        } ?: 0
-    }
-
-    /**
-     * 同步结果详情
-     */
-    data class SyncResultDetail(
-        val newlySynced: Int,      // 新同步的图片数
-        val alreadyExists: Int,    // 已存在跳过的图片数
-        val failed: Int,           // 失败的图片数
-        val uriMapping: Map<String, Uri> = emptyMap()  // 原URI字符串 -> 新URI 映射
-    ) {
-        val total get() = newlySynced + alreadyExists + failed
-        val success get() = newlySynced + alreadyExists
-    }
-
-    /**
-     * 同步相册到系统
-     *
-     * @param albumName 相册名称
-     * @param imageUris 图片 URI 列表
-     * @param syncMode 同步模式：COPY 或 MOVE
-     * @param onProgress 进度回调 (current, total)
-     * @return 同步结果详情（包含 URI 映射，用于更新 AlbumMapping）
-     */
-    suspend fun syncAlbumToSystem(
-        albumName: String,
-        imageUris: List<Uri>,
-        syncMode: SyncMode = SyncMode.MOVE,
-        onProgress: ((Int, Int) -> Unit)? = null
-    ): SyncResultDetail = withContext(Dispatchers.IO) {
-        var newlySynced = 0
-        var alreadyExists = 0
-        var failed = 0
-        val uriMapping = mutableMapOf<String, Uri>()  // 收集原URI -> 新URI 映射
-
-        // 确保相册存在
-        createSystemAlbum(albumName)
-        
-        // #region agent log
-        Log.d("DEBUG_SYNC", "[B1,B2,B3] syncAlbumToSystem:entry | albumName=$albumName | imageCount=${imageUris.size} | syncMode=${syncMode.name} | firstUri=${imageUris.firstOrNull()}")
-        // #endregion
-
-        imageUris.forEachIndexed { index, uri ->
-            onProgress?.invoke(index + 1, imageUris.size)
-            
-            val fileName = getFileNameFromUri(uri)
-            
-            // #region agent log
-            Log.d("DEBUG_SYNC", "[B1,B2] Processing image | index=$index | fileName=$fileName | albumName=$albumName | uri=$uri")
-            // #endregion
-
-            // 先检查是否已存在
-            val existingUri = fileName?.let { findExistingImageInAlbum(albumName, it) }
-            
-            if (existingUri != null) {
-                // 已存在，记录映射（原URI -> 已存在的URI）
-                alreadyExists++
-                uriMapping[uri.toString()] = existingUri
-                // #region agent log
-                Log.d("DEBUG_SYNC", "[B1,B2] Image sync result | index=$index | fileName=$fileName | status=skipped | existingUri=$existingUri")
-                // #endregion
-            } else {
-                // 不存在，执行同步
-                val result = when (syncMode) {
-                    SyncMode.COPY -> addImageToSystemAlbum(uri, albumName)
-                    SyncMode.MOVE -> moveImageToSystemAlbum(uri, albumName)
-                }
-                
-                if (result != null) {
-                    newlySynced++
-                    uriMapping[uri.toString()] = result  // 记录映射（原URI -> 新URI）
-                    // #region agent log
-                    Log.d("DEBUG_SYNC", "[B1,B2] Image sync result | index=$index | fileName=$fileName | status=synced | resultUri=$result")
-                    // #endregion
-                } else {
-                    failed++
-                    // #region agent log
-                    Log.d("DEBUG_SYNC", "[B1,B2] Image sync result | index=$index | fileName=$fileName | status=failed")
-                    // #endregion
-                }
-            }
-        }
-
-        val modeText = if (syncMode == SyncMode.MOVE) "moved" else "copied"
-        Log.d(TAG, "Synced album '$albumName': newlySynced=$newlySynced, alreadyExists=$alreadyExists, failed=$failed, mappings=${uriMapping.size} ($modeText)")
-        
-        // 更新最后一张图片（封面）的 DATE_MODIFIED，确保它在系统相册中显示为封面
-        // 系统相册按 DATE_MODIFIED DESC 选择封面
-        if (imageUris.isNotEmpty()) {
-            val lastFileName = getFileNameFromUri(imageUris.last())
-            if (lastFileName != null) {
-                updateImageDateModified(albumName, lastFileName)
-            }
-        }
-        
-        SyncResultDetail(newlySynced, alreadyExists, failed, uriMapping)
-    }
     
-    /**
-     * 更新图片的 DATE_MODIFIED 为当前时间
-     * 用于确保封面图片在系统相册中显示正确
-     */
-    private fun updateImageDateModified(albumName: String, fileName: String) {
-        try {
-            val existingUri = findExistingImageInAlbum(albumName, fileName)
-            if (existingUri != null) {
-                val updateValues = ContentValues().apply {
-                    put(MediaStore.Images.Media.DATE_MODIFIED, System.currentTimeMillis() / 1000)
-                }
-                val updated = contentResolver.update(existingUri, updateValues, null, null)
-                if (updated > 0) {
-                    Log.d(TAG, "Updated DATE_MODIFIED for cover image: $fileName")
-                }
-            }
-        } catch (e: Exception) {
-            // 更新失败不影响同步结果，只记录日志
-            Log.w(TAG, "Failed to update DATE_MODIFIED for cover image: $fileName", e)
-        }
-    }
 
-    /**
-     * 处理单张图片同步
-     *
-     * @param imageUri 图片 URI
-     * @param albumName 相册名称
-     * @param syncMode 同步模式
-     * @return 新图片 URI，失败返回 null
-     */
-    suspend fun syncImage(
-        imageUri: Uri,
-        albumName: String,
-        syncMode: SyncMode
-    ): Uri? = when (syncMode) {
-        SyncMode.COPY -> addImageToSystemAlbum(imageUri, albumName)
-        SyncMode.MOVE -> moveImageToSystemAlbum(imageUri, albumName)
-    }
 
     // ========== 直接操作系统相册（图库集成） ==========
 
@@ -1225,19 +958,4 @@ class SystemAlbumSyncManager private constructor(private val context: Context) {
         }
     }
 
-    /**
-     * 获取图片当前所属的 bucket 名称
-     */
-    fun getImageBucketName(imageUri: Uri): String? {
-        val projection = arrayOf(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
-        contentResolver.query(imageUri, projection, null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val bucketColumn = cursor.getColumnIndex(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
-                if (bucketColumn >= 0) {
-                    return cursor.getString(bucketColumn)
-                }
-            }
-        }
-        return null
-    }
 }

@@ -46,8 +46,6 @@ object NasDuplicatePolicy {
             .sortedByDescending { it.wastedBytes }
     }
 
-    /** 全部组的可释放空间合计。 */
-    fun totalWasted(groups: List<Group>): Long = groups.sumOf { it.wastedBytes }
 
     /**
      * r638（用户拍板）：重复文件处置动作的隔离路径构造 —— 与 com.liangqing.photos.sync.SyncExecutor

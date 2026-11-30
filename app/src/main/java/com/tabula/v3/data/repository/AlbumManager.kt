@@ -416,27 +416,7 @@ class AlbumManager(private val context: Context) {
         _hiddenAndExcludedCount.value = hiddenCount + excludedCount
     }
     
-    /**
-     * 获取所有隐藏的图集列表
-     * 
-     * @return 隐藏的图集列表
-     */
-    fun getHiddenAlbums(): List<Album> {
-        val hiddenIds = _metadata.value
-            .filter { it.value.isHidden }
-            .keys
-        return _albums.value.filter { it.id in hiddenIds }
-    }
 
-    /**
-     * 获取所有被屏蔽的图集列表
-     * 
-     * @return 被屏蔽的图集列表
-     */
-    fun getExcludedAlbums(): List<Album> {
-        val excludedIds = getExcludedAlbumIds()
-        return _albums.value.filter { it.id in excludedIds }
-    }
 
     /**
      * 删除空图集（删除系统文件夹，仅当图集内没有图片时允许）
@@ -479,13 +459,6 @@ class AlbumManager(private val context: Context) {
         return@withContext deleted
     }
 
-    /**
-     * 获取所有相册（从系统相册读取，合并元数据）
-     */
-    suspend fun getAllAlbums(): List<Album> = withContext(Dispatchers.IO) {
-        refreshAlbumsFromSystem()
-        _albums.value
-    }
 
     /**
      * 重新排序相册
@@ -550,58 +523,7 @@ class AlbumManager(private val context: Context) {
 
     // ========== 图片归类（直接操作系统相册） ==========
 
-    /**
-     * 将图片添加到相册（复制图片到目标 bucket）
-     * 
-     * 注意：此方法会立即执行复制，用于批量操作等场景。
-     * 对于用户交互式归档，应使用 queueImageToAlbum() + commitPendingArchive() 组合，
-     * 以支持撤销功能。
-     * 
-     * 为什么用复制而不是移动？
-     * - Android 10+ 对非本应用创建的文件有写入限制
-     * - 移动操作需要用户每次授权，体验差
-     * - 复制操作（创建新文件）不需要额外授权
-     * - 原图通过"清理原图"功能批量删除，一次授权即可
-     */
-    suspend fun addImageToAlbum(
-        imageId: Long,
-        imageUri: String,
-        albumId: String  // albumId 就是 bucket 名称
-    ) = withContext(Dispatchers.IO) {
-        val uri = Uri.parse(imageUri)
-        
-        Log.d(TAG, "Copying image $imageId to bucket: $albumId")
-        
-        // 复制图片到目标 bucket（不是移动）
-        val newUri = syncManager.addImageToSystemAlbum(uri, albumId)
-        
-        if (newUri != null) {
-            Log.d(TAG, "Successfully copied image to $albumId, newUri: $newUri")
-            
-            // 记录原图位置，用于后续清理
-            addSourceImageRecord(albumId, imageUri)
-            
-            // 记录使用频率（用于智能排序）
-            usageTracker.recordUsage(albumId)
-            
-            // 刷新图集列表以更新图片数量
-            refreshAlbumsFromSystem()
-        } else {
-            Log.e(TAG, "Failed to copy image to $albumId")
-        }
-    }
 
-    /**
-     * 获取图片所属的相册（通过 BUCKET_DISPLAY_NAME）
-     */
-    suspend fun getAlbumsForImage(imageId: Long): List<Album> = withContext(Dispatchers.IO) {
-        // 从系统相册查询图片的 bucket
-        val images = imageRepository.getAllImages()
-        val image = images.find { it.id == imageId }
-        val bucketName = image?.bucketDisplayName ?: return@withContext emptyList()
-        
-        _albums.value.filter { it.name == bucketName }
-    }
 
     /**
      * 获取相册内的所有图片 ID（从系统相册读取）
@@ -623,24 +545,7 @@ class AlbumManager(private val context: Context) {
         images.map { Pair(it.id, it.uri.toString()) }
     }
 
-    /**
-     * 获取图片所属的相册名称
-     */
-    suspend fun getAlbumIdsForImage(imageId: Long): Set<String> = withContext(Dispatchers.IO) {
-        val images = imageRepository.getAllImages()
-        val image = images.find { it.id == imageId }
-        val bucketName = image?.bucketDisplayName
-        if (bucketName != null) setOf(bucketName) else emptySet()
-    }
 
-    /**
-     * 根据图片 ID 列表获取对应的 URI 列表
-     */
-    suspend fun getImageUrisForKeys(imageKeys: List<String>): List<Uri> = withContext(Dispatchers.IO) {
-        val images = imageRepository.getAllImages()
-        val imageMap = images.associateBy { it.key }
-        imageKeys.mapNotNull { imageMap[it]?.uri }
-    }
 
     /**
      * 检查 URI 是否仍然有效
@@ -897,14 +802,6 @@ class AlbumManager(private val context: Context) {
         }
     }
     
-    /**
-     * 获取指定图集的待清理原图 URI 列表
-     */
-    fun getSourceImagesForAlbum(albumId: String): List<Uri> {
-        return _sourceImages.value[albumId]?.mapNotNull { 
-            try { Uri.parse(it) } catch (e: Exception) { null }
-        } ?: emptyList()
-    }
     
     /**
      * 获取所有待清理的原图 URI
@@ -1065,21 +962,6 @@ class AlbumManager(private val context: Context) {
         )
     }
 
-    /**
-     * 获取指定图集的待清理原图
-     */
-    suspend fun getCleanableUrisForAlbum(albumId: String): CleanableUrisResult = withContext(Dispatchers.IO) {
-        val sourceUris = getSourceImagesForAlbum(albumId)
-        // 验证 URI 是否仍然有效
-        val validUris = sourceUris.filter { isUriValid(it, context.contentResolver) }
-        
-        CleanableUrisResult(
-            sourceUris = validUris,
-            orphanUris = emptyList(),
-            sourceTotalCount = sourceUris.size,
-            orphanTotalCount = 0
-        )
-    }
 
     /**
      * 清除已删除的原图记录

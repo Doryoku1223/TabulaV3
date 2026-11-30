@@ -172,28 +172,6 @@ class PreloadingManager(
         }
     }
 
-    /**
-     * 立即预加载指定索引的图片（优先级更高）
-     *
-     * @param images 图片列表
-     * @param indices 要预加载的索引列表
-     * @param cardSize 卡片尺寸
-     */
-    fun preloadImmediate(
-        images: List<ImageFile>,
-        indices: List<Int>,
-        cardSize: IntSize
-    ) {
-        scope.launch {
-            mutex.withLock {
-                indices.forEach { index ->
-                    val image = images.getOrNull(index) ?: return@forEach
-                    preloadImage(image, cardSize)
-                    preloadedIndices.add(index)
-                }
-            }
-        }
-    }
 
     /**
      * 重置预加载状态（例如切换相册时）

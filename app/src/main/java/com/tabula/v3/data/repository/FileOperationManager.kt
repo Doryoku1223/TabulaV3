@@ -180,30 +180,6 @@ class FileOperationManager(private val context: Context) {
         }
     }
 
-    /**
-     * 从回收站恢复图片（Android 12+ 支持）
-     *
-     * @param uri 图片 URI
-     * @return 是否成功
-     */
-    suspend fun restoreFromTrash(uri: Uri): DeleteResult = withContext(Dispatchers.IO) {
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val pendingIntent = MediaStore.createTrashRequest(
-                    contentResolver,
-                    listOf(uri),
-                    false  // 从回收站恢复
-                )
-                return@withContext DeleteResult.NeedsPermission(pendingIntent.intentSender, listOf(uri))
-            } else {
-                // 旧版本不支持
-                return@withContext DeleteResult.Error("此 Android 版本不支持恢复功能")
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Restore from trash failed: ${e.message}")
-            return@withContext DeleteResult.Error(e.message ?: "恢复失败")
-        }
-    }
 
     /**
      * 检查 URI 是否仍然有效

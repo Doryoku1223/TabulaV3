@@ -222,21 +222,6 @@ class AlbumUsageTracker(private val context: Context) {
         return score
     }
 
-    /**
-     * 获取图集的使用统计信息
-     */
-    fun getAlbumStats(albumId: String): AlbumUsageStats? {
-        val records = usageRecords.filter { it.albumId == albumId }
-        if (records.isEmpty()) return null
-        
-        val now = System.currentTimeMillis()
-        return AlbumUsageStats(
-            albumId = albumId,
-            weightedScore = calculateScore(records, now),
-            lastUsedAt = records.maxOf { it.timestamp },
-            totalCount = records.size
-        )
-    }
 
     /**
      * 设置手动排序锁定
@@ -326,15 +311,6 @@ class AlbumUsageTracker(private val context: Context) {
         return manualOrderLocks.values.any { it > now }
     }
 
-    /**
-     * 清除指定图集的所有使用记录（当图集被删除时调用）
-     */
-    fun clearAlbumRecords(albumId: String) {
-        usageRecords.removeAll { it.albumId == albumId }
-        manualOrderLocks.remove(albumId)
-        saveToFileAsync()
-        Log.d(TAG, "Cleared all records for album: $albumId")
-    }
 
     // ========== 持久化 ==========
 

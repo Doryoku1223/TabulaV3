@@ -110,31 +110,4 @@ data class ImageFile(
     val hasDimensionInfo: Boolean
         get() = width > 0 && height > 0
 
-    companion object {
-        /**
-         * 从 MediaStore cursor 创建 ImageFile
-         */
-        fun fromCursor(
-            id: Long,
-            displayName: String,
-            dateModified: Long,
-            size: Long,
-            width: Int,
-            height: Int,
-            bucketDisplayName: String?,
-            orientation: Int = 0
-        ): ImageFile {
-            return ImageFile(
-                id = id,
-                uri = Uri.parse("content://media/external/images/media/$id"),
-                displayName = displayName,
-                dateModified = dateModified,
-                size = size,
-                width = width,
-                height = height,
-                bucketDisplayName = bucketDisplayName,
-                orientation = orientation
-            )
-        }
-    }
 }

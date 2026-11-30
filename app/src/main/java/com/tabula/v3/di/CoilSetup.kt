@@ -135,24 +135,4 @@ object CoilSetup {
             diskCache?.clear()
         }
     }
-
-    /**
-     * 获取缓存大小信息（用于调试）
-     */
-    fun getCacheStats(context: Context): CacheStats {
-        val loader = getImageLoader(context)
-        return CacheStats(
-            memoryCacheSize = loader.memoryCache?.size ?: 0,
-            memoryCacheMaxSize = loader.memoryCache?.maxSize ?: 0,
-            diskCacheSize = loader.diskCache?.size ?: 0,
-            diskCacheMaxSize = loader.diskCache?.maxSize ?: 0
-        )
-    }
-
-    data class CacheStats(
-        val memoryCacheSize: Int,
-        val memoryCacheMaxSize: Int,
-        val diskCacheSize: Long,
-        val diskCacheMaxSize: Long
-    )
 }

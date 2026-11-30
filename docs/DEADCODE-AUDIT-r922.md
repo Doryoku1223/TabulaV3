@@ -102,3 +102,39 @@ data class 属性、`@Suppress` 的 `MainActivity.albumMappings`（注释写明�
 
 ⚠️ **每批删完必须跑门禁**：这些符号零引用是静态结论，但本仓库有 `SourceScan` 这类读源码的护栏，
 删掉后可能让某条护栏的 `contains` 变假绿（而不是变红）—— 那种情况门禁看不出来，只能人工核对。
+
+---
+
+## r944 执行结果（2026-12-01）—— A′ 档已清理 50 / 52
+
+**结论**：文档列的 54 个零引用公共 API 全部仍然存在（r927–r943 重构没顺手删），
+按本文件 A′ 清单**实际删除 50 个 + 9 个附随孤儿 = 960 行**（13 个文件）。
+
+| 批次 | 文件 | 删除 | 说明 |
+|---|---|---|---|
+| 批一 | `SystemAlbumSyncManager.kt` | 9 + 3 孤儿 / 256 行 | 旧同步链路；该类活方法（createBucket 等）未动 |
+| 批二 | `ImageHashCache.kt` | 5 + `CacheStats` / 108 行 | 批量版 `getHashesBatch` 保留 |
+| 批三 | `AlbumManager.kt` | 8 + `getSourceImagesForAlbum` / 118 行 | `getCleanableUrisForAllAlbums` 等活方法保留 |
+| 批四 | `LocalImageRepository.kt` | 5 + 2 孤儿 / 248 行 | `loadAllData` 是唯一活路径 |
+| 批六 | `AppPreferences.kt` | 7 / 83 行 | 与 `…Brief` / `…Counts` 近名，逐条按全名删 |
+| 批七 | 9 处零散（ImageFile / FileOperationManager / AlbumUsageTracker×2 / PreloadingManager / StorageStatsManager / CoilSetup+CacheStats / RecycleBinManager / NasDuplicatePolicy） | 9 + 1 孤儿 / 约 160 行 | — |
+
+**没删的（有理由）**：
+
+- `IndexEntities.mediaTypeToString` / `stringToMediaType` —— **r922 本文 A′ 档的误判**：它们是 Room `@TypeConverter`，
+  删了 `kaptDebugKotlin` 直接失败。已在本文件顶部补了警告？没有 —— 见下条「教训」。
+- `AlbumCleanupEngine` 那 5 个：删除脚本在这一个文件上把仍在使用的 `analyzeAlbum` 一起吞了（见教训），整文件回滚，本轮不动。
+- `RoomMediaFeatureStore.nasVerdictCount`：同一次误删把 `lookup` 带走，整文件回滚。
+- `CardPlaceResolver.probeRecentPhotos/recentImageUris`、`LocalIndexRunner.poke`、`NasSyncViewModel.isCacheStale`：
+  属「调试预留 / 注释声称在用」，留待确认后再删（`isCacheStale` 的 KDoc 与实现不一致，可能是漏接线）。
+
+**教训（脚本删死代码必读）**：
+
+1. **按符号名 + 花括号配平自动删，会误吞相邻代码**：本轮在 `AlbumCleanupEngine.kt`（删了 154 行、预期 66）
+   与 `RoomMediaFeatureStore.kt` 上各吞掉一个活函数。**编译是唯一可靠裁判** —— 删完必须立刻 `compileDebugKotlin`，
+   报未解析引用就整文件 `git checkout --` 回滚，不要试图手工补。
+2. **删除会让 i18n 基线「变松」**：`FileOperationManager.kt` 从 6 降到 4，`I18nBaselineTest` 要求精确相等，
+   必须 `python tools/lq_i18n_baseline.py --write --file <路径>` 收紧（它会重写整份文件，但只有这一行会变）。
+3. 删完还要清「副产品」：空 `companion object`（detekt `EmptyClassBlock`）、只被已删函数调用的私有函数
+   （detekt `UnusedPrivateMember`）。本轮各命中一处。
+

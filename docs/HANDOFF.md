@@ -1,18 +1,20 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r943 交接快照 · 2026-12-01 00:0x · **真机可用**）
+## 🚨 换手第一屏（r944 交接快照 · 2026-12-01 07:3x · **真机可用**）
 
 > **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近记账（r912–r922）在 `## r896` 之前；
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准。**代码基线 = r943**（r927–r942 见各轮；r943 = NAS 卡元数据同口径修复 +
-  完成页会话小结随「还原 / 撤销」回刷），版本 **755 / 0.62.67-liangqing**（`app/build.gradle.kts:34`），**未 push**。
-- **出货包**：`两清-r943-NAS元数据与会话小结-0.62.67.apk`（134,801,324 B，md5 `a5a70b513d585a6fe8c79d2376c175c3`，debug）。
+- **HEAD** 以 `git log -1` 为准。**代码基线 = r944**（r944 = 死代码清理 960 行 + TODO 过期条目校正），版本 **756 / 0.62.68-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **出货包**：`两清-r944-死代码清理960行-0.62.68.apk`（134,752,172 B，md5 `418561d15c4e782748104272726f9031`，debug，S10e 已装）。
   dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。
-- **GATE** = `testDebugUnitTest` **1697 / 0 失败 / 8 skipped**（r943 全量 `--rerun-tasks`，**7m33s**，`.shots/gate943.log`）
-  + detekt **0** + lint **0 Error / 233 warning**。⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
+- **GATE** = `testDebugUnitTest` **1697 / 0 失败 / 8 skipped**（r944 全量）+ detekt **0** + lint **0 Error**。
+  ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
+- ✅ **r944 死代码清理**：按 `docs/DEADCODE-AUDIT-r922.md` 删掉 **50 个零引用公共 API + 9 个附随孤儿 = 960 行 / 13 文件**
+  （SystemAlbumSyncManager 旧同步链路、ImageHashCache 单条 API、AlbumManager 旧查询、LocalImageRepository 旧查询、
+  AppPreferences 旧冷却口径等）；两个 Room `@TypeConverter` 与 `analyzeAlbum` 等 4 处误删已回滚。S10e 已装并冒烟。
 - ✅ **r943 两处**：① `NasDeckCard.kt` 第一行元数据改用与 `ImageCard` **逐字符相同**的
   `(Body / fontScale).coerceIn(Micro, Body)`，320dp + 2.0 不再省略成 `2026-11-25 2…`；
   ② 新增纯函数 `DeckSessionSummary.afterRestore` + `DeckLocalState.recycledKeys`，回收站「还原」后把那张
@@ -199,6 +201,49 @@ r941 完成页常显胶囊；r942 大字号完成页紧凑版式 + 卡片元数�
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r944（2026-12-01 07:0x–07:4x）—— 死代码清理 960 行 + TODO 过期条目校正（出货 756）
+
+### 一、四路只读排查（并行，互不抢 Gradle）
+
+| 路 | 结论 |
+|---|---|
+| 归类后「撤销」不回滚计数（P2） | **不是缺陷，是测量伪影**：计数是派生值 `currentBatch.size - currentIndex`，撤销分支会插回卡片并回退 index（`DeckScreen.kt:1965-1991`），两条路径都必然 +1；r938 真机 1.6s 内点撤销是通的。**下次必须 tap 与 `uiautomator dump` 同一条命令、间隔 <1.5s**，别用 `screencap` |
+| 完成页三按钮图标「成列」/ 2.0 高度不齐（P2） | 真因：`LqButton` 里是「图标+文字整组居中」，**根本没有图标列**，对齐只是三枚中文等长的巧合。修法已出（共享内容带 + 20dp 图标槽，1.0 像素零变化），**本轮没做**（要真机看 1.0/2.0 两档） |
+| 死代码清单复核 | r922 文档的 54 个符号**全部还在**，实测可删 52 个（两个 Room `@TypeConverter` 不能删），总计 ~1078 行 |
+| TODO P2 过期核查 | 1 条已被 r943 修掉、4 条描述过时（详见 `docs/TODO.md` 本轮改动） |
+
+### 二、死代码清理（本轮主体）
+
+按 `docs/DEADCODE-AUDIT-r922.md` A′ 档执行：**删 50 个零引用公共 API + 9 个附随孤儿 = 960 行 / 13 文件**。
+
+- 大头：`LocalImageRepository` 旧查询族 248 行（`getAllImagesExcludingTabulaAlbums` / `queryImagesWithBundle` 等，
+  活路径是 `loadAllData`）、`SystemAlbumSyncManager` 旧同步链路 256 行、`AlbumManager` 旧查询 118 行、
+  `ImageHashCache` 单条 API 108 行、`AppPreferences` 旧冷却口径 83 行。
+- 顺带清掉两个空 `companion object` / `CacheStats` 与一个只被已删函数调用的私有函数（detekt 抓出来的）。
+- `docs/i18n-baseline.txt` 的 `FileOperationManager.kt` 从 6 收紧到 4（`I18nBaselineTest` 要求精确相等）。
+
+**两个必须记住的坑（已写进 `DEADCODE-AUDIT-r922.md` 末尾）**：
+
+1. 自动脚本按「符号名 + 花括号配平」删，**会吞掉相邻活函数** —— 本轮在 `AlbumCleanupEngine.kt`（多删 88 行）与
+   `RoomMediaFeatureStore.kt`（把 `lookup` 带走）各撞一次，两个文件整块 `git checkout --` 回滚。编译是唯一裁判。
+2. 删完要清副产品：空 `companion object`（`EmptyClassBlock`）、只被删函数调用的私有函数（`UnusedPrivateMember`）。
+
+**没删的 12 个（有理由）**：两个 Room `@TypeConverter`（删了 kapt 直接失败）、`AlbumCleanupEngine` 5 个（脚本误删后整文件回滚，
+本轮不动）、`probeRecentPhotos` / `poke` / `isCacheStale` / `nasVerdictCount`（调试预留或注释声称在用，需先确认）。
+
+### 三、验证
+
+- 门禁 **1697 / 0 / 8** + detekt **0** + lint **0 Error**（1697 与 r943 同数：没有测试引用被删符号）。
+- S10e 装 756：启动正常、牌堆渲染正常、左滑 5→4 张待整理、右滑回 5，logcat 无 `FATAL EXCEPTION`。
+- APK 134,752,172 B（-49 KB），dex 最高仍 207 `NasDeckScreenKt`。
+
+### 四、留给下一手的两件事
+
+1. **完成页按钮**（P2 两条合并）：按上文修法做「共享内容带 + 20dp 图标槽 + 统一 `heightIn(min)`」，
+   必须真机看 1.0（应逐像素不变）与 320dp/2.0（三枚等高、不折行）两档。
+2. `AlbumCleanupEngine` 的 5 个死方法与 `isCacheStale`（KDoc 说 UI 在用、实际零调用，可能是漏接线）——
+   确认后一并处理。
 
 ## r943（2026-12-01 00:0x）—— NAS 卡元数据同口径 + 完成页会话小结随还原/撤销回刷（出货 755）
 
