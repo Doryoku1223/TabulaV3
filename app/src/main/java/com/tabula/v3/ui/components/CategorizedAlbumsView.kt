@@ -1096,6 +1096,27 @@ internal fun OtherAlbumsCard(
 }
 
 /**
+ * 拖拽落点：把 [movingId] 搬到 [targetIndex] 位，返回新的 id 顺序；不该动就返回 null。
+ *
+ * r935：**按 id 找当前位置**，不再信 dragStart 时记下的下标。拖动期间外部列表可能刷新过
+ * （相册被删 / 新增 / NAS 同步落下来），拿旧下标 `removeAt` 会搬错相册，列表变短时还会越界崩掉。
+ * 目标位越界按两端夹紧 —— 与夹紧后的「同一个位置」视为没动，不写盘。
+ */
+internal fun albumOrderAfterDrop(
+    current: List<Album>,
+    movingId: String,
+    targetIndex: Int
+): ImmutableList<String>? {
+    val ids = current.map { it.id }.toMutableList()
+    val from = ids.indexOf(movingId)
+    if (from < 0) return null
+    val to = targetIndex.coerceIn(0, ids.lastIndex)
+    if (to == from) return null
+    ids.add(to, ids.removeAt(from))
+    return ids.toImmutableList()
+}
+
+/**
  * ?????????????????????????
  * 
  * ?????????????3?????????????????????
@@ -1134,13 +1155,20 @@ private fun DraggableAlbumsGridInternal(
     
     // ========== ?????????? ==========
     // ??????????????????????????????? StateFlow ??????? UI "????"
-    var orderedAlbums by remember { mutableStateOf(albums) }
-    
-    // r934（P1-9 残留）：key 原来只取「id 集合」，计数/封面/名字变了都不会同步 ——
-    // 图库瓦片上的「N 张」因此停在旧值（瓦片 10、相册页 11），下拉刷新也要换个组合实例才跟得上。
-    // 现在整份 albums 做 key：内容一变化就用最新的 Album 对象覆盖本地副本，顺序仍以外部为准。
+    // r934（P1-9 残留）先把「本地副本只按 id 集合同步」改成整份 albums 做 key；r935 复查再拆细：
+    // **内容**永远取外部 albums（计数/封面一变就跟），**顺序**只在松手那一刻由本地先画。
+    // 这样拖动中来一次外部刷新（NAS 同步 / 重读 MediaStore）只会更新数字，不会把用户刚拖好的顺序改回去。
+    var localOrder by remember { mutableStateOf<ImmutableList<String>?>(null) }
+    val orderedAlbums = remember(albums, localOrder) {
+        val order = localOrder ?: return@remember albums
+        val rank = order.withIndex().associate { (index, id) -> id to index }
+        // 外部新冒出来的相册（排序里没有）落末尾，不抢已有位次
+        albums.sortedBy { rank[it.id] ?: Int.MAX_VALUE }
+    }
+
+    // 上游 reorderAlbums 写完盘重发列表、顺序追上这份本地顺序后，丢掉覆盖交还外部。
     LaunchedEffect(albums) {
-        orderedAlbums = albums
+        if (localOrder != null && albums.map { it.id } == localOrder) localOrder = null
     }
     
     // ?????
@@ -1498,16 +1526,15 @@ private fun DraggableAlbumsGridInternal(
                                                         HapticFeedback.lightTap(context)
                                                         onStartSelection(album.id)
                                                     } else {
-                                                        val targetIdx = currentTargetIndex
-                                                        val startIdx = draggingStartIndex
                                                         HapticFeedback.lightTap(context)
-                                                        if (targetIdx != startIdx && targetIdx >= 0) {
-                                                            val newList = orderedAlbums.toMutableList()
-                                                            val item = newList.removeAt(startIdx)
-                                                            newList.add(targetIdx, item)
-                                                            // r821：本地顺序状态跟着参数变成 ImmutableList，赋值处转一次。
-                                                            orderedAlbums = newList.toImmutableList()
-                                                            onReorder(newList.map { it.id })
+                                                        // 有没有真的挪动由 albumOrderAfterDrop 判定（按 id + 夹紧），
+                                                        // 不再比 dragStart 记下的下标 —— 那个下标可能已经过期。
+                                                        if (currentTargetIndex >= 0) {
+                                                            albumOrderAfterDrop(orderedAlbums, album.id, currentTargetIndex)
+                                                                ?.let { newOrder ->
+                                                                    localOrder = newOrder
+                                                                    onReorder(newOrder)
+                                                                }
                                                         }
                                                     }
                                                     // ?????????????

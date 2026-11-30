@@ -144,26 +144,10 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
     val genieAnimDuration = 440  // Genie动画时长（380ms - 更丝滑的吸入效果）
 
     // ========== 顶层卡片拖拽状态 ==========
-    val dragOffsetX = remember { Animatable(0f) }
-    val dragOffsetY = remember { Animatable(0f) }
-    val dragRotation = remember { Animatable(0f) }
-    val dragAlpha = remember { Animatable(1f) }
-    val dragScale = remember { Animatable(1f) }  // 新增：缩放动画
-
-    // 手势方向锁定
-    var lockedDirection by remember { mutableStateOf(SwipeDirection.NONE) }
-    var isDragging by remember { mutableStateOf(false) }
-    var hasDragged by remember { mutableStateOf(false) }  // 是否发生过有效拖动
-    var accumulatedDragDistance by remember { mutableFloatStateOf(0f) }  // 累计拖动距离
+    // r935：5 个 Animatable + 12 个 remember 收成 DeckDragState（见 DeckDragState.kt）。
+    // 字段、弹簧参数、复位时机与原来逐项一致 —— 只换了持有者。
+    val drag = rememberDeckDragState()
     val minDragDistance = 8f  // 最小拖动距离阈值，小于此值视为点击
-    var swipeThresholdHapticTriggered by remember { mutableStateOf(false) }
-    var deleteThresholdHapticTriggered by remember { mutableStateOf(false) }
-    var classifyThresholdHapticTriggered by remember { mutableStateOf(false) }
-    
-    // 自定义速度计算（解决 VelocityTracker 快速滑动时 speed rezero 的问题）
-    var dragStartTime by remember { mutableLongStateOf(0L) }
-    var dragStartOffsetX by remember { mutableFloatStateOf(0f) }
-    var dragStartOffsetY by remember { mutableFloatStateOf(0f) }
     
     // 归类模式状态
     var isClassifyMode by remember { mutableStateOf(false) }
@@ -300,25 +284,10 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
      * 使用 coroutineScope 确保所有动画完成后再继续执行后续逻辑，
      * 避免状态不一致问题
      */
-    suspend fun resetDragState() = coroutineScope {
-        // 并行执行所有动画，coroutineScope 会等待全部完成
-        // 使用更丝滑的弹簧参数：适中的阻尼比和较低的刚度
-        val smoothSpring = spring<Float>(
-            dampingRatio = Spring.DampingRatioMediumBouncy,  // 0.75，微弹跳更有活力
-            stiffness = Spring.StiffnessLow  // 200，更平滑的过渡
-        )
-        launch { dragOffsetX.animateTo(0f, smoothSpring) }
-        launch { dragOffsetY.animateTo(0f, smoothSpring) }
-        launch { dragRotation.animateTo(0f, smoothSpring) }
-        launch { dragAlpha.animateTo(1f, smoothSpring) }
-        launch { dragScale.animateTo(1f, smoothSpring) }
-        
-        // 动画完成后重置状态
-        lockedDirection = SwipeDirection.NONE
+    suspend fun resetDragState() {
+        // 拖拽字段整体交给持有者归位；归类模式与预加载的清理留在原地（它们各有别的入口）。
+        drag.animateToRest()
         breathScale = 0f
-        swipeThresholdHapticTriggered = false
-        deleteThresholdHapticTriggered = false
-        classifyThresholdHapticTriggered = false
         
         // 重置归类模式
         // 默认选中第一个相册（索引1，因为索引0是新建按钮）
@@ -410,7 +379,7 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                 
                 withContext(Dispatchers.Main.immediate) {
                     // 三重检查：方向、图片 ID、协程是否被取消
-                    if (lockedDirection == SwipeDirection.DOWN && 
+                    if (drag.lockedDirection == SwipeDirection.DOWN && 
                         preloadingImageId == targetImageId &&
                         coroutineContext.isActive) {
                         preloadedBitmap = bitmap
@@ -478,7 +447,7 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                 
                 withContext(Dispatchers.Main.immediate) {
                     // 三重检查：方向、图片 ID、协程是否被取消
-                    if (lockedDirection == SwipeDirection.UP && 
+                    if (drag.lockedDirection == SwipeDirection.UP && 
                         preloadingDeleteImageId == targetImageId &&
                         coroutineContext.isActive) {
                         preloadedDeleteBitmap = bitmap
@@ -523,24 +492,24 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
             if (isLastCard) {
                 // 滑动到完成页面：使用平滑的淡出效果，无需显示斜着的卡片
                 // 继续跟随手指拖动的方向，但更平滑
-                val currentX = dragOffsetX.value
+                val currentX = drag.offsetX.value
                 val targetX = if (currentX < 0) -screenWidthPx * 0.3f else screenWidthPx * 0.3f
                 
                 // 更短、更平滑的过渡动画
                 scope.launch { 
-                    dragOffsetX.animateTo(
+                    drag.offsetX.animateTo(
                         targetX, 
                         tween(150, easing = androidx.compose.animation.core.FastOutSlowInEasing)
                     ) 
                 }
                 scope.launch { 
-                    dragAlpha.animateTo(
+                    drag.alpha.animateTo(
                         0f, 
                         tween(150, easing = androidx.compose.animation.core.FastOutSlowInEasing)
                     ) 
                 }
                 scope.launch { 
-                    dragScale.animateTo(
+                    drag.scale.animateTo(
                         0.95f, 
                         tween(150, easing = androidx.compose.animation.core.FastOutSlowInEasing)
                     ) 
@@ -553,11 +522,11 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                 p.onIndexChange(p.currentIndex + 1)
 
                 // 重置状态
-                dragOffsetX.snapTo(0f)
-                dragOffsetY.snapTo(0f)
-                dragRotation.snapTo(0f)
-                dragAlpha.snapTo(1f)
-                dragScale.snapTo(1f)
+                drag.offsetX.snapTo(0f)
+                drag.offsetY.snapTo(0f)
+                drag.rotation.snapTo(0f)
+                drag.alpha.snapTo(1f)
+                drag.scale.snapTo(1f)
             } else {
                 // 正常的洗牌动画
                 val targetX = if (direction > 0) -baseOffsetPx else baseOffsetPx
@@ -565,9 +534,9 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                 
                 // 使用更丝滑的缓动曲线
                 val smoothEasing = androidx.compose.animation.core.FastOutSlowInEasing
-                scope.launch { dragOffsetX.animateTo(targetX, tween(shuffleAnimDuration, easing = smoothEasing)) }
-                scope.launch { dragOffsetY.animateTo(0f, tween(shuffleAnimDuration, easing = smoothEasing)) }
-                scope.launch { dragRotation.animateTo(targetRotation, tween(shuffleAnimDuration, easing = smoothEasing)) }
+                scope.launch { drag.offsetX.animateTo(targetX, tween(shuffleAnimDuration, easing = smoothEasing)) }
+                scope.launch { drag.offsetY.animateTo(0f, tween(shuffleAnimDuration, easing = smoothEasing)) }
+                scope.launch { drag.rotation.animateTo(targetRotation, tween(shuffleAnimDuration, easing = smoothEasing)) }
 
                 kotlinx.coroutines.delay(shuffleAnimDuration.toLong() / 2)
 
@@ -582,15 +551,15 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                     p.onIndexChange(newIndex)
                 }
 
-                dragOffsetX.snapTo(0f)
-                dragOffsetY.snapTo(0f)
-                dragRotation.snapTo(0f)
-                dragAlpha.snapTo(1f)
+                drag.offsetX.snapTo(0f)
+                drag.offsetY.snapTo(0f)
+                drag.rotation.snapTo(0f)
+                drag.alpha.snapTo(1f)
             }
         } finally {
             // 确保无论如何都重置状态，避免动画锁死
             isTransitioning = false
-            lockedDirection = SwipeDirection.NONE
+            drag.lockedDirection = SwipeDirection.NONE
             breathScale = 0f
         }
     }
@@ -657,8 +626,8 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
             
             // 将卡片的绝对坐标转换为相对于容器的坐标
             // 重要：加上当前的拖动偏移量，让 Genie 动画从实际松手位置开始，而非卡片原始位置
-            val currentDragX = dragOffsetX.value
-            val currentDragY = dragOffsetY.value
+            val currentDragX = drag.offsetX.value
+            val currentDragY = drag.offsetY.value
             val relativeSourceBounds = Rect(
                 left = topCardBounds.left + currentDragX,
                 top = topCardBounds.top + currentDragY,
@@ -668,7 +637,7 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
             
             if (bitmap != null) {
                 // 隐藏原始卡片
-                dragAlpha.snapTo(0f)
+                drag.alpha.snapTo(0f)
                 
                 // 启动Genie网格变形动画（向上吸入，下宽上窄）
                 p.genieController.startAnimation(
@@ -692,22 +661,17 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                 val finalOffsetX = targetCenterX - topCardBounds.center.x
                 val finalOffsetY = targetCenterY - topCardBounds.center.y
                 
-                scope.launch { dragOffsetX.animateTo(finalOffsetX, tween(animDuration, easing = easeInOut)) }
-                scope.launch { dragOffsetY.animateTo(finalOffsetY, tween(animDuration, easing = easeInOut)) }
-                scope.launch { dragScale.animateTo(0.05f, tween(animDuration, easing = easeInOut)) }
-                scope.launch { dragAlpha.animateTo(0f, tween(animDuration, easing = easeInOut)) }
+                scope.launch { drag.offsetX.animateTo(finalOffsetX, tween(animDuration, easing = easeInOut)) }
+                scope.launch { drag.offsetY.animateTo(finalOffsetY, tween(animDuration, easing = easeInOut)) }
+                scope.launch { drag.scale.animateTo(0.05f, tween(animDuration, easing = easeInOut)) }
+                scope.launch { drag.alpha.animateTo(0f, tween(animDuration, easing = easeInOut)) }
                 
                 kotlinx.coroutines.delay(animDuration.toLong())
                 p.onRemove(item)
             }
         } finally {
             // 确保状态正确重置
-            dragOffsetX.snapTo(0f)
-            dragOffsetY.snapTo(0f)
-            dragRotation.snapTo(0f)
-            dragAlpha.snapTo(1f)
-            dragScale.snapTo(1f)
-            lockedDirection = SwipeDirection.NONE
+            drag.resetAfterAnimation()
             breathScale = 0f
         }
     }
@@ -850,8 +814,8 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
             
             // 将卡片的绝对坐标转换为相对于容器的坐标
             // 重要：加上当前的拖动偏移量，让 Genie 动画从实际松手位置开始，而非卡片原始位置
-            val currentDragX = dragOffsetX.value
-            val currentDragY = dragOffsetY.value
+            val currentDragX = drag.offsetX.value
+            val currentDragY = drag.offsetY.value
             val relativeSourceBounds = Rect(
                 left = topCardBounds.left + currentDragX,
                 top = topCardBounds.top + currentDragY,
@@ -861,7 +825,7 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
             
             if (bitmap != null) {
                 // 隐藏原始卡片
-                dragAlpha.snapTo(0f)
+                drag.alpha.snapTo(0f)
                 
                 // 启动Genie网格变形动画
                 p.genieController.startAnimation(
@@ -885,10 +849,10 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                 val finalOffsetX = targetCenterX - topCardBounds.center.x
                 val finalOffsetY = targetCenterY - topCardBounds.center.y
                 
-                scope.launch { dragOffsetX.animateTo(finalOffsetX, tween(genieAnimDuration)) }
-                scope.launch { dragOffsetY.animateTo(finalOffsetY, tween(genieAnimDuration)) }
-                scope.launch { dragScale.animateTo(0.05f, tween(genieAnimDuration)) }
-                scope.launch { dragAlpha.animateTo(0f, tween(genieAnimDuration)) }
+                scope.launch { drag.offsetX.animateTo(finalOffsetX, tween(genieAnimDuration)) }
+                scope.launch { drag.offsetY.animateTo(finalOffsetY, tween(genieAnimDuration)) }
+                scope.launch { drag.scale.animateTo(0.05f, tween(genieAnimDuration)) }
+                scope.launch { drag.alpha.animateTo(0f, tween(genieAnimDuration)) }
                 
                 kotlinx.coroutines.delay(genieAnimDuration.toLong())
                 
@@ -900,12 +864,7 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
             }
         } finally {
             // 确保状态正确重置
-            dragOffsetX.snapTo(0f)
-            dragOffsetY.snapTo(0f)
-            dragRotation.snapTo(0f)
-            dragAlpha.snapTo(1f)
-            dragScale.snapTo(1f)
-            lockedDirection = SwipeDirection.NONE
+            drag.resetAfterAnimation()
             breathScale = 0f
             isClassifyMode = false
             selectedAlbumIndex = 0
@@ -1007,18 +966,18 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                         }
                         .graphicsLayer {
                             transformOrigin = TransformOrigin.Center
-                            translationX = dragOffsetX.value
-                            translationY = dragOffsetY.value
-                            rotationZ = dragRotation.value
-                            alpha = dragAlpha.value
-                            scaleX = dragScale.value
-                            scaleY = dragScale.value
+                            translationX = drag.offsetX.value
+                            translationY = drag.offsetY.value
+                            rotationZ = drag.rotation.value
+                            alpha = drag.alpha.value
+                            scaleX = drag.scale.value
+                            scaleY = drag.scale.value
                         }
                         .pointerInput(p.currentIndex) {
                             detectTapGestures(
                                 onTap = {
                                     // 只有没有发生拖动时才触发点击
-                                    if (!hasDragged && p.onCardClick != null) {
+                                    if (!drag.hasDragged && p.onCardClick != null) {
                                         val sourceRect = SourceRect(
                                             x = topCardBounds.left,
                                             y = topCardBounds.top,
@@ -1034,18 +993,16 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                         .pointerInput(p.currentIndex, p.albums) {
                             detectDragGestures(
                                 onDragStart = { startOffset ->
-                                    isDragging = true
-                                    hasDragged = false
-                                    accumulatedDragDistance = 0f  // 重置累计距离
+                                    drag.isDragging = true
+                                    drag.hasDragged = false
+                                    drag.accumulatedDistance = 0f  // 重置累计距离
                                     velocityTracker.resetTracking()
-                                    swipeThresholdHapticTriggered = false
-                                    deleteThresholdHapticTriggered = false
-                                    classifyThresholdHapticTriggered = false
+                                    drag.swipeThresholdHapticTriggered = false
+                                    drag.deleteThresholdHapticTriggered = false
+                                    drag.classifyThresholdHapticTriggered = false
                                     
                                     // 记录滑动起始时间和位置（用于自定义速度计算）
-                                    dragStartTime = System.currentTimeMillis()
-                                    dragStartOffsetX = startOffset.x
-                                    dragStartOffsetY = startOffset.y
+                                    drag.startTime = System.currentTimeMillis()
                                     
                                     // 性能优化：滑动开始时暂停预加载和启用快速检测模式
                                     preloadingManager.pause()
@@ -1058,7 +1015,7 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                                     )
                                     debugCardStackLog(
                                         "dragStart shuffle idx=${p.currentIndex} key=${currentItem.key} " +
-                                            "trans=$isTransitioning locked=$lockedDirection hasPrev=$hasPrev hasNext=$hasNext"
+                                            "trans=$isTransitioning locked=${drag.lockedDirection} hasPrev=$hasPrev hasNext=$hasNext"
                                     )
                                 },
                                 onDrag = { change, dragAmount ->
@@ -1066,16 +1023,16 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                                     velocityTracker.addPosition(change.uptimeMillis, change.position)
                                     
                                     // 累计拖动距离，超过阈值才标记为有效拖动
-                                    accumulatedDragDistance += kotlin.math.sqrt(
+                                    drag.accumulatedDistance += kotlin.math.sqrt(
                                         dragAmount.x * dragAmount.x + dragAmount.y * dragAmount.y
                                     )
-                                    if (accumulatedDragDistance > minDragDistance) {
-                                        hasDragged = true
+                                    if (drag.accumulatedDistance > minDragDistance) {
+                                        drag.hasDragged = true
                                     }
 
-                                    if (lockedDirection == SwipeDirection.NONE) {
-                                        val totalDx = abs(dragOffsetX.value + dragAmount.x)
-                                        val totalDy = abs(dragOffsetY.value + dragAmount.y)
+                                    if (drag.lockedDirection == SwipeDirection.NONE) {
+                                        val totalDx = abs(drag.offsetX.value + dragAmount.x)
+                                        val totalDy = abs(drag.offsetY.value + dragAmount.y)
                                         val totalDistance = kotlin.math.sqrt(totalDx * totalDx + totalDy * totalDy)
 
                                         // 改进：需要最小滑动距离才开始判定方向，避免微小抖动误判
@@ -1087,28 +1044,28 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                                         if (totalDistance > minLockDistance) {
                                             val verticalRatio = 1.73f  // tan(60°) ≈ 1.73
                                             
-                                            if (totalDy > totalDx * verticalRatio && dragOffsetY.value + dragAmount.y < 0) {
+                                            if (totalDy > totalDx * verticalRatio && drag.offsetY.value + dragAmount.y < 0) {
                                                 // 明显向上滑动
-                                                lockedDirection = SwipeDirection.UP
+                                                drag.lockedDirection = SwipeDirection.UP
                                             } else if (totalDy > totalDx * verticalRatio && 
-                                                       dragOffsetY.value + dragAmount.y > 0 && 
+                                                       drag.offsetY.value + dragAmount.y > 0 && 
                                                        (p.enableDownSwipeClassify || p.onDownSwipeTrigger != null)) {
                                                 // 明显向下滑动，且启用下滑功能
-                                                lockedDirection = SwipeDirection.DOWN
+                                                drag.lockedDirection = SwipeDirection.DOWN
                                             } else if (totalDx > totalDy * 0.58f) {
                                                 // X 位移占优势（tan(30°) ≈ 0.58），锁定为水平
-                                                lockedDirection = SwipeDirection.HORIZONTAL
+                                                drag.lockedDirection = SwipeDirection.HORIZONTAL
                                             }
                                         }
                                     }
 
                                     // 使用 UNDISPATCHED 避免每帧创建协程的调度开销
                                     scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                        when (lockedDirection) {
+                                        when (drag.lockedDirection) {
                                             SwipeDirection.UP -> {
-                                                val newY = (dragOffsetY.value + dragAmount.y).coerceAtMost(0f)
-                                                dragOffsetY.snapTo(newY)
-                                                dragOffsetX.snapTo(dragOffsetX.value + dragAmount.x * 0.3f)
+                                                val newY = (drag.offsetY.value + dragAmount.y).coerceAtMost(0f)
+                                                drag.offsetY.snapTo(newY)
+                                                drag.offsetX.snapTo(drag.offsetX.value + dragAmount.x * 0.3f)
                                                 
                                                 // 尽早开始预加载（方向锁定后立即开始）
                                                 if (!isPreloadingDelete && preloadedDeleteBitmap == null) {
@@ -1117,45 +1074,45 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                                                 
                                                 // 达到删除阈值时触发振动
                                                 if (p.enableSwipeHaptics &&
-                                                    !deleteThresholdHapticTriggered &&
+                                                    !drag.deleteThresholdHapticTriggered &&
                                                     -newY > deleteThresholdPx
                                                 ) {
-                                                    deleteThresholdHapticTriggered = true
+                                                    drag.deleteThresholdHapticTriggered = true
                                                     HapticFeedback.heavyTap(context)
                                                 }
                                                 
                                                 // 取消删除时触发振动（向下滑动回到阈值以下）
                                                 if (p.enableSwipeHaptics &&
-                                                    deleteThresholdHapticTriggered &&
+                                                    drag.deleteThresholdHapticTriggered &&
                                                     -newY <= deleteThresholdPx
                                                 ) {
-                                                    deleteThresholdHapticTriggered = false
+                                                    drag.deleteThresholdHapticTriggered = false
                                                     HapticFeedback.lightTap(context, throttle = true)
                                                 }
                                             }
                                             SwipeDirection.DOWN -> {
                                                 // 下滑归类模式
-                                                val newY = (dragOffsetY.value + dragAmount.y).coerceAtLeast(0f)
-                                                dragOffsetY.snapTo(newY)
-                                                dragOffsetX.snapTo(dragOffsetX.value + dragAmount.x * 0.7f)
+                                                val newY = (drag.offsetY.value + dragAmount.y).coerceAtLeast(0f)
+                                                drag.offsetY.snapTo(newY)
+                                                drag.offsetX.snapTo(drag.offsetX.value + dragAmount.x * 0.7f)
                                                 
                                                 // LIST_POPUP 模式：下滑触发弹层
                                                 if (p.onDownSwipeTrigger != null && !p.enableDownSwipeClassify) {
                                                     // 达到阈值时触发弹层并重置卡片
-                                                    if (newY > classifyThresholdPx && !classifyThresholdHapticTriggered) {
-                                                        classifyThresholdHapticTriggered = true
+                                                    if (newY > classifyThresholdPx && !drag.classifyThresholdHapticTriggered) {
+                                                        drag.classifyThresholdHapticTriggered = true
                                                         if (p.enableSwipeHaptics) {
                                                             HapticFeedback.mediumTap(context)
                                                         }
                                                         // 触发弹层
                                                         p.onDownSwipeTrigger.invoke()
-                                                        // 重置卡片位置（不重置 classifyThresholdHapticTriggered，避免持续触发振动）
+                                                        // 重置卡片位置（不重置 drag.classifyThresholdHapticTriggered，避免持续触发振动）
                                                         scope.launch {
-                                                            lockedDirection = SwipeDirection.NONE
-                                                            dragOffsetX.animateTo(0f, spring(stiffness = Spring.StiffnessMedium))
+                                                            drag.lockedDirection = SwipeDirection.NONE
+                                                            drag.offsetX.animateTo(0f, spring(stiffness = Spring.StiffnessMedium))
                                                         }
                                                         scope.launch {
-                                                            dragOffsetY.animateTo(0f, spring(stiffness = Spring.StiffnessMedium))
+                                                            drag.offsetY.animateTo(0f, spring(stiffness = Spring.StiffnessMedium))
                                                         }
                                                     }
                                                     return@launch
@@ -1174,14 +1131,14 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                                                 if (justEnteredClassifyMode) {
                                                     // 立即更新内部状态
                                                     isClassifyMode = true
-                                                    classifyStartX = dragOffsetX.value  // 记录进入归类模式时的X位置
+                                                    classifyStartX = drag.offsetX.value  // 记录进入归类模式时的X位置
                                                     classifyStartY = newY               // 记录进入归类模式时的Y位置
                                                     // 默认选中第一个相册（索引1），因为索引0是新建按钮
                                                     val defaultIndex = if (p.albums.isNotEmpty()) 1 else 0
                                                     selectedAlbumIndex = defaultIndex
                                                     lastSelectionChangeAt = SystemClock.uptimeMillis()
                                                     lastSelectedIndex = defaultIndex
-                                                    classifyThresholdHapticTriggered = true
+                                                    drag.classifyThresholdHapticTriggered = true
                                                     
                                                     // 只触发归类模式变化，不触发索引变化
                                                     // 索引变化由下面的 2D 选择逻辑统一处理
@@ -1196,7 +1153,7 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                                                 // 允许用户向上拖动取消归类模式
                                                 if (isClassifyMode && newY < classifyExitThresholdPx) {
                                                     isClassifyMode = false
-                                                    classifyThresholdHapticTriggered = false
+                                                    drag.classifyThresholdHapticTriggered = false
                                                     selectedAlbumIndex = 0
                                                     classifyStartY = 0f
                                                     lastSelectionChangeAt = SystemClock.uptimeMillis()
@@ -1229,7 +1186,7 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                                                     
                                                     if (shouldCalculate) {
                                                         // 快速计算新索引（内联计算，避免函数调用开销）
-                                                        val relativeX = dragOffsetX.value - classifyStartX
+                                                        val relativeX = drag.offsetX.value - classifyStartX
                                                         val relativeY = newY - classifyStartY
                                                         val colOffset = (relativeX / tagSwitchDistanceXPx).toInt()
                                                         val rowOffset = (relativeY / tagSwitchDistanceYPx).toInt()
@@ -1273,45 +1230,45 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                                                 
                                                 // 移除下滑缩放效果，避免性能开销
                                                 // val scaleProgress = (newY / (screenHeightPx * 0.2f)).coerceIn(0f, 1f)
-                                                // dragScale.snapTo(1f - scaleProgress * 0.1f)
+                                                // drag.scale.snapTo(1f - scaleProgress * 0.1f)
                                             }
                                             SwipeDirection.HORIZONTAL -> {
-                                                val newX = dragOffsetX.value + dragAmount.x
-                                                dragOffsetX.snapTo(newX)
-                                                dragOffsetY.snapTo(dragOffsetY.value + dragAmount.y * 0.2f)
+                                                val newX = drag.offsetX.value + dragAmount.x
+                                                drag.offsetX.snapTo(newX)
+                                                drag.offsetY.snapTo(drag.offsetY.value + dragAmount.y * 0.2f)
                                                 if (p.enableSwipeHaptics &&
-                                                    !swipeThresholdHapticTriggered &&
+                                                    !drag.swipeThresholdHapticTriggered &&
                                                     abs(newX) > swipeThresholdPx
                                                 ) {
-                                                    swipeThresholdHapticTriggered = true
+                                                    drag.swipeThresholdHapticTriggered = true
                                                     HapticFeedback.mediumTap(context)
                                                 }
                                             }
                                             else -> {
-                                                dragOffsetX.snapTo(dragOffsetX.value + dragAmount.x)
-                                                dragOffsetY.snapTo(dragOffsetY.value + dragAmount.y)
+                                                drag.offsetX.snapTo(drag.offsetX.value + dragAmount.x)
+                                                drag.offsetY.snapTo(drag.offsetY.value + dragAmount.y)
                                             }
                                         }
 
                                         // 旋转效果（归类模式下减弱）
-                                        val rotationFactor = if (lockedDirection == SwipeDirection.DOWN) 0.3f else 1f
-                                        val rotation = (dragOffsetX.value / screenWidthPx) * 15f * rotationFactor
-                                        dragRotation.snapTo(rotation.coerceIn(-20f, 20f))
+                                        val rotationFactor = if (drag.lockedDirection == SwipeDirection.DOWN) 0.3f else 1f
+                                        val rotation = (drag.offsetX.value / screenWidthPx) * 15f * rotationFactor
+                                        drag.rotation.snapTo(rotation.coerceIn(-20f, 20f))
 
-                                        breathScale = (abs(dragOffsetX.value) / swipeThresholdPx).coerceIn(0f, 1f)
+                                        breathScale = (abs(drag.offsetX.value) / swipeThresholdPx).coerceIn(0f, 1f)
                                     }
                                 },
                                 onDragEnd = {
-                                    isDragging = false
+                                    drag.isDragging = false
                                     val trackerVelocity = velocityTracker.calculateVelocity()
                                     
                                     // 自定义速度计算（解决 VelocityTracker 快速滑动时 speed rezero 的问题）
-                                    val elapsedTime = System.currentTimeMillis() - dragStartTime
+                                    val elapsedTime = System.currentTimeMillis() - drag.startTime
                                     val customVelocityX = if (elapsedTime > 0) {
-                                        (dragOffsetX.value * 1000f) / elapsedTime  // 转换为 px/s
+                                        (drag.offsetX.value * 1000f) / elapsedTime  // 转换为 px/s
                                     } else 0f
                                     val customVelocityY = if (elapsedTime > 0) {
-                                        (dragOffsetY.value * 1000f) / elapsedTime
+                                        (drag.offsetY.value * 1000f) / elapsedTime
                                     } else 0f
                                     
                                     // 取 VelocityTracker 和自定义计算的较大值
@@ -1319,8 +1276,8 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                                     val velocityY = if (abs(customVelocityY) > abs(trackerVelocity.y)) customVelocityY else trackerVelocity.y
 
                                     debugCardStackLog(
-                                        "dragEnd shuffle idx=${p.currentIndex} locked=$lockedDirection " +
-                                            "dx=${dragOffsetX.value} dy=${dragOffsetY.value} " +
+                                        "dragEnd shuffle idx=${p.currentIndex} locked=${drag.lockedDirection} " +
+                                            "dx=${drag.offsetX.value} dy=${drag.offsetY.value} " +
                                             "vX=$velocityX vY=$velocityY trans=$isTransitioning classify=$isClassifyMode"
                                     )
                                     
@@ -1329,12 +1286,12 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                                     com.tabula.v3.data.repository.ImageFeatureDetector.setFastMode(false)
 
                                     scope.launch {
-                                        when (lockedDirection) {
+                                        when (drag.lockedDirection) {
                                             SwipeDirection.UP -> {
-                                                if (abs(dragOffsetY.value) > deleteThresholdPx ||
+                                                if (abs(drag.offsetY.value) > deleteThresholdPx ||
                                                     abs(velocityY) > velocityThreshold
                                                 ) {
-                                                    executeDeleteAnimation(playHaptic = !deleteThresholdHapticTriggered)
+                                                    executeDeleteAnimation(playHaptic = !drag.deleteThresholdHapticTriggered)
                                                 } else {
                                                     resetDragState()
                                                 }
@@ -1349,18 +1306,18 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                                                 }
                                             }
                                             SwipeDirection.HORIZONTAL -> {
-                                                val triggered = abs(dragOffsetX.value) > swipeThresholdPx ||
+                                                val triggered = abs(drag.offsetX.value) > swipeThresholdPx ||
                                                         abs(velocityX) > velocityThreshold
 
                                                 if (triggered) {
-                                                    // dragOffsetX > 0 表示卡片向右移动（手指向右滑），对应"上一张"
-                                                    // dragOffsetX < 0 表示卡片向左移动（手指向左滑），对应"下一张"
-                                                    val direction = if (dragOffsetX.value > 0) -1 else 1
+                                                    // drag.offsetX > 0 表示卡片向右移动（手指向右滑），对应"上一张"
+                                                    // drag.offsetX < 0 表示卡片向左移动（手指向左滑），对应"下一张"
+                                                    val direction = if (drag.offsetX.value > 0) -1 else 1
                                                     
                                                     // 向前滑(direction > 0)始终允许，即使超出边界（进入完成页）
                                                     // 向后滑(direction < 0)需要有上一张
                                                     if (direction > 0 || (direction < 0 && hasPrev)) {
-                                                        if (p.enableSwipeHaptics && !swipeThresholdHapticTriggered) {
+                                                        if (p.enableSwipeHaptics && !drag.swipeThresholdHapticTriggered) {
                                                             HapticFeedback.mediumTap(context)
                                                         }
                                                         executeShuffleAnimation(direction)
@@ -1376,15 +1333,15 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                                                 // 如果速度够快或位移够大，根据主要方向决定动作
                                                 val absVelocityX = abs(velocityX)
                                                 val absVelocityY = abs(velocityY)
-                                                val absOffsetX = abs(dragOffsetX.value)
-                                                val absOffsetY = abs(dragOffsetY.value)
+                                                val absOffsetX = abs(drag.offsetX.value)
+                                                val absOffsetY = abs(drag.offsetY.value)
                                                 
                                                 // 水平方向占优势且达到阈值（位移或速度）
                                                 if ((absVelocityX > velocityThreshold || absOffsetX > swipeThresholdPx) &&
                                                     absVelocityX > absVelocityY && absOffsetX > absOffsetY) {
-                                                    val direction = if (dragOffsetX.value > 0) -1 else 1
+                                                    val direction = if (drag.offsetX.value > 0) -1 else 1
                                                     if (direction > 0 || (direction < 0 && hasPrev)) {
-                                                        if (p.enableSwipeHaptics && !swipeThresholdHapticTriggered) {
+                                                        if (p.enableSwipeHaptics && !drag.swipeThresholdHapticTriggered) {
                                                             HapticFeedback.mediumTap(context)
                                                         }
                                                         executeShuffleAnimation(direction)
@@ -1397,15 +1354,15 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                                             }
                                         }
                                         // 重置拖动标记
-                                        hasDragged = false
+                                        drag.hasDragged = false
                                     }
                                 },
                                 onDragCancel = {
-                                    isDragging = false
-                                    hasDragged = false
+                                    drag.isDragging = false
+                                    drag.hasDragged = false
                                     debugCardStackLog(
-                                        "dragCancel shuffle idx=${p.currentIndex} locked=$lockedDirection " +
-                                            "dx=${dragOffsetX.value} dy=${dragOffsetY.value} trans=$isTransitioning"
+                                        "dragCancel shuffle idx=${p.currentIndex} locked=${drag.lockedDirection} " +
+                                            "dx=${drag.offsetX.value} dy=${drag.offsetY.value} trans=$isTransitioning"
                                     )
                                     scope.launch { resetDragState() }
                                 }

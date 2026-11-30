@@ -273,7 +273,9 @@ class ImmutableCollectionParamsTest {
             v.contains("imageMap: ImmutableMap<Long, ImageFile>"))
         assertTrue("DraggableAlbumsGridInternal.albums 要用 ImmutableList",
             v.contains("private fun DraggableAlbumsGridInternal(") && v.contains("albums: ImmutableList<Album>"))
-        assertTrue("本地顺序状态赋值处要转", v.contains("orderedAlbums = newList.toImmutableList()"))
+        // r935：本地顺序不再存整份 Album 副本，只存 id 顺序（内容永远取外部 albums）——
+        // 但「局部顺序状态必须是不可变」这条不变，落点仍要转一次。
+        assertTrue("本地顺序落点要转 ImmutableList", v.contains("ids.toImmutableList()"))
     }
 
     @Test
