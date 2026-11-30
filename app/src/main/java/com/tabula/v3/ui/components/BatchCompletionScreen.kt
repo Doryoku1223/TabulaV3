@@ -13,16 +13,20 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
@@ -134,7 +138,7 @@ fun BatchCompletionScreen(
     
     // 序列帧动画循环（已移除：原来播放上游的 15 帧小猫）
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .then(pageBackground),
@@ -198,7 +202,17 @@ fun BatchCompletionScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(32.dp),
+                    // r941（用户拍板「胶囊要一直在」）：完成页也显示底部切换器，所以内容要给胶囊让位；
+                    // 同时保证「够高就居中、不够就滚动」—— 320dp + 1.5 字号下内容高于一屏，
+                    // 光加 padding 会被裁掉顶部（原来的 Box 居中不滚动）。
+                    .verticalScroll(rememberScrollState())
+                    .heightIn(min = maxHeight)
+                    .padding(
+                        start = 32.dp,
+                        top = 32.dp,
+                        end = 32.dp,
+                        bottom = 32.dp + LqResponsive.deckToggleClearance()
+                    ),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
