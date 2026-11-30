@@ -19,10 +19,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.tabula.v3.ui.util.HapticFeedback
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,6 +61,22 @@ internal fun OcrTextSheet(text: String, onDismiss: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            // r940：浮层自己吃掉指针事件。此前这里**只画不消费**，而查看器的上滑删除/下滑归类
+            // 注册在根部 `PointerEventPass.Initial`（SwipeableViewerOverlay 的 r181 注释）——
+            // Initial 在祖先侧先跑，子节点 Main pass 的消费轮不到它，于是「在文字上滑动」
+            // 会被累计成垂直处置，上滑过半阈值就把这张照片删了（用户报障）。
+            // 消费放在 Column 根、且在 padding 之前（命中区含留白）；滚动/选中/「收起」都在更深
+            // 的节点、同一轮 Main pass 先跑到，不受影响；受影响的是同层下方的照片页与根部的
+            // 点按关闭（detectTapGestures 会因 consumed 放弃）。
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    do {
+                        val event = awaitPointerEvent()
+                        event.changes.forEach { it.consume() }
+                    } while (event.changes.any { it.pressed })
+                }
+            }
             .background(Color(0xFF1C1C1E), RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
             .navigationBarsPadding()
             .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = sheetBottomPad)

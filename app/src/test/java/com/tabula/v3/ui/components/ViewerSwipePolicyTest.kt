@@ -62,6 +62,33 @@ class ViewerSwipePolicyTest {
         )
     }
 
+    // r940（用户报障「在图里的文字浮层上滑动，照片被删了」）：OCR 浮层与详情抽屉一样，
+    // 只是画在照片上的普通 Column，不消费拖动 ⇒ 祖先 Initial pass 的处置手势照收每个 move。
+    // 处置闸门必须整体关掉，而不是只靠浮层自己消费（Initial 先于子节点 Main pass）。
+    @Test fun `浮层盖在照片上时垂直处置手势必须整体让路`() {
+        fun enabled(
+            sheetOpen: Boolean = false,
+            ready: Boolean = true,
+            zoom: Float = 1f,
+            disposing: Boolean = false,
+            hasAction: Boolean = true
+        ) = ViewerSwipePolicy.verticalGestureEnabled(
+            readyForDismiss = ready,
+            currentZoom = zoom,
+            isDisposing = disposing,
+            overlaySheetOpen = sheetOpen,
+            hasDisposalAction = hasAction
+        )
+
+        assertTrue("没有浮层、未缩放、入场完成、有动作 ⇒ 手势照常", enabled())
+        assertFalse("「图里的文字」浮层展开时上滑不能删照片", enabled(sheetOpen = true))
+        // 其余前置条件逐条钉住，避免以后有人把它放宽成「只要不是 disposing 就启用」。
+        assertFalse("入场动画没结束不接", enabled(ready = false))
+        assertFalse("已缩放时垂直拖动是看细节，不是处置", enabled(zoom = 1.5f))
+        assertFalse("飞出动画没结束不接第二轮", enabled(disposing = true))
+        assertFalse("当前页没有删除/归类动作时不注册", enabled(hasAction = false))
+    }
+
     @Test fun `上滑提示胶囊的顶部留白只能用共享常量`() {
         val viewer = listOf(
             "com/tabula/v3/ui/components/SwipeableViewerOverlay.kt",

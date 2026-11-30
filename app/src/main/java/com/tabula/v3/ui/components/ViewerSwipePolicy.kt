@@ -23,6 +23,9 @@ object ViewerSwipePolicy {
      */
     const val HINT_TOP_PADDING_DP = 56
 
+    /** 视为「未缩放」的倍率上限：超过它就交给单指拖动看细节，垂直处置手势让路。 */
+    const val ZOOM_IDLE_THRESHOLD = 1.05f
+
     private const val DRAG_DAMPING = 0.35f
     private const val DELETE_FLING_RATIO = 0.75f
     private const val CLASSIFY_FLING_RATIO = 0.45f
@@ -31,6 +34,28 @@ object ViewerSwipePolicy {
     // r745：canDelete / canClassify 已删除 —— 查看器合并成一条条目列表 + 一套回调之后，
     // 「当前页有没有这个动作」就是「回调传了没有」，不再按本机/远端分叉。
     // 那两个函数正是 r201（提示条漏远端回调）与 r735/r736（换数据源漏接手势）的病灶。
+
+    /**
+     * 垂直处置手势（上滑删除 / 下滑归类）能不能注册。
+     *
+     * r480 的教训：底栏浮层（详情抽屉、r870 的「图里的文字」）只是**画在照片上**的普通
+     * Column，它们不消费拖动 ⇒ 祖先那条 `PointerEventPass.Initial` 的手势照样收到每一个
+     * move（Initial 在祖先侧先跑，子节点 Main pass 的消费根本轮不到），累计位移过阈值就
+     * 处置。抽屉那次表现为「详情里下滑变成整理照片」，文字浮层这次更糟：**在文字上滑动
+     * 会把照片上滑删掉**。所以只要有浮层盖在照片上，这条手势就必须整体不注册 —— 判断放
+     * 在这里是为了能纯 JVM 单测（组件侧只做翻译，不自己编条件）。
+     */
+    fun verticalGestureEnabled(
+        readyForDismiss: Boolean,
+        currentZoom: Float,
+        isDisposing: Boolean,
+        overlaySheetOpen: Boolean,
+        hasDisposalAction: Boolean,
+    ): Boolean = readyForDismiss &&
+        currentZoom <= ZOOM_IDLE_THRESHOLD &&
+        !isDisposing &&
+        !overlaySheetOpen &&
+        hasDisposalAction
 
     /** 拖动跟手位移：带阻尼，图片跟着手指走但不完全跑出屏。 */
     fun dragOffset(totalY: Float): Float = totalY * DRAG_DAMPING

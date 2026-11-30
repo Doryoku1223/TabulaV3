@@ -1,48 +1,41 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r939 交接快照 · 2026-11-30 20:5x · **真机可用**）
+## 🚨 换手第一屏（r940 交接快照 · 2026-11-30 21:5x · **真机可用**）
 
 > **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近记账（r912–r922）在 `## r896` 之前；
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准。**代码基线 = r939**（r927 拆文件 + r928 视频图集名统一 + r929 a11y 基线口径
-  + r930–r933 NAS 四个小块下沉 / 复查 + r934 图库瓦片计数跟随 + r935 拖拽状态持有者 + r936 归类状态持有者
-  + r937 预加载状态持有者 + r938 DRAW 路径收口 / 大字号折行修复 + r939 回收站还原补回牌堆批次），
-  版本 **751 / 0.62.63-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包**：`两清-r939-还原补回牌堆批次-0.62.63.apk`（134,784,940 B，md5 `df4dd5db4250a57d775d3788070f6203`，debug）。
-  r939 = 修「回收站还原后牌堆计数不重算」（`DeckRestorePush` 三文件接线，见 `## r939`）+ 一轮台账过期指路清理。
-  dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。出货口径**仍是 debug**（换口径在 TODO「待拍板」第 4 条）。
-- **GATE** = `testDebugUnitTest` **1688 / 0 失败 / 8 skipped**（r939 全量 `--rerun-tasks`，**5m46s**，`.shots/gate939.log`）
+- **HEAD** 以 `git log -1` 为准。**代码基线 = r940**（r927–r939 见下面各轮；r940 = 用户报的四处 UI/手势缺陷），
+  版本 **752 / 0.62.64-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包**：`两清-r940-四处用户报障-0.62.64.apk`（134,801,324 B，md5 `16c6786f88ce5526249a0c806bea6d91`，debug）。
+  r940 四处：① 关于页两张卡贴在一起；② 「图里的文字」浮层滑动误删照片；③ 完成页按钮图标不统一 /
+  字节文案压标题；④ 回到图库后底部胶囊消失。dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。
+- **GATE** = `testDebugUnitTest` **1689 / 0 失败 / 8 skipped**（r940 全量 `--rerun-tasks`，**6m11s**，`.shots/gate940.log`）
   + detekt **0** + lint **0 Error / 233 warning**。⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
-- ✅ **r939 主修：回收站「还原」后牌堆当场补回**。根因两层：「N 张待整理」只读 `DeckScreen` 的会话批次
-  （`DeckContent.kt:86`），而还原只复原 `allImages` / `deletedImages`（`MainActivity.restoreSoftDeleted`），
-  且回收站页打开时牌堆只是背景层、状态不丢 ⇒ 必须冷启动才对。修法：还原时推一次带 `seq` 的
-  `DeckRestorePush`（`DeckFeatureArgs` 新字段，不新增 `DeckScreen` 形参以避开 255 寄存器红线），
-  牌堆侧幂等补回缺的那几张，**不重扫 MediaStore**。**真机行为见 `## r939` §三**。
-- ✅ **r938（前一轮，双路验）**：DRAW 路径收口（`DrawModeParams` 1762 → 1570，与切牌共用两个持有者）+
-  大字号 1.5 折行/压字修复（`ModeToggle` 格宽按实测文字给，1.0 档逐像素 0 差异）。
-  真机摸牌回归（发牌/收牌/归类撤销/删除还原/冷启动复原、crash 空）在 r939 这轮补齐。
-- ✅ **P1-7 牌堆状态机三层 + DRAW 副本全部收口**：`CardStack.kt` 270（入口/参数）→ `SwipeableCardStackContent.kt`
-  **1116** → `DeckDragState` 89 / `DeckClassifyState` 166 / `DeckGeniePreload` 240；`DrawModeParams.kt` **1570**。
+- ✅ **r940 四处全在真机/模拟器验过**（详见 `## r940`）：
+  ① 真机量到三个卡距**都回到 54px = 16.0dp**（深浅两主题）；
+  ② 真机在文字层上/下滑各 260px，**照片全部幸存**，关浮层后「上滑再拖回」也不误处置；
+  ③ 模拟器三枚按钮都有 20dp 图标、文字左边界同列，字节文案居中在卡片正下方（不再压标题），1.5 字号不裁字；
+  ④ 完成页点「回到图库」后胶囊**稳定存在**，来回两轮一致。
+- ✅ **P1-11/12/13 记在 `docs/TODO.md`**：OCR 浮层手势闸门（`ViewerSwipePolicy.verticalGestureEnabled` + 浮层自己消费指针）、
+  关于页补 16dp 卡距、完成页图标/排版/胶囊显隐。
+- ✅ **P1-7 牌堆状态机三层 + DRAW 副本全部收口**：`CardStack.kt` 270 → `SwipeableCardStackContent.kt` **1116** →
+  `DeckDragState` 89 / `DeckClassifyState` 166 / `DeckGeniePreload` 240；`DrawModeParams.kt` **1570**。
   **这一层不要再无脑往下拆**，下一步只能动「两个外壳合并」（已定案不做，见 §4）。
 - ✅ **真机已恢复可用（2026-11-30 19:4x 起）**：S10e 无线调试（`adb-R58M21V1JTB-Zzsjom._adb-tls-connect._tcp`，
-  SM-G970U / Android 12 / 1080x2280 / density 540 = **320dp**），`deviceLocked=0`。**已上 751**。
-  r938/r939 把真机口径补齐了三块：① 非破坏手势；② 完整归类 + 撤销、完整删除 + 回收站还原；③ 摸牌样式全流程。
-- ✅ **r928 补齐了 r927 没覆盖的两块（模拟器口径）**：720dp 档牌堆、大字号 1.5 档、手机独有牌堆下滑归类；
-  走通需要 mock NAS 匹配率 ≥~90%（做法与踩坑见 `## r928`）。
-- ✅ **r929 两个口径**：`cleanBacklog` 台账纠错（r922 早已下沉完）+ `contentDescription` 独立基线口径
-  （`docs/i18n-baseline-a11y.txt`，存量 2 处品牌名）。
-- **P1-7 拆分现状（`docs/TODO.md` P1-7 是唯一明细）**：`NasSyncViewModel` **2588 → 1767**（r930–r933 四刀，
-  其中三刀换来 24 条行为单测）；`DeckScreen` **2463 → 2445**；`MainActivity` **2705** —— **已定案「拆不动」**。
+  SM-G970U / Android 12 / 1080x2280 / density 540 = **320dp**），`deviceLocked=0`。**已上 752**。
+- ✅ **r939（前一轮）**：修「回收站还原后牌堆计数不重算」——`DeckRestorePush` 带 `seq` 幂等补回批次，
+  真机/模拟器都不冷启动验通（连续三次、无重复卡）。
+- **P1-7 拆分现状（`docs/TODO.md` P1-7 是唯一明细）**：`NasSyncViewModel` **2588 → 1767**；`DeckScreen` **2445**；
+  `MainActivity` **2705** —— **已定案「拆不动」**。
 - ✅ **P0-2 release 端到端已全通（r924）**：通知 r922 验通、OCR r924 验通；r922 记的「maps 里 mlkit=0」是假阴性。
 - **未完成队列 = `docs/TODO.md`（唯一入口）**；证据与过程在 `docs/archive/`。
-- ⚠️ **测试期注意**：截图不要落 `/sdcard` 根目录（App 会当照片索引进牌堆），统一 `/sdcard/s.png` 并即删。
+- ⚠️ **测试期注意**：截图不要落 `/sdcard` 根目录（App 会当照片索引进牌堆）；截图偶尔会**卡在旧帧**
+  （r940 模拟器 `screencap` 卡死过，`adb reboot` 才恢复）——判态前先确认画面在变。
 - **仍未验**：① 隔离区「提交」永久删除（按约定不做）；② 大小不同页**有数据**的情况；③ 相似照片算法**准确率**；
-  ④ **ColorOS/realme/一加 的胶囊**（S10e 是三星，测不出来）；⑤ **DRAW 下视频卡没有中心播放按钮**
-  （既有设计差异：`ImageCard` 只在 `onTogglePlay != null` 时画按钮，`DrawModeCardStack` 从不传；不是回归）。
-- ✅ **r915/r916 三处「改完没看过」已于 r918 真机验完**：通知能弹能点能撤、控制条间距、撤销胶囊间距。
+  ④ **ColorOS/realme/一加 的胶囊**（S10e 是三星）；⑤ **DRAW 下视频卡没有中心播放按钮**（既有设计差异）。
 - ⚠️ 下面 **§1–§3 是 r765 时代的历史快照**（那 5 点验单、r765 改动表），绝大多数已销账。**不要当现状读**；
   现状只看本节 + `docs/TODO.md`。
 
@@ -129,8 +122,9 @@
   `motionevent DOWN → MOVE… → UP@起点`（两次 `input swipe` 会在越阈值点松手）。
 - ⚠️ **截图不要落在设备 `/sdcard` 根目录**：App 会把根目录 PNG 当照片索引进牌堆（r938 真机踩到，出现幽灵卡）。
   统一用 `/sdcard/s.png` 中转、`adb pull` 后 `rm`。
-- ⚠️ **默认 `screencap` 会返陈旧帧**（r939 模拟器踩到：拿到几分钟前的画面）；要实时帧用
-  `screencap -p --hint-for-seamless`。回收站页截图恒白屏 ⇒ 只能靠 `uiautomator dump` 取证。
+- ⚠️ **默认 `screencap` 可能返陈旧帧**（r939 模拟器踩到：拿到几分钟前的画面）；要实时帧用
+  `screencap -p --hint-for-seamless`（**仅 API 33+**；S10e 是 Android 12，会报 invalid option，用普通 `-p` 即可）。
+  回收站页截图恒白屏 ⇒ 只能靠 `uiautomator dump` 取证。
 - **大字号复现**：`adb shell settings put system font_scale 1.5`（改回 1.0 / 或还原机器原值；S10e 原值是 **0.8**）。
 
 **这一轮踩到的新坑（重要）**
@@ -172,8 +166,68 @@
 - §0.0「接手须知」：红线与环境的**详版**（版本号那几行已过时，看本文首）。
 - 工具：`tools/lq_ship.py`（出货 + dex 校验）、`tools/lq_emu.py`（起模拟器）、`tools/mock-nas/disk_server.mjs`（WebDAV mock）、`tools/lq_mock_align.py`（把模拟器照片按同名同字节灌进 mock）。
 
-> **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列）→ `## r939` → `## r938` → `## r937` → 更早的历史账。
+> **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列）→ `## r940` → `## r939` → `## r938` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r940（2026-11-30 21:5x）—— 用户报的四处缺陷（出货 752，真机 + 模拟器验）
+
+用户在主力机（最新版）上一次性报了四处，三件 UI/排版、一件危险手势。三路并行改（不同文件），出包后分两台设备验。
+
+### 一、① 关于页「简介 ↔ 隐私与联网」贴在一起
+
+`LqDocPage` 本身**不带** `verticalArrangement`，卡距全靠内容里手写 `Spacer`；r715/r716 把「简介 + 衍生署名」
+合并成一张卡时，把这两张卡之间的 `Spacer(16.dp)` 一并删掉了（`git show 5126404e` 可见删行，注释也退到了行首）。
+同文件其余卡距全是 16dp ⇒ 按同一值补回。
+
+**真机实测（S10e，density 540）**：简介↔隐私 **54px = 16.0dp**、隐私↔联系作者 **54px = 16.0dp**，深浅两个主题一致。
+（顺带纠正：关于页实际只有 3 张卡，没有「诊断」那张。）
+
+### 二、②「图里的文字」浮层滑动会误删照片（P1-11，危险）
+
+根因：`OcrTextSheet` 只是画在照片上的普通 `Column`（零消费），而查看器的上滑删除 / 下滑归类注册在根部且走
+`PointerEventPass.Initial`（祖先先跑）⇒ 在文字上滑动被逐帧累计，过半阈值就处置。r480 给「详情抽屉」修过同款，
+OCR 浮层是 r870 才加的，没接上闸门。
+
+修法（两层，阈值/位移/手感一行未动）：
+1. 闸门抽成纯函数 `ViewerSwipePolicy.verticalGestureEnabled(ready, zoom, disposing, overlaySheetOpen, hasAction)`，
+   overlay 传 `overlaySheetOpen = infoExpanded || showOcrSheet`，循环内也实时判；
+2. `OcrTextSheet` 根节点自己消费指针（`awaitEachGesture`，放在 `padding` **之前**让命中区含留白）。
+
+**真机实测**：文字区上滑 260px、下滑 260px ⇒ 照片全部幸存（`1 / 5`、无回执、未退回牌堆）；点空白不退出查看器、
+点「收起」正常；关掉浮层后「上滑 360px 再拖回原位松手」卡片回位、无误处置。护栏 `ViewerSwipePolicyTest` +1 条。
+**残余风险**：浮层展开时两指捏合仍可能缩放下层照片（不破坏数据，未改）。
+
+### 三、③ 完成页：图标不统一 / 字节文案压标题 / 胶囊消失（P1-13）
+
+- **图标**：原来只有「查看标记」有图标。现在三枚统一「20dp / Outlined 族 / `LqButton` 自带 8dp 间距」
+  （Autorenew / Visibility / PhotoLibrary），并给三枚开 `flexibleHeight`（英文 + 1.5 字号在 320dp 不裁字）。
+- **字节文案**：那行「已移入回收站 XX MB」原来是统计卡 `Box` 的第二个子项，而 `Box` 默认 `TopStart`
+  ⇒ **一直叠在「本次整理」标题上**（这才是「位置不好看」的真相）。现在移到卡片正下方、居中一行注释
+  （12dp 贴卡 / 32dp 离按钮），卡内仍是「标题 + 两列数字」。
+- **胶囊消失**：切换器 `visible` 里写了「完成页就收起」（r676），而「回到图库」只把 `isAlbumMode=true`、
+  `deckState` 仍是 `COMPLETED` ⇒ 图库页跟着没了。改成 `p.isAlbumMode || deckState != COMPLETED`。
+
+**模拟器实测**：三枚按钮图标左边缘同列（文字左边界 x=497，1.5 档 456）；字节行 `[84,1424][996,1487]` 居中、
+距卡片 12dp、距按钮 32dp、与「本次整理」不重叠；回到图库后胶囊节点存在（`卡片 [395,2179][476,2242]`），
+卡片↔图库来回两轮一致；1.5 字号三按钮单行不裁字；crash 空。
+
+### 四、门禁与出货
+
+- GATE `--rerun-tasks`：`testDebugUnitTest` **1689 / 0 失败 / 0 error / 8 skipped**（+1 条新护栏）+ detekt **0**
+  + lint **0 Error / 233 warning**，6m11s，日志 `.shots/gate940.log`。
+- 出货：`两清-r940-四处用户报障-0.62.64.apk`，**134,801,324 B**，md5 `16c6786f88ce5526249a0c806bea6d91`，
+  `752 / 0.62.64-liangqing`，dex 19 / 最高 207 / `PASS (<255)`。
+
+### 五、没验到的 / 新观察
+
+- **完成页「再来一组」的 loading 态没抓到**：点下去一帧内就切到新批次，4 帧截图全是新牌堆。
+- **图标成列依赖标签等长**：现在三枚中文都是 4 字所以完全对齐；换语言或文案变长后图标左边缘会浮动
+  （「图标 + 文字整组居中」的必然结果，不算缺陷）。
+- **卡片模式的完成页仍整体隐藏胶囊**（r940 只保证图集模式无条件显示）⇒ 从图库点「卡片」回完成页后，
+  想再回图库只能点「回到图库」按钮。行为一致但不是视觉一致，属设计取舍，**要改需拍板**。
+- **回图库瞬间会弹「删除原位置的照片」对话框**（既有行为），会把胶囊压暗一瞬，非本轮引入。
+- **模拟器 `screencap` 卡在旧帧**：`--hint-for-seamless` 也可能返回同几张旧帧、`screenrecord` 全黑，
+  `gfxinfo` 50 百分位 550ms；`adb reboot` 后恢复。判态前先确认画面在变，否则会误判「界面没变化」。
 
 ## r939（2026-11-30 20:5x）—— 修「回收站还原后牌堆计数不重算」（出货 751，真机 + 模拟器双路验）
 

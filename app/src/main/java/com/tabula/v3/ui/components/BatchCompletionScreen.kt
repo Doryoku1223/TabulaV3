@@ -26,6 +26,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.outlined.Autorenew
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -52,6 +54,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.R
@@ -235,71 +238,74 @@ fun BatchCompletionScreen(
                 Spacer(modifier = Modifier.height(24.dp))
 
                 // 统计卡片
-                Box(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
                         .background(cardColor)
-                        .padding(24.dp)
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.fillMaxWidth()
+                    Text(
+                        text = stringResource(R.string.batch_done_section),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = secondaryTextColor
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        Text(
-                            text = stringResource(R.string.batch_done_section),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = secondaryTextColor
+                        // 预览数量
+                        StatItem(
+                            icon = Icons.Default.Check,
+                            iconColor = TabulaColors.SuccessGreen,
+                            value = totalReviewed,
+                            label = stringResource(R.string.batch_done_photos_unit),
+                            textColor = textColor,
+                            secondaryTextColor = secondaryTextColor
                         )
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                        // 分隔
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(60.dp)
+                                .background(dividerColor)
+                        )
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly
-                        ) {
-                            // 预览数量
-                            StatItem(
-                                icon = Icons.Default.Check,
-                                iconColor = TabulaColors.SuccessGreen,
-                                value = totalReviewed,
-                                label = stringResource(R.string.batch_done_photos_unit),
-                                textColor = textColor,
-                                secondaryTextColor = secondaryTextColor
-                            )
-
-                            // 分隔
-                            Box(
-                                modifier = Modifier
-                                    .width(1.dp)
-                                    .height(60.dp)
-                                    .background(dividerColor)
-                            )
-
-                            // 标记数量
-                            StatItem(
-                                icon = Icons.Default.Delete,
-                                iconColor = TabulaColors.DangerRed,
-                                value = totalMarked,
-                                label = stringResource(R.string.batch_done_deleted_unit),
-                                textColor = textColor,
-                                secondaryTextColor = secondaryTextColor
-                            )
-                        }
-                    }
-
-                    // r839（P2-04）：本轮移出多少空间。只说「移入回收站」—— 真正释放要等用户清空回收站。
-                    if (markedBytes > 0L) {
-                        Text(
-                            text = stringResource(
-                                R.string.batch_done_recycled_bytes,
-                                com.tabula.v3.ui.util.LqSizeFormat.of(markedBytes)
-                            ),
-                            color = secondaryTextColor,
-                            fontSize = LqFont.Caption,
-                            modifier = Modifier.padding(top = 10.dp)
+                        // 标记数量
+                        StatItem(
+                            icon = Icons.Default.Delete,
+                            iconColor = TabulaColors.DangerRed,
+                            value = totalMarked,
+                            label = stringResource(R.string.batch_done_deleted_unit),
+                            textColor = textColor,
+                            secondaryTextColor = secondaryTextColor
                         )
                     }
+                }
+
+                // r940（用户报障「『已移入回收站 XX MB』位置不好看」）：原先是卡片 Box 里的
+                // 第二枚子项 —— Box 默认 TopStart，这一行其实叠在「本次整理」标题上。
+                // 现在移到卡片**正下方**作为一行居中注释（12dp 贴住卡片、32dp 离开按钮），
+                // 卡内仍是「标题 + 两列数字」的干净结构，不塞第三行、也不新增卡片层级。
+                // r839（P2-04）：本轮移出多少空间。只说「移入回收站」—— 真正释放要等用户清空回收站。
+                if (markedBytes > 0L) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(
+                            R.string.batch_done_recycled_bytes,
+                            com.tabula.v3.ui.util.LqSizeFormat.of(markedBytes)
+                        ),
+                        color = secondaryTextColor,
+                        fontSize = LqFont.Caption,
+                        textAlign = TextAlign.Center,
+                        // 与卡片/按钮同宽（不再额外内缩），窄屏上多出来的每一点宽度都算数。
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(32.dp))
@@ -323,7 +329,20 @@ fun BatchCompletionScreen(
                     tone = com.tabula.v3.ui.components.LqButtonTone.Primary,
                     accentColor = primaryButtonColor,
                     fillWidth = true,
-                    loading = isLoading
+                    loading = isLoading,
+                    // r940：加了图标后文字可用宽度少 28dp（20 + 8），英文 + 1.5 字号在 320dp 上
+                    // 可能折行 —— 打开 r887 的 flexibleHeight，折行时按钮长高而不是被 44dp 裁掉。
+                    flexibleHeight = true,
+                    // r940（用户：「再来一组…文字前面也要有图标，才统一好看」）：
+                    // 三枚按钮统一「20dp Outlined 图标 + LqButton 自带 8dp 间距」，
+                    // 走构件既有 leading 入口（loading 时构件自动换成转圈，两者不叠）。
+                    leading = {
+                        Icon(
+                            imageVector = Icons.Outlined.Autorenew,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -338,6 +357,7 @@ fun BatchCompletionScreen(
                     },
                     tone = com.tabula.v3.ui.components.LqButtonTone.Secondary,
                     fillWidth = true,
+                    flexibleHeight = true, // r940：同「再来一组」，窄屏长文案不裁字
                     leading = {
                         Icon(
                             imageVector = Icons.Outlined.Visibility,
@@ -358,7 +378,16 @@ fun BatchCompletionScreen(
                             onOpenLibrary.invoke()
                         },
                         tone = com.tabula.v3.ui.components.LqButtonTone.Secondary,
-                        fillWidth = true
+                        fillWidth = true,
+                        flexibleHeight = true, // r940：英文「Back to Library」+1.5 字号不裁字
+                        // r940：与「查看标记」同一口径（20dp / Outlined 族 / 随字色）。
+                        leading = {
+                            Icon(
+                                imageVector = Icons.Outlined.PhotoLibrary,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     )
                 }
             }

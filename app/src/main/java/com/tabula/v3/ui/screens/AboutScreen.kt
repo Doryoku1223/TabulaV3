@@ -451,7 +451,9 @@ fun AboutScreen(
                     }
                 }
 
-// 隐私与联网
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // 隐私与联网
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = cardColor),

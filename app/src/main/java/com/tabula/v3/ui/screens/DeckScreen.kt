@@ -1761,8 +1761,11 @@ private fun DeckScreenContent(p: DeckScreenParams) {
             // 与「图集专清」等模式一致：切换器始终在。NAS 整理页的底部信息自己让出这一块
             // （见 NasDeckScreen 的 bottom = LqResponsive.deckToggleClearance()），而不是把入口藏掉。
             // r676：NAS 牌堆完成页与手机一致 —— 底部「卡片/图库」胶囊同样收起。
+            // r940（用户报障「点回到图库后，图库页底部的胶囊菜单消失了」）：收起只在**卡片模式**的
+            // 完成页成立 —— 从完成页点「回到图库」后 `deckState` 仍是 COMPLETED，但此时展示的是图库页，
+            // 入口不该跟着没。所以图集模式无条件显示。
             visible = !p.isLoading && p.allImages.isNotEmpty() && !local.isClassifyMode &&
-                local.deckState != DeckState.COMPLETED && !local.nasViewerOpen &&
+                (p.isAlbumMode || local.deckState != DeckState.COMPLETED) && !local.nasViewerOpen &&
                 !(local.isNasCleanupMode && local.nasBatchDone),
             enter = androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.fadeOut(),

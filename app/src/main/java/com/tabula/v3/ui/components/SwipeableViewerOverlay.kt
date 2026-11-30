@@ -308,11 +308,15 @@ fun SwipeableViewerOverlay(
     // r480：详情抽屉展开时禁掉上/下滑处置手势——抽屉是普通 Column 浮层不拦手势，
     // 之前下滑会穿透到根部的 Initial pass 处置手势，过半阈值直接触发归类（用户报障
     // 「详情页下滑不消失，变成整理照片了」）。抽屉自己的下滑关闭见 MediaInfoSheet 头部拖拽。
-    val swipeGestureEnabled = readyForDismiss &&
-        currentPageZoom <= 1.05f &&
-        !isDisposing &&
-        !infoExpanded &&
-        (canDeleteCurrent || canClassifyCurrent)
+    // r940：同一条闸门也管住 OCR 浮层（「图里的文字」）—— 它是更晚加的同款普通 Column，
+    // 在文字上滑动/滚动滚到底继续上滑会把照片**上滑删掉**（用户报障）。
+    val swipeGestureEnabled = ViewerSwipePolicy.verticalGestureEnabled(
+        readyForDismiss = readyForDismiss,
+        currentZoom = currentPageZoom,
+        isDisposing = isDisposing,
+        overlaySheetOpen = infoExpanded || showOcrSheet,
+        hasDisposalAction = canDeleteCurrent || canClassifyCurrent
+    )
     // task: viewer-split —— 读 MediaStore / 远端文件头的细节搬去 ViewerContentLoaders.mediaInfo
     // （纯数据、不碰手势与渲染）；这里只保留「换页重读 + 写回 info」的调度。
     LaunchedEffect(currentKey) {
@@ -497,7 +501,8 @@ fun SwipeableViewerOverlay(
                         // infoExpanded（每帧最新值）——pointerInput keys 的重启有时序窗口，
                         // 靠不住（r480 真机复验实锤）；且本手势在 Initial pass 无条件累计、
                         // 不查 consumed，抽屉头部的 Main pass 拖拽抢不过它，只能在这里让路。
-                        if (infoExpanded) {
+                        // r940：OCR 浮层同理（同一个「浮层不消费拖动」的病灶）。
+                        if (infoExpanded || showOcrSheet) {
                             swipeHint = 0f
                             dragY = 0f
                             dragScale = 1f
