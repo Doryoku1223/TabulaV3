@@ -149,20 +149,13 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
     val drag = rememberDeckDragState()
     val minDragDistance = 8f  // 最小拖动距离阈值，小于此值视为点击
     
-    // 归类模式状态
-    var isClassifyMode by remember { mutableStateOf(false) }
-    var selectedAlbumIndex by remember { mutableIntStateOf(0) }
-    var classifyStartX by remember { mutableFloatStateOf(0f) }  // 进入归类模式时的X位置
-    var classifyStartY by remember { mutableFloatStateOf(0f) }  // 进入归类模式时的Y位置（用于2D选择）
-    var lastSelectedIndex by remember { mutableIntStateOf(-1) }  // 上次选中的索引，用于触发振动
-    var lastSelectionChangeAt by remember { mutableLongStateOf(0L) }  // 记录上次切换标签的时间
+    // 归类模式状态：8 个字段 + 两个外部回调都收进 DeckClassifyState（见 DeckClassifyState.kt）。
+    // 进入 / 退回 / 两种复位 / 2D 选择各一个入口，回调由持有者自己发，这里只管震动。
+    val classify = rememberDeckClassifyState(
+        onModeChange = p.onClassifyModeChange,
+        onIndexChange = p.onSelectedIndexChange,
+    )
     val latestTagPositions by rememberUpdatedState(p.tagPositions)
-    
-    // 性能优化：缓存 2D 选择的计算参数，避免每帧重复计算
-    var lastCalculatedIndex by remember { mutableIntStateOf(-1) }  // 缓存上次计算的索引
-    var lastIndexUpdateTime by remember { mutableLongStateOf(0L) }  // 上次索引更新时间（节流用）
-    val indexUpdateThrottleMs = 16L  // 索引更新节流间隔（约60fps）
-
     // ========== Genie动画状态 ==========
     
     // ========== Bitmap 预加载状态 ==========
@@ -289,17 +282,8 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
         drag.animateToRest()
         breathScale = 0f
         
-        // 重置归类模式
-        // 默认选中第一个相册（索引1，因为索引0是新建按钮）
-        isClassifyMode = false
-        selectedAlbumIndex = if (p.albums.isNotEmpty()) 1 else 0
-        lastSelectionChangeAt = SystemClock.uptimeMillis()
-        classifyStartX = 0f
-        classifyStartY = 0f
-        lastSelectedIndex = -1
-        lastCalculatedIndex = -1  // 重置缓存的计算索引
-        lastIndexUpdateTime = 0L  // 重置节流时间
-        p.onClassifyModeChange?.invoke(false)
+        // 重置归类模式（默认选中第一个相册，索引 0 是新建按钮）
+        classify.resetForNewCard(hasAlbums = p.albums.isNotEmpty())
         
         // 先取消正在进行的预加载任务，再清理 bitmap
         preloadGenieJob?.cancel()
@@ -700,7 +684,7 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
             if (tagPosition != null && tagPosition.coordinates.isAttached) {
                 val rect = tagPosition.coordinates.boundsInRoot()
                 if (rect != Rect.Zero) {
-                    val isFresh = tagPosition.updatedAt >= lastSelectionChangeAt
+                    val isFresh = tagPosition.updatedAt >= classify.lastSelectionChangeAt
                     // 如果位置新鲜，立即返回
                     if (isFresh) {
                         return rect
@@ -760,7 +744,7 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
             // 获取标签位置，使用较短的超时时间避免卡顿
             // 如果刚切换过标签，稍微等久一点让位置更新
             val now = SystemClock.uptimeMillis()
-            val shouldWaitLonger = now - lastSelectionChangeAt < 100L
+            val shouldWaitLonger = now - classify.lastSelectionChangeAt < 100L
             val tagBounds = resolveTagBounds(
                 targetIndex = targetIndex,
                 timeoutMs = if (shouldWaitLonger) 150L else 80L
@@ -866,12 +850,7 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
             // 确保状态正确重置
             drag.resetAfterAnimation()
             breathScale = 0f
-            isClassifyMode = false
-            selectedAlbumIndex = 0
-            lastSelectionChangeAt = SystemClock.uptimeMillis()
-            classifyStartX = 0f
-            lastSelectedIndex = -1
-            p.onClassifyModeChange?.invoke(false)
+            classify.resetAfterAnimation()
         }
     }
 
@@ -1127,42 +1106,28 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                                                 // 进入归类模式（第一阈值）
                                                 // 注意：不在这里触发 p.onSelectedIndexChange，由下面的 2D 选择逻辑统一处理
                                                 // 避免快速滑动时连续触发两次回调导致卡顿
-                                                val justEnteredClassifyMode = newY > classifyThresholdPx && !isClassifyMode
+                                                val justEnteredClassifyMode = newY > classifyThresholdPx && !classify.isActive
                                                 if (justEnteredClassifyMode) {
-                                                    // 立即更新内部状态
-                                                    isClassifyMode = true
-                                                    classifyStartX = drag.offsetX.value  // 记录进入归类模式时的X位置
-                                                    classifyStartY = newY               // 记录进入归类模式时的Y位置
-                                                    // 默认选中第一个相册（索引1），因为索引0是新建按钮
-                                                    val defaultIndex = if (p.albums.isNotEmpty()) 1 else 0
-                                                    selectedAlbumIndex = defaultIndex
-                                                    lastSelectionChangeAt = SystemClock.uptimeMillis()
-                                                    lastSelectedIndex = defaultIndex
+                                                    // 内部状态、默认索引（索引 0 是新建按钮）、外部回调都由持有者一次做完
+                                                    classify.enter(
+                                                        startX = drag.offsetX.value,     // 进入归类模式时的X位置
+                                                        startY = newY,                   // 进入归类模式时的Y位置（用于2D选择）
+                                                        hasAlbums = p.albums.isNotEmpty()
+                                                    )
                                                     drag.classifyThresholdHapticTriggered = true
-                                                    
-                                                    // 只触发归类模式变化，不触发索引变化
-                                                    // 索引变化由下面的 2D 选择逻辑统一处理
-                                                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                                        p.onClassifyModeChange?.invoke(true)
-                                                        if (p.enableSwipeHaptics) {
+                                                    if (p.enableSwipeHaptics) {
+                                                        scope.launch(start = CoroutineStart.UNDISPATCHED) {
                                                             HapticFeedback.mediumTap(context)
                                                         }
                                                     }
                                                 }
                                                 
                                                 // 允许用户向上拖动取消归类模式
-                                                if (isClassifyMode && newY < classifyExitThresholdPx) {
-                                                    isClassifyMode = false
+                                                if (classify.isActive && newY < classifyExitThresholdPx) {
+                                                    classify.exitBelowThreshold()
                                                     drag.classifyThresholdHapticTriggered = false
-                                                    selectedAlbumIndex = 0
-                                                    classifyStartY = 0f
-                                                    lastSelectionChangeAt = SystemClock.uptimeMillis()
-                                                    lastSelectedIndex = -1
-                                                    
-                                                    // 异步触发外部回调和振动（使用节流的振动）
-                                                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                                        p.onClassifyModeChange?.invoke(false)
-                                                        if (p.enableSwipeHaptics) {
+                                                    if (p.enableSwipeHaptics) {
+                                                        scope.launch(start = CoroutineStart.UNDISPATCHED) {
                                                             HapticFeedback.lightTap(context, throttle = true)
                                                         }
                                                     }
@@ -1178,52 +1143,34 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                                                 }
                                                 
                                                 // 归类模式下：2D 自由选择逻辑（性能优化版）
-                                                if (isClassifyMode) {
-                                                    // 性能优化：使用节流机制，避免每帧都更新索引
-                                                    val currentTime = SystemClock.uptimeMillis()
-                                                    val shouldCalculate = justEnteredClassifyMode || 
-                                                        (currentTime - lastIndexUpdateTime >= indexUpdateThrottleMs)
+                                                if (classify.isActive) {
+                                                    // 按进入点算相对位移，翻成行列偏移
+                                                    val relativeX = drag.offsetX.value - classify.startX
+                                                    val relativeY = newY - classify.startY
+                                                    val colOffset = (relativeX / tagSwitchDistanceXPx).toInt()
+                                                    val rowOffset = (relativeY / tagSwitchDistanceYPx).toInt()
                                                     
-                                                    if (shouldCalculate) {
-                                                        // 快速计算新索引（内联计算，避免函数调用开销）
-                                                        val relativeX = drag.offsetX.value - classifyStartX
-                                                        val relativeY = newY - classifyStartY
-                                                        val colOffset = (relativeX / tagSwitchDistanceXPx).toInt()
-                                                        val rowOffset = (relativeY / tagSwitchDistanceYPx).toInt()
-                                                        
-                                                        // 默认起始位置：第一个相册（索引1）
-                                                        val defaultIndex = if (p.albums.isNotEmpty()) 1 else 0
-                                                        val startRow = defaultIndex / p.tagsPerRow
-                                                        val startCol = defaultIndex % p.tagsPerRow
-                                                        
-                                                        // 计算新的行列并限制范围
-                                                        val totalRows = (totalTags + p.tagsPerRow - 1) / p.tagsPerRow
-                                                        val newCol = (startCol + colOffset).coerceIn(0, p.tagsPerRow - 1)
-                                                        val newRow = (startRow + rowOffset).coerceIn(0, totalRows - 1)
-                                                        val newIndex = (newRow * p.tagsPerRow + newCol).coerceIn(0, totalTags - 1)
-                                                        
-                                                        // 只有索引真正变化时才更新状态
-                                                        if (newIndex != lastCalculatedIndex || justEnteredClassifyMode) {
-                                                            lastCalculatedIndex = newIndex
-                                                            lastIndexUpdateTime = currentTime
-                                                            
-                                                            // 检查是否需要更新外部状态
-                                                            if (newIndex != selectedAlbumIndex || justEnteredClassifyMode) {
-                                                                val shouldVibrate = p.enableSwipeHaptics && 
-                                                                    newIndex != lastSelectedIndex && 
-                                                                    !justEnteredClassifyMode
-                                                                selectedAlbumIndex = newIndex
-                                                                lastSelectionChangeAt = currentTime
-                                                                lastSelectedIndex = newIndex
-                                                                
-                                                                // 异步触发外部回调和振动（使用节流的振动）
-                                                                scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                                                    p.onSelectedIndexChange?.invoke(newIndex)
-                                                                    if (shouldVibrate) {
-                                                                        HapticFeedback.lightTap(context, throttle = true)
-                                                                    }
-                                                                }
-                                                            }
+                                                    // 默认起始位置：第一个相册（索引1）
+                                                    val defaultIndex = if (p.albums.isNotEmpty()) 1 else 0
+                                                    val startRow = defaultIndex / p.tagsPerRow
+                                                    val startCol = defaultIndex % p.tagsPerRow
+                                                    
+                                                    // 计算新的行列并限制范围
+                                                    val totalRows = (totalTags + p.tagsPerRow - 1) / p.tagsPerRow
+                                                    val newCol = (startCol + colOffset).coerceIn(0, p.tagsPerRow - 1)
+                                                    val newRow = (startRow + rowOffset).coerceIn(0, totalRows - 1)
+                                                    val newIndex = (newRow * p.tagsPerRow + newCol).coerceIn(0, totalTags - 1)
+                                                    
+                                                    // 节流 / 候选去重 / 外部回调都在持有者里，这里只剩震动
+                                                    val shouldVibrate = classify.offerSelection(
+                                                        candidate = newIndex,
+                                                        now = SystemClock.uptimeMillis(),
+                                                        justEntered = justEnteredClassifyMode,
+                                                        allowVibrate = p.enableSwipeHaptics
+                                                    )
+                                                    if (shouldVibrate) {
+                                                        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                                                            HapticFeedback.lightTap(context, throttle = true)
                                                         }
                                                     }
                                                 }
@@ -1278,7 +1225,7 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                                     debugCardStackLog(
                                         "dragEnd shuffle idx=${p.currentIndex} locked=${drag.lockedDirection} " +
                                             "dx=${drag.offsetX.value} dy=${drag.offsetY.value} " +
-                                            "vX=$velocityX vY=$velocityY trans=$isTransitioning classify=$isClassifyMode"
+                                            "vX=$velocityX vY=$velocityY trans=$isTransitioning classify=${classify.isActive}"
                                     )
                                     
                                     // 性能优化：滑动结束时恢复预加载和禁用快速检测模式
@@ -1298,9 +1245,9 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                                             }
                                             SwipeDirection.DOWN -> {
                                                 // 下滑归类处理
-                                                if (isClassifyMode) {
+                                                if (classify.isActive) {
                                                     // 执行Genie动画，归类到选中的标签
-                                                    executeGenieAnimation(selectedAlbumIndex)
+                                                    executeGenieAnimation(classify.selectedIndex)
                                                 } else {
                                                     resetDragState()
                                                 }
