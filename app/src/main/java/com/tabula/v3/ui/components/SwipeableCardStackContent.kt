@@ -154,7 +154,7 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
     // ========== Bitmap 预加载状态 ==========
     // 下滑归类 / 上滑删除各要一张位图，加载、落地校验、等 100ms、回收全套都在持有者里
     // （见 DeckGeniePreload.kt）。这里只管生命周期。
-    val preload = rememberDeckGeniePreload(context, scope, drag)
+    val preload = rememberDeckGeniePreload(context, scope) { drag.lockedDirection }
 
     // 组件销毁时取消任务并回收两张 bitmap
     DisposableEffect(preload) {

@@ -115,11 +115,39 @@ fun ModeToggle(
     //（深色字配白晕）。深色主题同样给白字配黑晕，两侧对称。
     val glassTextShadow = rememberGlassTextShadow(isDarkTheme)
 
-    // 滑块动画
-    val segmentWidth = 80.dp
     // 字体排版
     val fontSize = LqFont.Body
 
+    // r938（r929 发现：系统字号 1.5 档时底部「卡片/图库」的 Albums 折成两行，选中胶囊压在字上）：
+    // 每格宽度原来写死 80.dp，而 15sp×1.5 的 "Albums" 单行实测 ~82dp ⇒ 在 80dp 格里折成
+    // 「Album / s」两行；拇指（选中胶囊）宽度也是同一个死值 80dp，折出来的第二行就露在胶囊外。
+    // 现在格宽 = max(80dp, 实测单行最宽标签 + 16dp)：
+    // - 常规字号实测 ≈50dp ⇒ 仍取 80dp，1.0 档像素零变化；
+    // - 字号放大时格子跟着字长，标签不再折行，且拇指宽度/位移都用同一个 segmentWidth ⇒ 天然对齐。
+    val labelStyle = androidx.compose.material3.LocalTextStyle.current.copy(
+        fontSize = fontSize,
+        // 选中档是 SemiBold（两档里最粗），按它量才够宽
+        fontWeight = FontWeight.SemiBold,
+        shadow = glassTextShadow
+    )
+    val cardLabel = stringResource(R.string.mt_card)
+    val albumLabel = stringResource(R.string.mt_album)
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    // 密度/fontScale 必须进 key：sp→px 随字体缩放变，只按文字缓存会拿到旧字号下的旧宽度。
+    val segmentWidth = remember(cardLabel, albumLabel, labelStyle, measurer, density.density, density.fontScale) {
+        val widestPx = listOf(cardLabel, albumLabel).maxOf { label ->
+            measurer.measure(
+                text = label,
+                style = labelStyle,
+                maxLines = 1,
+                softWrap = false
+            ).size.width
+        }
+        maxOf(80.dp, with(density) { widestPx.toDp() } + 16.dp)
+    }
+
+    // 滑块动画（格宽已按实测文字给足，拇指宽度/位移都用它）
     // r461 / iOS 27 N7③「减弱动态效果」：系统动画缩放全关（无障碍/开发者选项常见）
     // ⇒ 滑块弹性动画换成瞬时 snap，与 iOS「Reduce Motion 关闭弹性」同语义。
     val reduceMotion = com.tabula.v3.ui.components.rememberReduceMotion()
@@ -218,11 +246,13 @@ fun ModeToggle(
             ) {
                 Text(
                     // task: ui-tail-i18n
-                    text = stringResource(R.string.mt_card),
+                    text = cardLabel,
                     fontSize = fontSize,
                     fontWeight = if (!isAlbumMode) FontWeight.SemiBold else FontWeight.Medium,
                     color = if (!isAlbumMode) textColor else unselectedTextColor,
-                    style = androidx.compose.material3.LocalTextStyle.current.copy(shadow = glassTextShadow)
+                    style = androidx.compose.material3.LocalTextStyle.current.copy(shadow = glassTextShadow),
+                    // r929：兜底不再折行（格宽已按实测文字给足，正常档位下这行不生效）
+                    maxLines = 1
                 )
             }
 
@@ -244,11 +274,13 @@ fun ModeToggle(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = stringResource(R.string.mt_album),
+                    text = albumLabel,
                     fontSize = fontSize,
                     fontWeight = if (isAlbumMode) FontWeight.SemiBold else FontWeight.Medium,
                     color = if (isAlbumMode) textColor else unselectedTextColor,
-                    style = androidx.compose.material3.LocalTextStyle.current.copy(shadow = glassTextShadow)
+                    style = androidx.compose.material3.LocalTextStyle.current.copy(shadow = glassTextShadow),
+                    // r929：兜底不再折行（格宽已按实测文字给足，正常档位下这行不生效）
+                    maxLines = 1
                 )
             }
         }

@@ -43,7 +43,7 @@ import kotlin.coroutines.coroutineContext
 internal class DeckGeniePreload(
     private val context: Context,
     private val scope: CoroutineScope,
-    private val drag: DeckDragState,
+    private val currentDirection: () -> SwipeDirection,
 ) {
     /** 一份预加载位图的全套状态：位图本体 + 是否在加载 + 任务 + 发起时的图片 id（用于落地校验）。 */
     private class Slot {
@@ -154,7 +154,7 @@ internal class DeckGeniePreload(
 
                 withContext(Dispatchers.Main.immediate) {
                     // 三重检查：方向、图片 ID、协程是否被取消
-                    if (drag.lockedDirection == requiredDirection &&
+                    if (currentDirection() == requiredDirection &&
                         slot.imageId == targetImageId &&
                         coroutineContext.isActive
                     ) {
@@ -223,13 +223,14 @@ internal class DeckGeniePreload(
 /**
  * 持有者只建一次（拖动中重建会把在飞的预加载任务丢掉）。
  *
- * `scope` 与 `drag` 由调用方传入：预加载落地时要读方向锁，任务要挂在牌堆自己的组合作用域上。
+ * `scope` 与方向来源由调用方传入：预加载落地时要读方向锁，任务要挂在牌堆自己的组合作用域上。
+ * 方向用 lambda 而不是直接收 `DeckDragState`，是因为摸牌样式（DRAW）有自己的方向锁字段。
  */
 @Composable
 internal fun rememberDeckGeniePreload(
     context: Context,
     scope: CoroutineScope,
-    drag: DeckDragState,
-): DeckGeniePreload = remember(context, scope, drag) {
-    DeckGeniePreload(context = context, scope = scope, drag = drag)
+    currentDirection: () -> SwipeDirection,
+): DeckGeniePreload = remember(context, scope) {
+    DeckGeniePreload(context = context, scope = scope, currentDirection = currentDirection)
 }

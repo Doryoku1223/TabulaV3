@@ -7,7 +7,6 @@ package com.tabula.v3.ui.components
  * 纯搬移、零逻辑改动；`CardStack.kt` 只留洗牌手势引擎（`SwipeableCardStackContent`）。
  */
 
-import android.graphics.Bitmap
 import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -49,8 +48,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import coil.imageLoader
-import coil.memory.MemoryCache
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.di.PreloadingManager
@@ -61,10 +58,8 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.coroutines.coroutineContext
 
 // ========== 摸牌样式组件 ==========
 
@@ -258,51 +253,20 @@ internal fun DrawModeCardStack(p: DrawModeParams) {
     var dragStartOffsetX by remember { mutableFloatStateOf(0f) }
     var dragStartOffsetY by remember { mutableFloatStateOf(0f) }
     
-    // 归类模式状态
-    var isClassifyMode by remember { mutableStateOf(false) }
-    var selectedAlbumIndex by remember { mutableIntStateOf(if (p.albums.isNotEmpty()) 1 else 0) }
-    var classifyStartX by remember { mutableFloatStateOf(0f) }
-    var classifyStartY by remember { mutableFloatStateOf(0f) }
-    var lastSelectedIndex by remember { mutableIntStateOf(-1) }
-    var lastSelectionChangeAt by remember { mutableLongStateOf(0L) }
+    // 归类模式状态：8 个字段 + 两个外部回调收进 DeckClassifyState（与切牌样式共用同一个持有者）。
+    val classify = rememberDeckClassifyState(
+        onModeChange = p.onClassifyModeChange,
+        onIndexChange = p.onSelectedIndexChange,
+    )
     val latestTagPositions by rememberUpdatedState(p.tagPositions)
-    
-    // 性能优化：缓存 2D 选择的计算参数，避免每帧重复计算
-    var lastCalculatedIndex by remember { mutableIntStateOf(-1) }
-    var lastIndexUpdateTime by remember { mutableLongStateOf(0L) }
-    val indexUpdateThrottleMs = 16L  // 索引更新节流间隔（约60fps）
 
     // Genie 动画控制器
-    
-    // Bitmap 预加载状态
-    var preloadedBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var isPreloading by remember { mutableStateOf(false) }
-    var preloadGenieJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    var preloadingImageId by remember { mutableStateOf<Long?>(null) }
-    
-    var preloadedDeleteBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var isPreloadingDelete by remember { mutableStateOf(false) }
-    var preloadDeleteJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    var preloadingDeleteImageId by remember { mutableStateOf<Long?>(null) }
-    
-    // 清理预加载任务和 bitmap（检查是否已回收，避免重复回收）
-    DisposableEffect(Unit) {
-        onDispose {
-            // 取消正在进行的预加载任务
-            preloadGenieJob?.cancel()
-            preloadDeleteJob?.cancel()
-            
-            preloadedBitmap?.let { bitmap ->
-                if (!bitmap.isRecycled) {
-                    bitmap.recycle()
-                }
-            }
-            preloadedDeleteBitmap?.let { bitmap ->
-                if (!bitmap.isRecycled) {
-                    bitmap.recycle()
-                }
-            }
-        }
+
+    // Bitmap 预加载状态：两张位图的加载 / 落地三重校验 / 等待 100ms / 三处回收都在持有者里。
+    val preload = rememberDeckGeniePreload(context, scope) { lockedDirection }
+
+    DisposableEffect(preload) {
+        onDispose { preload.dispose() }
     }
     
     // 图片预加载 - 扩大范围确保流畅
@@ -394,41 +358,11 @@ internal fun DrawModeCardStack(p: DrawModeParams) {
         deleteThresholdHapticTriggered = false
         classifyThresholdHapticTriggered = false
         
-        // 重置归类模式
-        isClassifyMode = false
-        selectedAlbumIndex = if (p.albums.isNotEmpty()) 1 else 0
-        lastSelectionChangeAt = SystemClock.uptimeMillis()
-        classifyStartX = 0f
-        classifyStartY = 0f
-        lastSelectedIndex = -1
-        lastCalculatedIndex = -1  // 重置缓存的计算索引
-        lastIndexUpdateTime = 0L  // 重置节流时间
-        p.onClassifyModeChange?.invoke(false)
-        
-        // 先取消正在进行的预加载任务，再清理 bitmap
-        preloadGenieJob?.cancel()
-        preloadGenieJob = null
-        preloadDeleteJob?.cancel()
-        preloadDeleteJob = null
-        
-        // 清理预加载（检查是否已回收，避免重复回收）
-        preloadedBitmap?.let { bitmap ->
-            if (!bitmap.isRecycled) {
-                bitmap.recycle()
-            }
-        }
-        preloadedBitmap = null
-        isPreloading = false
-        preloadingImageId = null
-        
-        preloadedDeleteBitmap?.let { bitmap ->
-            if (!bitmap.isRecycled) {
-                bitmap.recycle()
-            }
-        }
-        preloadedDeleteBitmap = null
-        isPreloadingDelete = false
-        preloadingDeleteImageId = null
+        // 重置归类模式（默认选中第一个相册，索引 0 是新建按钮）
+        classify.resetForNewCard(hasAlbums = p.albums.isNotEmpty())
+
+        // 取消在飞任务，回收两张预加载 bitmap（连「正在加载的图片 id」一起清）
+        preload.resetAll()
     }
 
     // 保存动画期间需要显示的"旧卡片"
@@ -658,135 +592,6 @@ internal fun DrawModeCardStack(p: DrawModeParams) {
         }
     }
     
-    /**
-     * 预加载 Bitmap（用于 Genie 动画）
-     * 
-     * 改进：使用 Job 追踪和图片 ID 验证，避免竞态条件
-     * 性能优化：全部在 IO 线程执行，避免影响 UI 流畅度
-     */
-    fun preloadBitmapForGenie() {
-        if (isPreloading || preloadedBitmap != null) return
-        val currentImg = centerCard ?: return
-        
-        // 记录开始预加载时的图片 ID
-        val targetImageId = currentImg.id
-        preloadingImageId = targetImageId
-        isPreloading = true
-        
-        // 取消之前的预加载任务（如果有）
-        preloadGenieJob?.cancel()
-        
-        // 使用 IO 线程执行所有 Bitmap 操作
-        preloadGenieJob = scope.launch(Dispatchers.IO) {
-            try {
-                var bitmap: Bitmap? = null
-                val cacheKey = "card_${currentImg.id}"
-                val cachedBitmap = context.imageLoader.memoryCache?.get(
-                    MemoryCache.Key(cacheKey)
-                )?.bitmap
-                
-                if (cachedBitmap != null && !cachedBitmap.isRecycled) {
-                    val maxSize = 250
-                    val scale = minOf(
-                        maxSize.toFloat() / cachedBitmap.width,
-                        maxSize.toFloat() / cachedBitmap.height,
-                        1f
-                    )
-                    val targetWidth = (cachedBitmap.width * scale).toInt().coerceAtLeast(50)
-                    val targetHeight = (cachedBitmap.height * scale).toInt().coerceAtLeast(50)
-                    // 使用 filter=false 加速缩放
-                    bitmap = Bitmap.createScaledBitmap(cachedBitmap, targetWidth, targetHeight, false)
-                }
-                
-                if (bitmap == null) {
-                    bitmap = createGenieBitmapFast(context, currentImg.uri, 250, 250)
-                }
-                
-                withContext(Dispatchers.Main.immediate) {
-                    // 三重检查：方向、图片 ID、协程是否被取消
-                    if (lockedDirection == SwipeDirection.DOWN && 
-                        preloadingImageId == targetImageId &&
-                        coroutineContext.isActive) {
-                        preloadedBitmap = bitmap
-                    } else {
-                        bitmap?.recycle()
-                    }
-                    isPreloading = false
-                    preloadGenieJob = null
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main.immediate) { 
-                    isPreloading = false 
-                    preloadGenieJob = null
-                }
-            }
-        }
-    }
-
-    /**
-     * 预加载上滑删除的 Bitmap
-     * 
-     * 改进：使用 Job 追踪和图片 ID 验证，避免竞态条件
-     * 性能优化：全部在 IO 线程执行，避免影响 UI 流畅度
-     */
-    fun preloadBitmapForDelete() {
-        if (isPreloadingDelete || preloadedDeleteBitmap != null) return
-        val currentImg = centerCard ?: return
-        
-        // 记录开始预加载时的图片 ID
-        val targetImageId = currentImg.id
-        preloadingDeleteImageId = targetImageId
-        isPreloadingDelete = true
-        
-        // 取消之前的预加载任务（如果有）
-        preloadDeleteJob?.cancel()
-        
-        // 使用 IO 线程执行所有 Bitmap 操作
-        preloadDeleteJob = scope.launch(Dispatchers.IO) {
-            try {
-                var bitmap: Bitmap? = null
-                val cacheKey = "card_${currentImg.id}"
-                val cachedBitmap = context.imageLoader.memoryCache?.get(
-                    MemoryCache.Key(cacheKey)
-                )?.bitmap
-                
-                if (cachedBitmap != null && !cachedBitmap.isRecycled) {
-                    val maxSize = 250
-                    val scale = minOf(
-                        maxSize.toFloat() / cachedBitmap.width,
-                        maxSize.toFloat() / cachedBitmap.height,
-                        1f
-                    )
-                    val targetWidth = (cachedBitmap.width * scale).toInt().coerceAtLeast(50)
-                    val targetHeight = (cachedBitmap.height * scale).toInt().coerceAtLeast(50)
-                    // 使用 filter=false 加速缩放
-                    bitmap = Bitmap.createScaledBitmap(cachedBitmap, targetWidth, targetHeight, false)
-                }
-                
-                if (bitmap == null) {
-                    bitmap = createGenieBitmapFast(context, currentImg.uri, 250, 250)
-                }
-                
-                withContext(Dispatchers.Main.immediate) {
-                    // 三重检查：方向、图片 ID、协程是否被取消
-                    if (lockedDirection == SwipeDirection.UP && 
-                        preloadingDeleteImageId == targetImageId &&
-                        coroutineContext.isActive) {
-                        preloadedDeleteBitmap = bitmap
-                    } else {
-                        bitmap?.recycle()
-                    }
-                    isPreloadingDelete = false
-                    preloadDeleteJob = null
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main.immediate) { 
-                    isPreloadingDelete = false 
-                    preloadDeleteJob = null
-                }
-            }
-        }
-    }
 
     /**
      * 执行删除动画（Genie 效果）
@@ -813,28 +618,19 @@ internal fun DrawModeCardStack(p: DrawModeParams) {
             val targetCenterX = target.x
             val targetCenterY = target.y
             
-            var bitmap = preloadedDeleteBitmap
-            if (bitmap == null && isPreloadingDelete) {
-                val startWait = SystemClock.uptimeMillis()
-                while (bitmap == null && isPreloadingDelete && SystemClock.uptimeMillis() - startWait < 100) {
-                    kotlinx.coroutines.delay(10)
-                    bitmap = preloadedDeleteBitmap
-                }
-            }
-            
+            // 使用预加载的 Bitmap（在上滑方向锁定时已开始加载，最多等 100ms）
+            var bitmap = preload.awaitDeleteBitmap()
+
             if (bitmap == null) {
                 val maxSize = 300
                 val scale = minOf(maxSize / centerCardBounds.width.coerceAtLeast(1f), maxSize / centerCardBounds.height.coerceAtLeast(1f), 1f)
                 val bitmapWidth = (centerCardBounds.width * scale).toInt().coerceAtLeast(50)
                 val bitmapHeight = (centerCardBounds.height * scale).toInt().coerceAtLeast(50)
-                
-                bitmap = withContext(Dispatchers.IO) {
-                    createGenieBitmapFast(context, currentImg.uri, bitmapWidth, bitmapHeight)
-                }
+
+                bitmap = preload.createFastBitmap(currentImg, bitmapWidth, bitmapHeight)
             }
-            
-            preloadedDeleteBitmap = null
-            isPreloadingDelete = false
+
+            preload.clearDelete()
             
             // 重要：加上当前的拖动偏移量，让 Genie 动画从实际松手位置开始，而非卡片原始位置
             val currentDragX = centerDragOffsetX.value
@@ -905,7 +701,7 @@ internal fun DrawModeCardStack(p: DrawModeParams) {
             if (tagPosition != null && tagPosition.coordinates.isAttached) {
                 val rect = tagPosition.coordinates.boundsInRoot()
                 if (rect != Rect.Zero) {
-                    val isFresh = tagPosition.updatedAt >= lastSelectionChangeAt
+                    val isFresh = tagPosition.updatedAt >= classify.lastSelectionChangeAt
                     // 如果位置新鲜，立即返回
                     if (isFresh) {
                         return rect
@@ -953,7 +749,7 @@ internal fun DrawModeCardStack(p: DrawModeParams) {
             // 获取标签位置，使用较短的超时时间避免卡顿
             // 如果刚切换过标签，稍微等久一点让位置更新
             val now = SystemClock.uptimeMillis()
-            val shouldWaitLonger = now - lastSelectionChangeAt < 100L
+            val shouldWaitLonger = now - classify.lastSelectionChangeAt < 100L
             val tagBounds = resolveTagBounds(
                 targetIndex = targetIndex,
                 timeoutMs = if (shouldWaitLonger) 150L else 80L
@@ -975,28 +771,19 @@ internal fun DrawModeCardStack(p: DrawModeParams) {
             val targetCenterX = target.x
             val targetCenterY = target.y
             
-            var bitmap = preloadedBitmap
-            if (bitmap == null && isPreloading) {
-                val startWait = SystemClock.uptimeMillis()
-                while (bitmap == null && isPreloading && SystemClock.uptimeMillis() - startWait < 100) {
-                    kotlinx.coroutines.delay(10)
-                    bitmap = preloadedBitmap
-                }
-            }
-            
+            // 使用预加载的 Bitmap（在进入归类模式时已开始加载，最多等 100ms）
+            var bitmap = preload.awaitGenieBitmap()
+
             if (bitmap == null) {
                 val maxSize = 300
                 val scale = minOf(maxSize / centerCardBounds.width.coerceAtLeast(1f), maxSize / centerCardBounds.height.coerceAtLeast(1f), 1f)
                 val bitmapWidth = (centerCardBounds.width * scale).toInt().coerceAtLeast(50)
                 val bitmapHeight = (centerCardBounds.height * scale).toInt().coerceAtLeast(50)
-                
-                bitmap = withContext(Dispatchers.IO) {
-                    createGenieBitmapFast(context, currentImg.uri, bitmapWidth, bitmapHeight)
-                }
+
+                bitmap = preload.createFastBitmap(currentImg, bitmapWidth, bitmapHeight)
             }
-            
-            preloadedBitmap = null
-            isPreloading = false
+
+            preload.clearGenie()
             
             // 重要：加上当前的拖动偏移量，让 Genie 动画从实际松手位置开始，而非卡片原始位置
             val currentDragX = centerDragOffsetX.value
@@ -1051,12 +838,7 @@ internal fun DrawModeCardStack(p: DrawModeParams) {
             centerDragAlpha.snapTo(1f)
             centerDragScale.snapTo(1f)
             lockedDirection = SwipeDirection.NONE
-            isClassifyMode = false
-            selectedAlbumIndex = 0
-            lastSelectionChangeAt = SystemClock.uptimeMillis()
-            classifyStartX = 0f
-            lastSelectedIndex = -1
-            p.onClassifyModeChange?.invoke(false)
+            classify.resetAfterAnimation()
         }
     }
 
@@ -1459,9 +1241,8 @@ internal fun DrawModeCardStack(p: DrawModeParams) {
                                                 centerDragOffsetY.snapTo(newY)
                                                 centerDragOffsetX.snapTo(centerDragOffsetX.value + dragAmount.x * 0.3f)
                                                 
-                                                if (!isPreloadingDelete && preloadedDeleteBitmap == null) {
-                                                    preloadBitmapForDelete()
-                                                }
+                                                // 尽早开始预加载（方向锁定后立即开始；持有者自带判据）
+                                                preload.preloadDelete(centerCard)
                                                 
                                                 if (p.enableSwipeHaptics && !deleteThresholdHapticTriggered && -newY > deleteThresholdPx) {
                                                     deleteThresholdHapticTriggered = true
@@ -1499,73 +1280,58 @@ internal fun DrawModeCardStack(p: DrawModeParams) {
                                                     return@launch
                                                 }
                                                 
-                                                if (!isPreloading && preloadedBitmap == null) {
-                                                    preloadBitmapForGenie()
-                                                }
+                                                // 尽早开始预加载（方向锁定后立即开始；持有者自带判据）
+                                                preload.preloadGenie(centerCard)
                                                 
                                                 // 进入归类模式（第一阈值）
                                                 // 注意：不在这里触发 p.onSelectedIndexChange，由下面的 2D 选择逻辑统一处理
                                                 // 避免快速滑动时连续触发两次回调导致卡顿
-                                                val justEnteredClassifyMode = newY > classifyThresholdPx && !isClassifyMode
+                                                val justEnteredClassifyMode = newY > classifyThresholdPx && !classify.isActive
                                                 if (justEnteredClassifyMode) {
-                                                    // 立即更新内部状态
-                                                    isClassifyMode = true
-                                                    classifyStartX = centerDragOffsetX.value
-                                                    classifyStartY = newY
-                                                    val defaultIndex = if (p.albums.isNotEmpty()) 1 else 0
-                                                    selectedAlbumIndex = defaultIndex
-                                                    lastSelectionChangeAt = SystemClock.uptimeMillis()
-                                                    lastSelectedIndex = defaultIndex
+                                                    // 内部状态、默认索引、外部回调都由持有者一次做完
+                                                    classify.enter(
+                                                        startX = centerDragOffsetX.value,
+                                                        startY = newY,
+                                                        hasAlbums = p.albums.isNotEmpty()
+                                                    )
                                                     classifyThresholdHapticTriggered = true
-                                                    
+
                                                     // 只触发归类模式变化，不触发索引变化
                                                     // 索引变化由下面的 2D 选择逻辑统一处理
-                                                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                                        p.onClassifyModeChange?.invoke(true)
-                                                        if (p.enableSwipeHaptics) {
+                                                    if (p.enableSwipeHaptics) {
+                                                        scope.launch(start = CoroutineStart.UNDISPATCHED) {
                                                             HapticFeedback.mediumTap(context)
                                                         }
                                                     }
                                                 }
                                                 
                                                 // 允许用户向上拖动取消归类模式
-                                                if (isClassifyMode && newY < classifyExitThresholdPx) {
-                                                    isClassifyMode = false
+                                                if (classify.isActive && newY < classifyExitThresholdPx) {
+                                                    classify.exitBelowThreshold()
                                                     classifyThresholdHapticTriggered = false
-                                                    selectedAlbumIndex = 0
-                                                    classifyStartY = 0f
-                                                    lastSelectionChangeAt = SystemClock.uptimeMillis()
-                                                    lastSelectedIndex = -1
-                                                    
-                                                    // 异步触发外部回调和振动（使用节流的振动）
-                                                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                                        p.onClassifyModeChange?.invoke(false)
-                                                        if (p.enableSwipeHaptics) {
+
+                                                    // 振动（使用节流的振动）
+                                                    if (p.enableSwipeHaptics) {
+                                                        scope.launch(start = CoroutineStart.UNDISPATCHED) {
                                                             HapticFeedback.lightTap(context, throttle = true)
                                                         }
                                                     }
-                                                    
-                                                    // 清理预加载（检查是否已回收，避免重复回收）
-                                                    preloadedBitmap?.let { bitmap ->
-                                                        if (!bitmap.isRecycled) {
-                                                            bitmap.recycle()
-                                                        }
-                                                    }
-                                                    preloadedBitmap = null
-                                                    isPreloading = false
+
+                                                    // 清理预加载的 bitmap（持有者内会检查是否已回收）
+                                                    preload.releaseGenieBitmap()
                                                 }
                                                 
                                                 // 归类模式下：2D 自由选择逻辑（性能优化版）
-                                                if (isClassifyMode) {
+                                                if (classify.isActive) {
                                                     // 性能优化：使用节流机制，避免每帧都更新索引
                                                     val currentTime = SystemClock.uptimeMillis()
                                                     val shouldCalculate = justEnteredClassifyMode || 
-                                                        (currentTime - lastIndexUpdateTime >= indexUpdateThrottleMs)
+                                                        (currentTime - classify.lastIndexUpdateTime >= classify.indexUpdateThrottleMs)
                                                     
                                                     if (shouldCalculate) {
                                                         // 快速计算新索引（内联计算，避免函数调用开销）
-                                                        val relativeX = centerDragOffsetX.value - classifyStartX
-                                                        val relativeY = newY - classifyStartY
+                                                        val relativeX = centerDragOffsetX.value - classify.startX
+                                                        val relativeY = newY - classify.startY
                                                         val colOffset = (relativeX / tagSwitchDistanceXPx).toInt()
                                                         val rowOffset = (relativeY / tagSwitchDistanceYPx).toInt()
                                                         
@@ -1579,28 +1345,17 @@ internal fun DrawModeCardStack(p: DrawModeParams) {
                                                         val newCol = (startCol + colOffset).coerceIn(0, p.tagsPerRow - 1)
                                                         val newRow = (startRow + rowOffset).coerceIn(0, totalRows - 1)
                                                         val newIndex = (newRow * p.tagsPerRow + newCol).coerceIn(0, totalTags - 1)
-                                                        
-                                                        // 只有索引真正变化时才更新状态
-                                                        if (newIndex != lastCalculatedIndex || justEnteredClassifyMode) {
-                                                            lastCalculatedIndex = newIndex
-                                                            lastIndexUpdateTime = currentTime
-                                                            
-                                                            // 检查是否需要更新外部状态
-                                                            if (newIndex != selectedAlbumIndex || justEnteredClassifyMode) {
-                                                                val shouldVibrate = p.enableSwipeHaptics && 
-                                                                    newIndex != lastSelectedIndex && 
-                                                                    !justEnteredClassifyMode
-                                                                selectedAlbumIndex = newIndex
-                                                                lastSelectionChangeAt = currentTime
-                                                                lastSelectedIndex = newIndex
-                                                                
-                                                                // 异步触发外部回调和振动（使用节流的振动）
-                                                                scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                                                    p.onSelectedIndexChange?.invoke(newIndex)
-                                                                    if (shouldVibrate) {
-                                                                        HapticFeedback.lightTap(context, throttle = true)
-                                                                    }
-                                                                }
+
+                                                        // 节流 / 候选去重 / 外部回调都在持有者里，这里只剩震动
+                                                        val shouldVibrate = classify.offerSelection(
+                                                            candidate = newIndex,
+                                                            now = currentTime,
+                                                            justEntered = justEnteredClassifyMode,
+                                                            allowVibrate = p.enableSwipeHaptics
+                                                        )
+                                                        if (shouldVibrate) {
+                                                            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                                                                HapticFeedback.lightTap(context, throttle = true)
                                                             }
                                                         }
                                                     }
@@ -1707,8 +1462,8 @@ internal fun DrawModeCardStack(p: DrawModeParams) {
                                                 }
                                             }
                                             SwipeDirection.DOWN -> {
-                                                if (isClassifyMode) {
-                                                    executeGenieAnimation(selectedAlbumIndex)
+                                                if (classify.isActive) {
+                                                    executeGenieAnimation(classify.selectedIndex)
                                                 } else {
                                                     resetDragState()
                                                 }
@@ -1801,16 +1556,8 @@ internal fun DrawModeCardStack(p: DrawModeParams) {
         // ========== 固定标签点击模式：外部触发 Genie 动画 ==========
         LaunchedEffect(p.fixedTagTriggerIndex) {
             if (p.fixedTagTriggerIndex != null && !p.genieController.isAnimating) {
-                // 预加载 bitmap（如果还没有）
-                if (preloadedBitmap == null) {
-                    preloadBitmapForGenie()
-                    // 等待预加载完成（最多100ms）
-                    var waitTime = 0
-                    while (isPreloading && waitTime < 100) {
-                        kotlinx.coroutines.delay(10)
-                        waitTime += 10
-                    }
-                }
+                // 预加载 bitmap（如果还没有；最多等 100ms 让它落地）
+                preload.prepareGenieBitmap(centerCard)
                 // 执行 Genie 动画
                 executeGenieAnimation(p.fixedTagTriggerIndex)
                 // 通知外部动画完成

@@ -1,73 +1,50 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r937 交接快照 · 2026-11-30 19:5x · **真机已恢复可用**）
+## 🚨 换手第一屏（r938 交接快照 · 2026-11-30 20:3x · **真机可用**）
 
 > **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近记账（r912–r922）在 `## r896` 之前；
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准。**代码基线 = r937**（r927 拆文件 + r928 视频图集名统一 + r929 a11y 基线口径
-  + r930 NAS 连接/配置块下沉 + r931 尾部探针下沉 + r932 扫描历史纯映射 + r933 三刀复查收口
-  + r934 图库瓦片计数跟随 + r935 拖拽状态持有者 / r934 复查 + r936 归类状态持有者
-  + r937 预加载状态持有者），版本 **749 / 0.62.61-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包**：`两清-r937-预加载状态持有者-0.62.61.apk`（134,834,092 B，md5 `fc6fa02ed75c046bcb4ea715776dcf37`，debug）。
-  r937 = 新增 `DeckGeniePreload.kt`（235 行，把下滑归类 / 上滑删除两张 Genie 位图的 8 个字段 + 两段重复加载函数
-  + 两段等 100ms + 三处回收收成一个类）。dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。
-  `SwipeableCardStackContent.kt` **1352 → 1116**（-236）。
-  出货口径**仍是 debug**（`lq_ship.py:27` 未改，release 换口径在 `docs/TODO.md`「待拍板」第 4 条）。
-- **GATE** = `testDebugUnitTest` **1688 / 0 失败 / 8 skipped**（r937 全量 `--rerun-tasks`，**7m13s**，`.shots/gate937.log`）
-  + detekt **0** + lint **0 Error / 235 warning**（比 r936 的 241 少 6，没有一条指向本轮改动的文件）。
-  ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
-- ✅ **r937（P1-7 第三刀，也是牌堆状态机最后一块）**：两张位图的预加载收进 `DeckGeniePreload`，**行为零变化**
-  （独立复核 10 项逐项等价、0 处需修正，见 `## r937` §二）。**真机 + 模拟器两路并行验完**：
-  S10e 上点卡 / 小幅上滑 / 下滑过阈值再拖回 / 左滑全通、crash 空、**没碰任何照片**；
-  模拟器上完整走了下滑归类（`15 → 14`，默认 Camera）、斜拖改选（`SummerVacation 2 → 3`）、mid-drag 标签条高亮、
-  上滑删除（`Moved to Recycle Bin`，`12 → 11`）、阈值内回弹、点卡进大图翻页。详见 `## r937` §三。
-- ✅ **真机已恢复可用（2026-11-30 19:4x 起）**：S10e 无线调试重新连上（`adb devices` 里有
-  `adb-R58M21V1JTB-Zzsjom._adb-tls-connect._tcp`，SM-G970U / Android 12 / 1080x2280 / density 540 = **320dp**），
-  `deviceLocked=0`、无锁屏 dream。**r937 已装并验过**（上机从 738 / 0.62.50 直接覆盖装到 749）。
-  ⚠️ 无线 adb 每条命令有 100–300ms 延迟，`input swipe` 后至少等 1.5s 再截图；`adb exec-out screencap` 在 PowerShell 5
-  下会把 PNG 写坏（读图报 unsupported image format），要改成 `shell screencap -p /sdcard/s.png` + `adb pull`。
-- ✅ **r928 补齐了 r927 没覆盖的两块（模拟器口径）**：720dp 档牌堆（左滑换卡、点卡进大图 `2/15`）、
-  大字号 `font_scale 1.5` 档（左滑、上滑删除 + 回执）、**手机独有牌堆下滑归类**
-  （mid-drag 拍到图集条 `+ New album / Camera / Download / …`，松手出「Added to Camera ＋ Undo」回执）。
-  走通它需要先配 mock NAS：匹配率闸门 ≥~90% 才不放行（`docs/HANDOFF.md` 里旧说的 44%→90% 就是这个数），
-  做法与踩坑记在 `## r928`。
-- ✅ **r929 先核后动，纠正了一处过期台账**：`cleanBacklog` 全家（`cancelClean`/`retryClean`/`applyPartialClean`）
-  **r922 就已经下沉完**（`NasCleanBacklogActions.kt` 398 行，VM 只剩 5 行同名转调），
-  `NasCleanCancelStateTest` 也早已改成行为断言（假宿主 + 假记账，不再读源码字符串）。TODO 里「还剩 221 行、
-  被测试钉函数体」是停在 r922 之前的记录。**本轮真正落地的只有第二件事**：`contentDescription` 独立基线口径。
-- ✅ **r929 新口径**：`tools/lq_i18n_baseline.py` 多输出 `a11y=`，`I18nBaselineTest` 多一条同名闸，
-  基线文件 `docs/i18n-baseline-a11y.txt`（存量 2 处，都是品牌名 `GitHub` / `TaTa`）。
-  口径 = **任何语种**的 `contentDescription = "字面量"`（`null` 与变量不算）—— 补的正是
-  「CJK 口径看不见纯英文 a11y 文案」那个洞。
-- ⚠️ **大字号 1.5 档发现一处真实排版缺陷（未修，待拍板）**：牌堆底部 `Cards / Albums` 切换器的
-  `Albums` 折成两行、指示胶囊压字。不是这轮引入的，但确实是大字号档的第一眼问题。
-- **P1-02 大文件拆分**：`SettingsScreen.kt` 3427 → **560**；`CardStack.kt` 3560 → **270**
-  （r922 拆出 `DeckCardView` / `DrawModeParams`，r926 拆出 `DeckSideLayers.kt` 127 行，
-  r927 把引擎本体 1448 行搬到 `SwipeableCardStackContent.kt`）。
-  现在 `CardStack.kt` 只剩 **入口 + `SwipeableParams` 参数容器**；拖拽状态机本体在
-  `SwipeableCardStackContent.kt`（**1116** 行），三个状态持有者分别是 `DeckDragState` 89 / `DeckClassifyState` 166 /
-  `DeckGeniePreload` 235 —— **这一层已经收口，别再无脑往下拆**。
-- **P1-7 拆分现状（`docs/TODO.md` P1-7 是唯一明细）**：`NasSyncViewModel` **2588 → 1767**
-  （r922 把 `cleanBacklog` 全家下沉到 `NasCleanBacklogActions.kt`；r930 把连接/配置块下沉到
-  `NasConnectionActions.kt`——**行数只降 7 行，换来 11 条行为单测**，见 `## r930`；r931 把尾部探针下沉到
-  `NasTailProbeActions.kt`——1812 → 1798，换来 7 条行为单测，见 `## r931`；r932 把扫描历史行摘成纯映射
-  `NasScanReportMapping.kt`——1798 → **1776**，换来 6 条行为单测，见 `## r932`；r933 复查收口到 **1767**，
-  只删重复注释与转发层、行为零变化，见 `## r933`）；`DeckScreen` **2463 → 2432**
-  （r922 抽 3 个纯函数到 `DeckScreenCalc.kt`）；`MainActivity` **2661** —— **已定案「拆不动」**：
-  `TabulaApp` 一个 `@Composable` 占 79%，26 个 content lambda 里没有「中等大小 + 低耦合」的块。
-- ✅ **P0-2 release 端到端已全通（r924）**：通知 r922 验通、**OCR r924 验通**（release 下 native 加载 mlkit 模型，
-  重启后搜探针文字命中）；r922 记的「maps 里 mlkit=0」是假阴性，判据已更正。详见 `## r924`。
-- ✅ **P1-9 图库不随相册变化刷新 —— r925 已修并真机验证**：ON_RESUME 用 `MAX(_id)` 轻查询对比代数，
-  变了才重载（`MediaLibraryStamp` / `MediaLibraryRefresh`）。推图 → HOME → 回 App，相册首格就有新图、搜索能命中。
-- **未完成队列 = `docs/TODO.md`（唯一入口，P0/P1/P2 + 已完成 + 已否决）**；证据与过程在 `docs/archive/`。
-- **仍未验**：① 隔离区「提交」永久删除（不可恢复，按约定不做）；② 大小不同页**有数据**的情况（当前 0 项熔断）；
-  ③ 相似照片算法**准确率**（只验了「相似推荐」能出卡）；④ **ColorOS/realme/一加 的胶囊**
-  （r916 拆掉 `mediaPlayback` 前台类型后，最坏退化成普通媒体卡；S10e 是三星，测不出来）。
-- ✅ **r915/r916 三处「改完没看过」已于 r918 真机验完**：通知能弹能点能撤、720dp 视频页控制条距动作行 89dp、
-  撤销胶囊距批量条 7dp。详见 `## r918`。
+- **HEAD** 以 `git log -1` 为准。**代码基线 = r938**（r927 拆文件 + r928 视频图集名统一 + r929 a11y 基线口径
+  + r930–r933 NAS 四个小块下沉 / 复查 + r934 图库瓦片计数跟随 + r935 拖拽状态持有者 + r936 归类状态持有者
+  + r937 预加载状态持有者 + r938 DRAW 路径收口 / 大字号折行修复），版本 **750 / 0.62.62-liangqing**
+  （`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包**：`两清-r938-摸牌路径收口与大字号线控-0.62.62.apk`（134,784,940 B，md5 `337532e69e05ef38cd400d8bbf4e9ec7`，debug）。
+  r938 = ① `DrawModeParams.kt` 里那约 170 行等价预加载与 8 个归类字段副本换成与切牌样式共用的
+  `DeckGeniePreload` / `DeckClassifyState`（1762 → **1570**）；② `ModeToggle` 大字号折行/压字修复。
+  dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。出货口径**仍是 debug**（release 换口径在 TODO「待拍板」第 4 条）。
+- **GATE** = `testDebugUnitTest` **1688 / 0 失败 / 8 skipped**（r938 全量 `--rerun-tasks`，**6m31s**，`.shots/gate938.log`）
+  + detekt **0** + lint **0 Error / 233 warning**。⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
+- ✅ **r938（两件事，都是真机 + 模拟器双路验）**：
+  ① **DRAW（摸牌）路径收口**：摸牌样式与切牌样式现在共用两个状态持有者；旧副本约 170 行 + 8 字段全部删除。
+  行为零变化（映射逐项见 `## r938` §二）。模拟器实测：右滑发牌 `15→14`、左滑收牌 `14→15`、下滑归类（默认 Camera）、
+  上滑删除 `Moved to Recycle Bin`、mid-drag 标签条高亮、点卡进大图 `1/12`，crash 空。
+  ② **大字号 1.5 折行/压字修复**：`ModeToggle` 格宽从写死 `80.dp` 改成 `max(80dp, 实测最宽标签 + 16dp)`
+  + 文字 `maxLines=1`。模拟器 1.0 档底部区域**逐像素 0 差异**（PIL `ImageChops`），1.5 档单行不压字；
+  真机 1.5 实拍同样单行（`.shots/dev938_font15*.png`）。
+- ✅ **P1-7 牌堆状态机三层 + DRAW 副本全部收口**：`CardStack.kt` 270（入口/参数）→ `SwipeableCardStackContent.kt`
+  **1116** → `DeckDragState` 89 / `DeckClassifyState` 166 / `DeckGeniePreload` 236；`DrawModeParams.kt` **1570**。
+  **这一层不要再无脑往下拆**，下一步只能动「两个外壳合并」（已定案不做，见 §4）。
+- ✅ **真机已恢复可用（2026-11-30 19:4x 起）**：S10e 无线调试（`adb-R58M21V1JTB-Zzsjom._adb-tls-connect._tcp`，
+  SM-G970U / Android 12 / 1080x2280 / density 540 = **320dp**），`deviceLocked=0`。**已上 750**。
+  r938 这轮把真机口径补齐了两块：① 非破坏手势（点卡/小幅上滑/下滑过阈值再拖回）；
+  ② **完整下滑归类 + 撤销**、**完整上滑删除 → 回收站 → 恢复**，全部复原（牌堆 5 张、Camera 10 张、回收站 8 项不变）。
+- ✅ **r928 补齐了 r927 没覆盖的两块（模拟器口径）**：720dp 档牌堆、大字号 1.5 档、手机独有牌堆下滑归类；
+  走通需要 mock NAS 匹配率 ≥~90%（做法与踩坑见 `## r928`）。
+- ✅ **r929 两个口径**：`cleanBacklog` 台账纠错（r922 早已下沉完）+ `contentDescription` 独立基线口径
+  （`docs/i18n-baseline-a11y.txt`，存量 2 处品牌名）。
+- **P1-7 拆分现状（`docs/TODO.md` P1-7 是唯一明细）**：`NasSyncViewModel` **2588 → 1767**（r930–r933 四刀，
+  其中三刀换来 24 条行为单测）；`DeckScreen` **2463 → 2432**；`MainActivity` **2661** —— **已定案「拆不动」**。
+- ✅ **P0-2 release 端到端已全通（r924）**：通知 r922 验通、OCR r924 验通；r922 记的「maps 里 mlkit=0」是假阴性。
+- **未完成队列 = `docs/TODO.md`（唯一入口）**；证据与过程在 `docs/archive/`。
+- ⚠️ **新记两条观察（r938 真机遇到，未定性）**：① 回收站**恢复**后同一会话里牌堆「N 张待整理」不重算，
+  冷启动才回；② 截图落在 `/sdcard` 根目录会被 App 当照片索引进牌堆（测试时截图一律落 `/sdcard/s.png` 并即删）。
+- **仍未验**：① 隔离区「提交」永久删除（按约定不做）；② 大小不同页**有数据**的情况；③ 相似照片算法**准确率**；
+  ④ **ColorOS/realme/一加 的胶囊**（S10e 是三星，测不出来）；⑤ **DRAW 下视频卡没有中心播放按钮**
+  （既有设计差异：`ImageCard` 只在 `onTogglePlay != null` 时画按钮，`DrawModeCardStack` 从不传；不是回归）。
+- ✅ **r915/r916 三处「改完没看过」已于 r918 真机验完**：通知能弹能点能撤、控制条间距、撤销胶囊间距。
 - ⚠️ 下面 **§1–§3 是 r765 时代的历史快照**（那 5 点验单、r765 改动表），绝大多数已销账。**不要当现状读**；
   现状只看本节 + `docs/TODO.md`。
 
@@ -152,6 +129,9 @@
   改用 `adb shell screencap -p /sdcard/s.png` + `adb pull /sdcard/s.png`。
 - **真机红线**：不删 / 不改 / 不归类用户照片。要验「拖过阈值」又不落地，用**单次连续触点**
   `motionevent DOWN → MOVE… → UP@起点`（两次 `input swipe` 会在越阈值点松手）。
+- ⚠️ **截图不要落在设备 `/sdcard` 根目录**：App 会把根目录 PNG 当照片索引进牌堆（r938 真机踩到，出现幽灵卡）。
+  统一用 `/sdcard/s.png` 中转、`adb pull` 后 `rm`。
+- **大字号复现**：`adb shell settings put system font_scale 1.5`（改回 1.0 / 或还原机器原值；S10e 原值是 **0.8**）。
 
 **这一轮踩到的新坑（重要）**
 - `adb shell uiautomator dump` **偶发失败时会留下上一份 `/sdcard/ui.xml`**，读到的坐标是别的页面的 ⇒ **必须先 `screencap` 判态，再决定信不信 dump**。这轮因此空转了好几轮。
@@ -190,8 +170,105 @@
 - §0.0「接手须知」：红线与环境的**详版**（版本号那几行已过时，看本文首）。
 - 工具：`tools/lq_ship.py`（出货 + dex 校验）、`tools/lq_emu.py`（起模拟器）、`tools/mock-nas/disk_server.mjs`（WebDAV mock）、`tools/lq_mock_align.py`（把模拟器照片按同名同字节灌进 mock）。
 
-> **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列）→ `## r937` → `## r936` → 最近几轮记账 → r896 及更早的历史账。
+> **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列）→ `## r938` → `## r937` → `## r936` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r938（2026-11-30 20:3x）—— DRAW 摸牌路径收口 + 大字号折行修复（出货 750，双路验）
+
+用户一次选了四件事（收口 DRAW / 修大字号 / 真机跑完整归类删除 / 出盘点），前两件动代码、后两件只验证。
+三件事并行推进：DRAW 收口 + 大字号修复同时改（不同文件），真机验证用已装的 749 先跑，出包后再双路回归。
+
+### 一、A：DRAW（摸牌）路径收口
+
+`DrawModeParams.kt` 里那套「Genie 位图预加载」是 r937 收口的**逐行复制品**（`:278-286` 八字段、
+`:667-789` 两段加载、两段等 100ms、三处回收），归类 8 个字段也是 `DeckClassifyState` 的副本。
+本轮全部换成两个持有者，**1762 → 1570 行**（diff -328/+75）。
+
+唯一的结构性改动：`DeckGeniePreload` 的构造参数从「收 `DeckDragState`」改成「收方向 lambda」
+（`currentDirection: () -> SwipeDirection`）—— 摸牌有自己的 `lockedDirection` 字段，不该为此再造一个持有者。
+切牌侧调用点变成 `rememberDeckGeniePreload(context, scope) { drag.lockedDirection }`，语义不变。
+
+### 二、A 的行为零变化依据（逐项映射）
+
+| DRAW 原实现 | 现在 |
+|---|---|
+| 进入归类：置 `isClassifyMode` / 起点 / 默认索引（按 albums 判 1 或 0）/ `lastSelectionChangeAt` / `lastSelectedIndex` + 回调 `true` | `classify.enter(startX, startY, hasAlbums)`（同一组字段、同一顺序） |
+| 退回阈值：置 false / 选中清 0 / `classifyStartY=0` / 时间 / `lastSelectedIndex=-1` + 回调 `false` | `classify.exitBelowThreshold()`（**不动** startX，与原实现一致） |
+| `resetDragState` 的归类复位：含清缓存与节流时间 | `classify.resetForNewCard(hasAlbums)` |
+| Genie `finally`：置 false / 选中 0 / 时间 / `classifyStartX=0` / `lastSelectedIndex=-1` + 回调 | `classify.resetAfterAnimation()`（**不动** startY，与原实现一致） |
+| 2D 选择：外层 `shouldCalculate` 节流 + 候选去重 + 选中比较 + 回调/震动 | 外层节流保留（读 `classify.lastIndexUpdateTime`），内层交给 `classify.offerSelection(...)`，返回值决定震动 |
+| 预加载两段函数 / 两段等 100ms / 三处回收 / `DisposableEffect` | `preload` 的 10 个入口（与 r937 切牌侧同一套） |
+
+两处**已知但不可观察**的差异：① 归类回调原来包在 `launch(UNDISPATCHED)` 里（同步执行），现在由持有者同步发、
+调用方只把震动包进 UNDISPATCHED，顺序（回调 → 震动）不变；② `selectedAlbumIndex` 初值原为
+`if (albums 非空) 1 else 0`，持有者恒为 0 —— 但这个字段只在 `isActive == true`（必然经过 `enter()`）时被读，
+所以取不到初值。
+
+**DRAW 零测试覆盖**（`app/src/test` 与 `androidTest` 只有 SHUFFLE）⇒ 这刀只能靠手测，本轮按模拟器全锚点走了一遍。
+
+### 三、B：大字号 1.5 折行 / 压字（`ModeToggle.kt`）
+
+根因（截图 + uiautomator 实测）：每格宽度与选中胶囊**都写死 `80.dp`**，且两枚 `Text` 未限行。
+1.5 档 `Albums` 单行实测 ~82dp ⇒ 在 80dp 格里折成「Album / s」，第二行露到胶囊外 ⇒ 读作「胶囊压字」。
+**注意：只把格子撑大不够** —— 胶囊用的是同一个固定值，会跟着变宽。
+
+改法：`segmentWidth = max(80.dp, 实测单行最宽标签 + 16.dp)`（`rememberTextMeasurer`，key 含 density 与
+`fontScale`，否则字号变了会读到旧宽度）+ 两枚 `Text` 加 `maxLines = 1` 兜底。
+**1.0 档像素不变**：实测最宽 ~70dp < 80dp ⇒ 取 80dp，与改前完全一致（模拟器底部区域 `ImageChops` 差异 **0 像素**）。
+
+### 四、验证（真机 + 模拟器双路，都是 750）
+
+**模拟器 `tdashcam_phone`**：
+
+| 锚点 | 结果 |
+|---|---|
+| 1.0 档切换器 | 底部区域逐像素 **0 差异**（`PIL.ImageChops` bbox=None，对比修复前基线） |
+| 1.5 档切换器 | `Cards`/`Albums` 各自单行、胶囊完整包住文字；修复前「Album / s 两行 + 压住 Loading videos…」已消失 |
+| 切到 DRAW | `swipe_style=DRAW`，中卡 + 左右侧卡（左卡 −5° 旋转）正常 |
+| 右滑发牌 / 左滑收牌 | `15 → 14` / `14 → 15` |
+| 下滑归类 | 默认归 `Camera`，`15 → 14` |
+| 上滑删除 | `Moved to Recycle Bin`（带回执），`14 → 13` |
+| mid-drag | 标签条 `+ New album / Camera(高亮) / Download / SummerVac…` 出现，卡随手下移倾斜 |
+| 点卡进大图 | `1 / 12`，返回正常 |
+| crash / 切回 SHUFFLE | crash 空；切回后单卡布局与元数据正常 |
+
+**真机 S10e**：
+
+| 锚点 | 结果 |
+|---|---|
+| 大字号 1.5 | 底部切换器「卡片 / 图库」各自单行、胶囊对称包住文字、与上下元素无重叠（`.shots/dev938_font15_crop.png`） |
+| 1.0 回退 | 字号已改回（**注意这台机器原本是 0.8，验完已还原成 0.8**） |
+| 非破坏手势 | 点卡进大图 `1 / 5`、BACK 返回、阈值内小幅上滑回弹、计数 5 不变 |
+| crash | 空 |
+
+**真机完整归类 / 删除（这轮补的，跑在 749 上，代码路径与 750 相同）**：
+
+| 步骤 | 结果 |
+|---|---|
+| 下滑归类 → 回执「已添加到 Camera」→ 1.6s 内点「撤销」 | 计数回 5、Camera 仍 10 张 ✅ |
+| 上滑删除 → 回执「已移入回收站」→ 计数 5→4 | 回收站 8 → 9 项 ✅ |
+| 回收站里恢复那张 | 9 → 8 项，文件仍在原路径（187161 B） ✅ |
+| 收尾 | 牌堆 5 张、Camera 10、Screenshots 4、收藏 0、回收站 8 项·13MB，与基线一致 |
+
+> 实测细节：回执胶囊在松手后约 1.3s 才可点（0.4s 时还在 genie 动画中段）；「撤销」命中区约
+> `[679..841] × [1771..1933]`（1080×2280 / density 540）。要测「点撤销」就把 swipe 与 tap 写在同一条命令里。
+
+### 五、门禁与出货
+
+- GATE `--rerun-tasks`：`testDebugUnitTest` **1688 / 0 失败 / 0 error / 8 skipped** + detekt **0**
+  + lint **0 Error / 233 warning**，6m31s，日志 `.shots/gate938.log`。（两件都是重构/布局，没加测试。）
+- 出货：`两清-r938-摸牌路径收口与大字号线控-0.62.62.apk`，**134,784,940 B**，md5 `337532e69e05ef38cd400d8bbf4e9ec7`，
+  `750 / 0.62.62-liangqing`，dex 19 / 最高 207 / `PASS (<255)`。模拟器与 S10e 均 `install -r` 原地覆盖。
+
+### 六、没验到的 / 新观察
+
+- **DRAW 的「收牌」边界与动画中段**只走了常规一次（发/收各一次），快速连滑、收到底、视频卡发牌未逐项走。
+- **DRAW 下视频卡没有中心播放按钮**：`ImageCard` 只在 `onTogglePlay != null` 时画按钮，而 `DrawModeCardStack`
+  从不传该参数 ⇒ 既有设计差异，**不是本轮回归**（切到 SHUFFLE 才有按钮）。
+- 模拟器牌堆里那些**纯黑卡**是 0 B / 容器损坏的测试 mp4（`ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED`），
+  换成真实照片后 DRAW 渲染正常。
+- **真机新观察（未定性）**：① 回收站恢复后**同一会话**里牌堆「N 张待整理」不重算（数据层已复原），冷启动才回 5；
+  ② 截图落到 `/sdcard` 根目录会被 App 当照片索引进牌堆 —— 测试截图一律落 `/sdcard/s.png` 且用完即删。
 
 ## r937（2026-11-30 19:5x）—— P1-7 第三刀：预加载状态收成 `DeckGeniePreload`（出货 749，**真机 + 模拟器双路验**）
 
