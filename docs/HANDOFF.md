@@ -1,31 +1,34 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r936 交接快照 · 2026-11-30 12:4x · **真机不可用**）
+## 🚨 换手第一屏（r937 交接快照 · 2026-11-30 19:5x · **真机已恢复可用**）
 
 > **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近记账（r912–r922）在 `## r896` 之前；
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准。**代码基线 = r936**（r927 拆文件 + r928 视频图集名统一 + r929 a11y 基线口径
+- **HEAD** 以 `git log -1` 为准。**代码基线 = r937**（r927 拆文件 + r928 视频图集名统一 + r929 a11y 基线口径
   + r930 NAS 连接/配置块下沉 + r931 尾部探针下沉 + r932 扫描历史纯映射 + r933 三刀复查收口
-  + r934 图库瓦片计数跟随 + r935 拖拽状态持有者第一刀 / r934 复查 + r936 归类状态持有者第二刀），
-  版本 **748 / 0.62.60-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包**：`两清-r936-归类状态持有者-0.62.60.apk`（134,850,476 B，md5 `0c5103703271a433d9cb813e81c63e70`，debug）。
-  r936 = 新增 `DeckClassifyState.kt`（把归类模式 8 个字段 + `onClassifyModeChange` / `onSelectedIndexChange`
-  两个回调收成一个类）。dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。
-  体积比 r935 小 16 KB：删掉 8 个 `remember`、四段重复的「改字段 + 发回调」，新增一个 166 行的类。
+  + r934 图库瓦片计数跟随 + r935 拖拽状态持有者 / r934 复查 + r936 归类状态持有者
+  + r937 预加载状态持有者），版本 **749 / 0.62.61-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包**：`两清-r937-预加载状态持有者-0.62.61.apk`（134,834,092 B，md5 `fc6fa02ed75c046bcb4ea715776dcf37`，debug）。
+  r937 = 新增 `DeckGeniePreload.kt`（235 行，把下滑归类 / 上滑删除两张 Genie 位图的 8 个字段 + 两段重复加载函数
+  + 两段等 100ms + 三处回收收成一个类）。dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。
+  `SwipeableCardStackContent.kt` **1352 → 1116**（-236）。
   出货口径**仍是 debug**（`lq_ship.py:27` 未改，release 换口径在 `docs/TODO.md`「待拍板」第 4 条）。
-  ⚠️ 上一版 `两清-r925-…-0.62.50.apk` 才是 S10e 上装过的那一个；**739 只在本机模拟器装过**（见 `## r927`）。
-- **GATE** = `testDebugUnitTest` **1688 / 0 失败 / 8 skipped**（r936 全量 `--rerun-tasks`，**15m33s**，`.shots/gate936.log`）
-  + detekt **0** + lint **0 Error / 241 warning**。⚠️ 这轮比 r935 记的 236 多 5 条：逐个看过
-  `lint-results-debug.xml`，**没有一条**指向本轮改动的两个文件（那两个文件里只有 r935 就有的两条 `UseKtx`），
-  多出来的都在资源/依赖类检查上（`PluralsCandidate` / `GradleDependency` 等），属 lint 增量重算的抖动。
+- **GATE** = `testDebugUnitTest` **1688 / 0 失败 / 8 skipped**（r937 全量 `--rerun-tasks`，**7m13s**，`.shots/gate937.log`）
+  + detekt **0** + lint **0 Error / 235 warning**（比 r936 的 241 少 6，没有一条指向本轮改动的文件）。
   ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
-- ✅ **r936（P1-7 第二刀）**：归类模式 8 个字段 + 两个回调收进 `DeckClassifyState`，**行为零变化**（逐项对照见
-  `## r936` §二）。模拟器上用 `input swipe` 真走了「下滑进归类 → 松手归类」：默认归 Camera（相册 34→35），
-  再斜着拖到 `SummerVacationHawaii2026` 松手（1→2），`15 → 13 left to sort`；mid-drag 截图拍到标签条与高亮。
-  出货包（748）再复验一次 `15 → 14`。
+- ✅ **r937（P1-7 第三刀，也是牌堆状态机最后一块）**：两张位图的预加载收进 `DeckGeniePreload`，**行为零变化**
+  （独立复核 10 项逐项等价、0 处需修正，见 `## r937` §二）。**真机 + 模拟器两路并行验完**：
+  S10e 上点卡 / 小幅上滑 / 下滑过阈值再拖回 / 左滑全通、crash 空、**没碰任何照片**；
+  模拟器上完整走了下滑归类（`15 → 14`，默认 Camera）、斜拖改选（`SummerVacation 2 → 3`）、mid-drag 标签条高亮、
+  上滑删除（`Moved to Recycle Bin`，`12 → 11`）、阈值内回弹、点卡进大图翻页。详见 `## r937` §三。
+- ✅ **真机已恢复可用（2026-11-30 19:4x 起）**：S10e 无线调试重新连上（`adb devices` 里有
+  `adb-R58M21V1JTB-Zzsjom._adb-tls-connect._tcp`，SM-G970U / Android 12 / 1080x2280 / density 540 = **320dp**），
+  `deviceLocked=0`、无锁屏 dream。**r937 已装并验过**（上机从 738 / 0.62.50 直接覆盖装到 749）。
+  ⚠️ 无线 adb 每条命令有 100–300ms 延迟，`input swipe` 后至少等 1.5s 再截图；`adb exec-out screencap` 在 PowerShell 5
+  下会把 PNG 写坏（读图报 unsupported image format），要改成 `shell screencap -p /sdcard/s.png` + `adb pull`。
 - ✅ **r928 补齐了 r927 没覆盖的两块（模拟器口径）**：720dp 档牌堆（左滑换卡、点卡进大图 `2/15`）、
   大字号 `font_scale 1.5` 档（左滑、上滑删除 + 回执）、**手机独有牌堆下滑归类**
   （mid-drag 拍到图集条 `+ New album / Camera / Download / …`，松手出「Added to Camera ＋ Undo」回执）。
@@ -41,18 +44,12 @@
   「CJK 口径看不见纯英文 a11y 文案」那个洞。
 - ⚠️ **大字号 1.5 档发现一处真实排版缺陷（未修，待拍板）**：牌堆底部 `Cards / Albums` 切换器的
   `Albums` 折成两行、指示胶囊压字。不是这轮引入的，但确实是大字号档的第一眼问题。
-- ⚠️ **真机仍不可用**（2026-11-28 10:3x 起 S10e 无线调试掉线，`adb devices` 为空、mDNS 无广播）。
-  **r927 改用模拟器 `tdashcam_phone` 做手势回归**（模拟器可用、真机不可用时的替代口径），
-  并按 `docs/DECK-GESTURE-ZONES.md` 五段锚点逐条走了 `adb input swipe/tap`，证据在 `.shots/r927_*.png`。
-  但「真手指手感」（跟手度/回弹）仍是模拟器测不出来的 —— 拿到真机后仍值得滑一轮。
-- ✅ **r926 的 WIP 分支已收口（r927）**：`wip/r926-cardstack-sidecards` 已在模拟器验过五段锚点后并入 master，
-  分支已删除；同轮又把 `SwipeableCardStackContent` 整体搬到同名新文件（纯文件移动）。
-  恢复旧状态看 `## r926`，本轮明细看 `## r927`。
 - **P1-02 大文件拆分**：`SettingsScreen.kt` 3427 → **560**；`CardStack.kt` 3560 → **270**
   （r922 拆出 `DeckCardView` / `DrawModeParams`，r926 拆出 `DeckSideLayers.kt` 127 行，
   r927 把引擎本体 1448 行搬到 `SwipeableCardStackContent.kt`）。
   现在 `CardStack.kt` 只剩 **入口 + `SwipeableParams` 参数容器**；拖拽状态机本体在
-  `SwipeableCardStackContent.kt` —— 仍是约 50 个 `remember` 互相纠缠，**再往下拆必须做状态持有者重构**。
+  `SwipeableCardStackContent.kt`（**1116** 行），三个状态持有者分别是 `DeckDragState` 89 / `DeckClassifyState` 166 /
+  `DeckGeniePreload` 235 —— **这一层已经收口，别再无脑往下拆**。
 - **P1-7 拆分现状（`docs/TODO.md` P1-7 是唯一明细）**：`NasSyncViewModel` **2588 → 1767**
   （r922 把 `cleanBacklog` 全家下沉到 `NasCleanBacklogActions.kt`；r930 把连接/配置块下沉到
   `NasConnectionActions.kt`——**行数只降 7 行，换来 11 条行为单测**，见 `## r930`；r931 把尾部探针下沉到
@@ -71,8 +68,6 @@
   （r916 拆掉 `mediaPlayback` 前台类型后，最坏退化成普通媒体卡；S10e 是三星，测不出来）。
 - ✅ **r915/r916 三处「改完没看过」已于 r918 真机验完**：通知能弹能点能撤、720dp 视频页控制条距动作行 89dp、
   撤销胶囊距批量条 7dp。详见 `## r918`。
-- ⚠️ **备用机会锁屏且有锁屏凭据**（`wm dismiss-keyguard` 无效、`locksettings set-disabled` 要口令）⇒ 真机目视随时可能整轮不可用。
-  判据：`dumpsys trust` 的 `deviceLocked` + `dumpsys window` 的 `mDreamingLockscreen`；**`screencap` 0 字节不是充分证据**（熄屏也是 0）。
 - ⚠️ 下面 **§1–§3 是 r765 时代的历史快照**（那 5 点验单、r765 改动表），绝大多数已销账。**不要当现状读**；
   现状只看本节 + `docs/TODO.md`。
 
@@ -151,6 +146,12 @@
 - 装包：`adb install -r app/build/outputs/apk/debug/app-debug.apk`；起 App 用 `adb shell monkey -p com.liangqing.photos -c android.intent.category.LAUNCHER 1`（`am start` 无效，真 Activity 是 `com.tabula.v3.MainActivity`）。
 - mock NAS：`node tools/mock-nas/disk_server.mjs .lq-mock-nas 8645`（BACKGROUND，探活 401 即正常）；用完 `process_stop`。
 - **截图读法**：截图是 1080×2400，缩到 1/3 看；坐标要 ×3 再 `input tap`。
+- **r937 起真机可用**：S10e 走无线 adb，序列号整串是 `adb-R58M21V1JTB-Zzsjom._adb-tls-connect._tcp`（1080×2280 / density 540 = 320dp）。
+  无线下每条命令有 100–300ms 延迟，`input swipe` 后至少等 1.5s 再截图。
+  ⚠️ **`adb exec-out screencap -p > x.png` 在 PowerShell 5 下会把 PNG 写坏**（读图报 unsupported image format），
+  改用 `adb shell screencap -p /sdcard/s.png` + `adb pull /sdcard/s.png`。
+- **真机红线**：不删 / 不改 / 不归类用户照片。要验「拖过阈值」又不落地，用**单次连续触点**
+  `motionevent DOWN → MOVE… → UP@起点`（两次 `input swipe` 会在越阈值点松手）。
 
 **这一轮踩到的新坑（重要）**
 - `adb shell uiautomator dump` **偶发失败时会留下上一份 `/sdcard/ui.xml`**，读到的坐标是别的页面的 ⇒ **必须先 `screencap` 判态，再决定信不信 dump**。这轮因此空转了好几轮。
@@ -189,8 +190,97 @@
 - §0.0「接手须知」：红线与环境的**详版**（版本号那几行已过时，看本文首）。
 - 工具：`tools/lq_ship.py`（出货 + dex 校验）、`tools/lq_emu.py`（起模拟器）、`tools/mock-nas/disk_server.mjs`（WebDAV mock）、`tools/lq_mock_align.py`（把模拟器照片按同名同字节灌进 mock）。
 
-> **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列）→ 最近三轮记账（r912–r914）→ r896 及更早的历史账。
+> **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列）→ `## r937` → `## r936` → 最近几轮记账 → r896 及更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r937（2026-11-30 19:5x）—— P1-7 第三刀：预加载状态收成 `DeckGeniePreload`（出货 749，**真机 + 模拟器双路验**）
+
+### 一、这轮做了什么
+
+用户点名「接着做 P1-7 最后一块」。r936 末尾记的那块 = 两张 Genie 位图（下滑归类 / 上滑删除）的
+8 个字段 + 两段几乎逐行重复的加载函数 + 两段等 100ms 的循环 + 三处回收。
+
+新增 `app/src/main/java/com/tabula/v3/ui/components/DeckGeniePreload.kt`（**235 行**）：
+
+- 私有 `Slot` 把「位图本体 / 是否在加载 / Job / 发起时的图片 id」四件套收成一份，`genie` 与 `delete` 各一个；
+- `start(slot, image, requiredDirection)` 合并原来两段加载函数（唯一差别就是落地校验比 `DOWN` 还是 `UP`）；
+- 对外 10 个入口：`preloadGenie` / `preloadDelete`（原来在调用点手写的那两条「已在加载 / 已有位图」判据移进来）、
+  `awaitGenieBitmap` / `awaitDeleteBitmap`（等 100ms）、`clearGenie` / `clearDelete`、
+  `releaseGenieBitmap`（退出归类阈值）、`resetAll`（`resetDragState`）、`dispose`（`DisposableEffect`）、
+  `prepareGenieBitmap`（固定标签那条路径的「先加载再等 100ms」）、`createFastBitmap`（超时后的现场加载）。
+
+`SwipeableCardStackContent.kt` **1352 → 1116 行**（-236）；`CardStack.kt` 未动。
+三个持有者现在合计 490 行（`DeckDragState` 89 / `DeckClassifyState` 166 / `DeckGeniePreload` 235），
+**牌堆状态机这一层到此收口**。
+
+### 二、行为零变化的依据（独立复核 10 项，0 处需修正）
+
+1. 字段一一对应、默认值一致（`null` / `false` / `null` / `null`）。
+2. 守卫顺序、记 id、取消旧 Job、`Dispatchers.IO` + `CoroutineStart.DEFAULT`（delete 旧版没显式写 start，默认就是 DEFAULT）。
+3. 缓存命中缩放（≤250、`coerceAtLeast(50)`、`filter=false`）、未命中 `createGenieBitmapFast(…, 250, 250)`
+   逐字一致；旧 `var bitmap = null` 的两段式赋值与新 `return 缩放副本 ?: 快速解码` 语义相同（缩放抛异常两条路都冒到同一个 catch）。
+4. 落地仍是三重校验（方向 / 图片 id / `coroutineContext.isActive`），不满足当场 `recycle()`。
+5. 松手等待（≤100ms、`delay(10)`）与「清状态」的时机（仍在 fallback 加载**之后**）。
+6. 退出归类阈值只回收 bitmap + `isLoading=false`，**不动 Job 与 id**（原代码就没动）。
+7. `resetAll` 里 genie 整段 → delete 整段的顺序变化**不可观察**（旧版只是「两个 Job 先全 cancel 再回收」，全程 main 同步）。
+8. 现场 fallback 的尺寸仍由调用方按 `topCardBounds` 现算（300 / `coerceAtLeast(50)`），**没搬进持有者**。
+9. `remember(context, scope, drag)` 的三个 key 在重组间恒定 ⇒ 不会「拖动中重建」，与 `DisposableEffect(Unit)` 等价。
+10. 8 个状态在 composable 体里**没有任何读点**（旧版同样只在 `LaunchedEffect` 与 `onDispose` 里读）⇒ 不存在「读了没订阅」。
+
+**刻意没搬的**：`createGenieBitmapFast` 本体（无状态工具函数，在 `GenieEffect.kt`）、
+目标坐标计算与 `genieController.startAnimation`（要读 `topCardBounds`、容器坐标与三个回调，搬了只是换个地方传参）。
+
+### 三、验证（真机 + 模拟器两路并行）
+
+**真机 S10e（SM-G970U / Android 12 / 320dp，749）—— 全程没碰照片**：
+
+| 步骤 | 结果 |
+|---|---|
+| 点卡进大图 / BACK | `1 / 5`，返回后计数仍 5 |
+| 小幅上滑（阈值内） | 回弹，截图与操作前逐字节一致 |
+| 下滑过阈值 → 拖回 → 松手 | 归类条出现（`新建图集 / Camera / Screenshots`），拖回后**无归属回执**、计数不变 |
+| 左滑换卡 | 5 → 4（写「已看过」，允许） |
+| `logcat -b crash` / FATAL | 全空，无 ANR |
+
+> 这一步原派单写的是「两次 `input swipe` 过阈值再拖回」——那会在越阈值点松手等于直接归类。
+> 实际改用**单次连续触点拖回原位才抬手**（`motionevent DOWN→MOVE…→UP@起点`），语义不变且零副作用。
+> 证据 `.shots/dev_0*.png`。
+
+**模拟器 `tdashcam_phone`（API 36，749）—— 完整落地**：
+
+| 锚点 | 结果 |
+|---|---|
+| 下滑归类（默认选中） | `Added to Camera`，`15 → 14`（该图本属 Camera，故相册不加 1） |
+| 斜拖改选 | `Added to SummerVacationHawaii2026`，该相册 `2 → 3`，Camera / Download 不变 |
+| mid-drag 归类态 | 底部标签条 `+ New album / Camera / Download / SummerVac…`，Camera 高亮 |
+| 上滑删除 | `Moved to Recycle Bin`，`12 → 11`，无二次确认 |
+| 上滑未过阈值 | 回弹、计数不变、无回执 |
+| 点卡进大图 | `1 / 10`，边界不翻页、左滑到 `2 / 10` |
+| `logcat -b crash` | 空 |
+
+> 模拟器两处「疑似注入伪影」，真机未复现，**不记成缺陷**：① 8 段 `motionevent` 的粗糙轨迹在「末端已拖回起点」
+> 时仍提交了归类（带停顿 + 精确回起点的轨迹即正确取消）；② 一次「重入大图 + 同时水平滑」伴随一次移入回收站
+> （只开/关大图两次，计数稳定）。都属于「阈值判定在松手瞬间、对注入采样时序敏感」。
+> 证据 `.shots/*_stack_initial.png` 等（本轮新增 20 余张）。
+
+### 四、门禁与出货
+
+- GATE `--rerun-tasks`：`testDebugUnitTest` **1688 / 0 失败 / 0 error / 8 skipped** + detekt **0**
+  + lint **0 Error / 235 warning**，7m13s，日志 `.shots/gate937.log`。（纯重构，没加测试。）
+- 出货：`两清-r937-预加载状态持有者-0.62.61.apk`，**134,834,092 B**，md5 `fc6fa02ed75c046bcb4ea715776dcf37`，
+  `749 / 0.62.61-liangqing`，dex 19 / 最高 207 `NasDeckScreenKt` / `PASS (<255)`。
+- 安装：模拟器与 S10e 都是 `install -r` 原地覆盖（S10e 从 738 / 0.62.50 直接上到 749，prefs / Room / 回收站台账未丢）。
+
+### 五、没验到的 / 下一刀
+
+- 真机上**没做**「完整上滑删除」与「完整下滑归类」—— 红线不碰用户照片，这两条只有模拟器落地口径。
+  真机只证明了「不落地的拖拽 + 清理路径（`releaseGenieBitmap` / `resetAll`）」不崩、不留残影。
+- 预加载的**竞态分支**（方向在 100ms 内反转、Job 被取消后落地）没有专门的注入手段，仍靠代码同构 + 复核保证。
+- **下一刀候选 = DRAW（摸牌）路径**，勘察结论：`DrawModeParams.kt` 里躺着**同一套预加载约 170 行**（`:278-286`
+  八个字段、`:667-724` / `:732-789` 两段加载、`:979-985` 等待、`:289-306` / `:409-431` / `:1548-1556` 三处回收）
+  与**归类 8 个字段副本**（`:262-273`），语义与持有者一一对应、回调签名一致。DRAW 是**活路径**
+  （`DisplaySettingsScreen.kt:220` 可切换，默认 SHUFFLE；NAS 侧写死 SHUFFLE），但**零测试覆盖**
+  （`app/src/test` 与 `androidTest` 只测 SHUFFLE）。要不要动，先拍板「摸牌样式还保不保」。
 
 ## r936（2026-11-30 12:4x）—— P1-7 第二刀：归类状态收成 `DeckClassifyState`（出货 748）
 

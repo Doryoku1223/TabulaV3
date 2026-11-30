@@ -10,13 +10,13 @@
 > **多任务并行时先看 `docs/DISPATCH-2026-11-26.md`**（r888 的旧派单：轮次与行号已过期，只剩「冲突矩阵」可参考）：那里面有每条的「文件白名单 + 冲突矩阵」
 > （例：大文件页接线与 snooze 落盘都改 `MainActivity.kt`，必须串行；`TopBar.kt` 归无障碍那条独占）。
 
-**当前基线（r936 复核 · 2026-11-30）**：`git log -1` 为准（**未 push**；之后若还有提交只应是文档）；
-最近一次出货 **748 / 0.62.60-liangqing**（`两清-r936-归类状态持有者-0.62.60.apk`，134,850,476 B，md5 `0c5103703271a433d9cb813e81c63e70`）。
+**当前基线（r937 复核 · 2026-11-30）**：`git log -1` 为准（**未 push**；之后若还有提交只应是文档）；
+最近一次出货 **749 / 0.62.61-liangqing**（`两清-r937-预加载状态持有者-0.62.61.apk`，134,834,092 B，md5 `fc6fa02ed75c046bcb4ea715776dcf37`）。
 i18n **`migratable=0`**，实际余量 **325 处 / 40 文件**（r921 归零；不该迁的锁在 `docs/i18n-locked.txt`）；
 a11y `contentDescription` 另立一条口径 **2 处**（r929 起，`docs/i18n-baseline-a11y.txt`）；tests **1688 / 0 / 8**；
 dex 19 个最高 **207**（`NasDeckScreenKt`，以 `tools/lq_ship.py` 输出为准）。
 release 变体 **已能构建 + 已真机冒烟**（r893 八条 / r922 通知链），**出货口径仍是 debug**，换口径在「待拍板」第 4 条。
-⚠️ **真机上最后装过的是 r925 / 0.62.50**；r926 之后（739 … 745）只在模拟器与本机验过（S10e 现不可用）。
+✅ **真机已恢复可用（2026-11-30 19:4x）**：S10e 无线调试重新连上，**r937 / 749 已上机验过**（见 HANDOFF `## r937` §三）。
 
 ---
 
@@ -184,7 +184,7 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
   **`EmptyStateView` 零改动**——这是判断"统一方向对不对"的标志：要给共享件加一堆参数才能统一，
   说明那些地方本来就不该统一。
 
-### 🟡 P1-7 大文件 —— **CardStack 已收口（r927 出货 739）；只剩状态机本体与「拆不动」的三处**
+### 🟡 P1-7 大文件 —— **CardStack 与状态机三层都已收口（r927 / r935 / r936 / r937）；剩「拆不动」三处 + DRAW 副本待拍板**
 
 **r927 现状**：r926 停在 WIP 分支的侧位卡片那一刀，已在模拟器验过五段锚点后**合并**；
 同轮又把 `SwipeableCardStackContent` 整体搬到同名新文件（纯文件移动），
@@ -207,19 +207,29 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
 模拟器实测下滑归类：默认归 Camera（34→35）、斜拖改选 `SummerVacationHawaii2026`（1→2）、计数 `15 → 13`，
 mid-drag 截图拍到标签条高亮；出货包复验 `15 → 14`。门禁 1688 / 0 / 8 + detekt 0 + lint 0 Error。
 
-**下一刀只剩一块**（要设备，`tdashcam_phone` 也算）：
-**预加载状态**（2 个 bitmap + 2 个 Job + 2 个「正在加载的图片 id」）要连 `createGenieBitmapFast` 与
-`p.genieController.startAnimation` 一起搬才会真降行数，只搬字段等于把脏活留在原地。
-另注：`DrawModeParams.kt` 里还有一份归类字段的**副本**（另一条渲染路径，r936 刻意没碰），
-要不要一并收掉得先确认那条路径是否还活着。
+**✅ r937 第三刀（预加载状态持有者，出货 749）**：新增 `DeckGeniePreload.kt`（235 行），把下滑归类 / 上滑删除
+两张 Genie 位图的 8 个字段（2×`bitmap` / `isLoading` / `Job` / `图片 id`）+ 两段几乎逐行相同的加载函数 +
+两段等 100ms + 三处回收收成一个类；对外 10 个入口（`preloadGenie` / `preloadDelete` / `awaitGenieBitmap` /
+`awaitDeleteBitmap` / `clearGenie` / `clearDelete` / `releaseGenieBitmap` / `resetAll` / `dispose` /
+`prepareGenieBitmap`，另有 `createFastBitmap`）。`SwipeableCardStackContent` **1352 → 1116 行**。
+**行为零变化**：独立复核 10 项逐项等价（字段 / 守卫 / 落地三重校验 / 等待时机 / 回收语义 / `remember` key /
+「composable 里没人读这 8 个状态」），两处刻意保留的差异（`resetAll` 的清理顺序、`releaseGenieBitmap` 不动 Job 与 id）
+已在 HANDOFF `## r937` §二 记明，**别顺手统一**。**真机 + 模拟器双路验过**（真机只做不落地的拖拽，没碰照片）。
+
+**下一刀候选（待拍板，不是待办）＝ DRAW（摸牌）路径**：`DrawModeParams.kt` 里还有同一套预加载约 170 行
+（`:278-286` 八字段 / `:667-724`、`:732-789` 两段加载 / `:979-985` 等待 / `:289-306`、`:409-431`、`:1548-1556` 三处回收）
+与归类 8 字段副本（`:262-273`），语义与两个持有者一一对应、回调签名一致。
+DRAW 是**活路径**（`DisplaySettingsScreen.kt:220` 可切换、默认 SHUFFLE、NAS 写死 SHUFFLE），但 `app/src/test` 与
+`androidTest` **零覆盖**（只测 SHUFFLE）⇒ 动它只能靠手测摸牌样式回归。**先拍板「摸牌样式还保不保」**。
 
 **实测行数（r930 复核）**：`MainActivity 2685` / `NasSyncViewModel 1812` / `DeckScreen 2432` /
 `AlbumViewScreen 1751` / `CategorizedAlbumsView 1741`（在 `ui/components/`，不在 `ui/screens/`）/
 `SwipeableViewerOverlay 908`（r922 拆成 `SwipeableImagePage 572` / `RemoteViewerPage 330` /
 `ViewerViewChrome 303` / `ViewerContentLoaders`，见 `## r922`）。
 `CardStack.kt` **270（r927）** —— 只剩入口 + `SwipeableParams`；引擎本体在 `SwipeableCardStackContent.kt`
-**1448**（+ 侧位卡 `DeckSideLayers.kt` 127）。动引擎仍请按 `docs/DECK-GESTURE-ZONES.md` 五段锚点核，
-**没有真机就用模拟器 `tdashcam_phone`**（r927 就是这么验的，口径与证据见 HANDOFF `## r927`）。
+**1116（r937）**（+ 侧位卡 `DeckSideLayers.kt` 127；三个状态持有者 `DeckDragState` 89 / `DeckClassifyState` 166 /
+`DeckGeniePreload` 235）。动引擎仍请按 `docs/DECK-GESTURE-ZONES.md` 五段锚点核，
+**真机已可用于是首选真机**（S10e 无线 adb，口径见 HANDOFF 文首 §5），没真机时用模拟器 `tdashcam_phone`。
 
 **`NasSyncViewModel` 2588 → 2004（-584）**。注意这不是单调下降：
 r912–r914 三轮抽走 **730 行**（-27%），r916 为把「三写」收成唯一写口又**加回 43 行**

@@ -43,13 +43,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import android.graphics.Bitmap
 import android.os.SystemClock
 import android.util.Log
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.unit.IntSize
-import coil.imageLoader
-import coil.memory.MemoryCache
 import com.tabula.v3.BuildConfig
 import com.liangqing.photos.deck.DeckItem
 import com.tabula.v3.data.model.Album
@@ -58,12 +55,8 @@ import com.tabula.v3.data.preferences.SwipeStyle
 import com.tabula.v3.di.PreloadingManager
 import com.tabula.v3.ui.util.HapticFeedback
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlin.coroutines.coroutineContext
 import kotlin.math.abs
 @Composable
 internal fun SwipeableCardStackContent(p: SwipeableParams) {
@@ -159,41 +152,13 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
     // ========== Genie动画状态 ==========
     
     // ========== Bitmap 预加载状态 ==========
-    // 在下滑进入归类模式时预加载，而不是松手时才加载
-    var preloadedBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var isPreloading by remember { mutableStateOf(false) }
-    // 追踪预加载任务，用于取消
-    var preloadGenieJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    // 记录开始预加载时的图片 ID，用于验证
-    var preloadingImageId by remember { mutableStateOf<Long?>(null) }
-    
-    // 上滑删除的 Bitmap 预加载状态
-    var preloadedDeleteBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var isPreloadingDelete by remember { mutableStateOf(false) }
-    var preloadDeleteJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    var preloadingDeleteImageId by remember { mutableStateOf<Long?>(null) }
-    
-    // 组件销毁时清理预加载的 bitmap 和取消任务
-    DisposableEffect(Unit) {
-        onDispose {
-            // 取消正在进行的预加载任务
-            preloadGenieJob?.cancel()
-            preloadDeleteJob?.cancel()
-            
-            // 安全回收 bitmap，检查是否已回收
-            preloadedBitmap?.let { bitmap ->
-                if (!bitmap.isRecycled) {
-                    bitmap.recycle()
-                }
-            }
-            preloadedBitmap = null
-            preloadedDeleteBitmap?.let { bitmap ->
-                if (!bitmap.isRecycled) {
-                    bitmap.recycle()
-                }
-            }
-            preloadedDeleteBitmap = null
-        }
+    // 下滑归类 / 上滑删除各要一张位图，加载、落地校验、等 100ms、回收全套都在持有者里
+    // （见 DeckGeniePreload.kt）。这里只管生命周期。
+    val preload = rememberDeckGeniePreload(context, scope, drag)
+
+    // 组件销毁时取消任务并回收两张 bitmap
+    DisposableEffect(preload) {
+        onDispose { preload.dispose() }
     }
     
     // ========== 图片预加载 ==========
@@ -278,176 +243,15 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
      * 避免状态不一致问题
      */
     suspend fun resetDragState() {
-        // 拖拽字段整体交给持有者归位；归类模式与预加载的清理留在原地（它们各有别的入口）。
+        // 拖拽字段整体交给持有者归位；归类模式与两张预加载位图的清理各有别的入口。
         drag.animateToRest()
         breathScale = 0f
         
         // 重置归类模式（默认选中第一个相册，索引 0 是新建按钮）
         classify.resetForNewCard(hasAlbums = p.albums.isNotEmpty())
         
-        // 先取消正在进行的预加载任务，再清理 bitmap
-        preloadGenieJob?.cancel()
-        preloadGenieJob = null
-        preloadDeleteJob?.cancel()
-        preloadDeleteJob = null
-        
-        // 清理预加载的 bitmap（检查是否已回收，避免重复回收）
-        preloadedBitmap?.let { bitmap ->
-            if (!bitmap.isRecycled) {
-                bitmap.recycle()
-            }
-        }
-        preloadedBitmap = null
-        isPreloading = false
-        preloadingImageId = null
-        
-        // 清理上滑删除的预加载 bitmap
-        preloadedDeleteBitmap?.let { bitmap ->
-            if (!bitmap.isRecycled) {
-                bitmap.recycle()
-            }
-        }
-        preloadedDeleteBitmap = null
-        isPreloadingDelete = false
-        preloadingDeleteImageId = null
-    }
-    /**
-     * 预加载 Genie 动画所需的 Bitmap
-     * 
-     * 改进：使用 Job 追踪和图片 ID 验证，避免竞态条件
-     */
-    fun preloadBitmapForGenie() {
-        if (isPreloading || preloadedBitmap != null) return
-        val currentImg = currentImage ?: return
-        
-        // 记录开始预加载时的图片 ID
-        val targetImageId = currentImg.id
-        preloadingImageId = targetImageId
-        isPreloading = true
-        
-        // 取消之前的预加载任务（如果有）
-        preloadGenieJob?.cancel()
-        
-        // 使用 LAZY 启动模式，避免在 drag 事件中同步启动协程的开销
-        preloadGenieJob = scope.launch(Dispatchers.IO, start = CoroutineStart.DEFAULT) {
-            try {
-                var bitmap: Bitmap? = null
-                
-                // 方案1：尝试从 Coil 内存缓存获取（在 IO 线程安全访问）
-                val cacheKey = "card_${currentImg.id}"
-                val cachedBitmap = context.imageLoader.memoryCache?.get(
-                    coil.memory.MemoryCache.Key(cacheKey)
-                )?.bitmap
-                
-                if (cachedBitmap != null && !cachedBitmap.isRecycled) {
-                    // 从缓存获取成功，缩放到 Genie 动画需要的尺寸
-                    // 注意：Bitmap.createScaledBitmap 是 CPU 密集型操作，保持在 IO 线程避免影响 UI
-                    val maxSize = 250
-                    val scale = minOf(
-                        maxSize.toFloat() / cachedBitmap.width,
-                        maxSize.toFloat() / cachedBitmap.height,
-                        1f
-                    )
-                    val targetWidth = (cachedBitmap.width * scale).toInt().coerceAtLeast(50)
-                    val targetHeight = (cachedBitmap.height * scale).toInt().coerceAtLeast(50)
-                    
-                    // 创建缩放副本（不修改缓存中的原图）
-                    // 使用 filter=false 加速缩放，Genie 动画不需要高质量缩放
-                    bitmap = Bitmap.createScaledBitmap(cachedBitmap, targetWidth, targetHeight, false)
-                }
-                
-                // 方案2：缓存未命中，使用快速文件加载
-                if (bitmap == null) {
-                    bitmap = createGenieBitmapFast(context, currentImg.uri, 250, 250)
-                }
-                
-                withContext(Dispatchers.Main.immediate) {
-                    // 三重检查：方向、图片 ID、协程是否被取消
-                    if (drag.lockedDirection == SwipeDirection.DOWN && 
-                        preloadingImageId == targetImageId &&
-                        coroutineContext.isActive) {
-                        preloadedBitmap = bitmap
-                    } else {
-                        // 条件不满足，释放 bitmap
-                        bitmap?.recycle()
-                    }
-                    isPreloading = false
-                    preloadGenieJob = null
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main.immediate) {
-                    isPreloading = false
-                    preloadGenieJob = null
-                }
-            }
-        }
-    }
-    
-    /**
-     * 预加载上滑删除的 Bitmap（在上滑方向确定后立即调用）
-     * 
-     * 改进：使用 Job 追踪和图片 ID 验证，避免竞态条件
-     */
-    fun preloadBitmapForDelete() {
-        if (isPreloadingDelete || preloadedDeleteBitmap != null) return
-        val currentImg = currentImage ?: return
-        
-        // 记录开始预加载时的图片 ID
-        val targetImageId = currentImg.id
-        preloadingDeleteImageId = targetImageId
-        isPreloadingDelete = true
-        
-        // 取消之前的预加载任务（如果有）
-        preloadDeleteJob?.cancel()
-        
-        // 使用 IO 线程执行所有 Bitmap 操作，避免影响 UI 线程
-        preloadDeleteJob = scope.launch(Dispatchers.IO) {
-            try {
-                var bitmap: Bitmap? = null
-                
-                // 方案1：尝试从 Coil 内存缓存获取
-                val cacheKey = "card_${currentImg.id}"
-                val cachedBitmap = context.imageLoader.memoryCache?.get(
-                    coil.memory.MemoryCache.Key(cacheKey)
-                )?.bitmap
-                
-                if (cachedBitmap != null && !cachedBitmap.isRecycled) {
-                    val maxSize = 250
-                    val scale = minOf(
-                        maxSize.toFloat() / cachedBitmap.width,
-                        maxSize.toFloat() / cachedBitmap.height,
-                        1f
-                    )
-                    val targetWidth = (cachedBitmap.width * scale).toInt().coerceAtLeast(50)
-                    val targetHeight = (cachedBitmap.height * scale).toInt().coerceAtLeast(50)
-                    // 使用 filter=false 加速缩放
-                    bitmap = Bitmap.createScaledBitmap(cachedBitmap, targetWidth, targetHeight, false)
-                }
-                
-                // 方案2：缓存未命中，使用快速文件加载
-                if (bitmap == null) {
-                    bitmap = createGenieBitmapFast(context, currentImg.uri, 250, 250)
-                }
-                
-                withContext(Dispatchers.Main.immediate) {
-                    // 三重检查：方向、图片 ID、协程是否被取消
-                    if (drag.lockedDirection == SwipeDirection.UP && 
-                        preloadingDeleteImageId == targetImageId &&
-                        coroutineContext.isActive) {
-                        preloadedDeleteBitmap = bitmap
-                    } else {
-                        bitmap?.recycle()
-                    }
-                    isPreloadingDelete = false
-                    preloadDeleteJob = null
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main.immediate) {
-                    isPreloadingDelete = false
-                    preloadDeleteJob = null
-                }
-            }
-        }
+        // 取消在飞任务，回收两张预加载 bitmap（连「正在加载的图片 id」一起清）
+        preload.resetAll()
     }
 
     /**
@@ -581,32 +385,21 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
             val targetCenterX = target.x
             val targetCenterY = target.y
             
-            // 使用预加载的 Bitmap（在上滑方向锁定时已开始加载）
-            var bitmap = preloadedDeleteBitmap
-            if (bitmap == null && isPreloadingDelete) {
-                // 等待预加载完成（最多 100ms）
-                val startWait = SystemClock.uptimeMillis()
-                while (bitmap == null && isPreloadingDelete && SystemClock.uptimeMillis() - startWait < 100) {
-                    kotlinx.coroutines.delay(10)
-                    bitmap = preloadedDeleteBitmap
-                }
-            }
-            
+            // 使用预加载的 Bitmap（在上滑方向锁定时已开始加载，最多等 100ms）
+            var bitmap = preload.awaitDeleteBitmap()
+
             // 如果预加载失败或超时，快速加载一个（NAS 条目没有本机 Uri，直接走 fallback 动画）
             if (bitmap == null && currentImg != null) {
                 val maxSize = 300
                 val scale = minOf(maxSize / topCardBounds.width.coerceAtLeast(1f), maxSize / topCardBounds.height.coerceAtLeast(1f), 1f)
                 val bitmapWidth = (topCardBounds.width * scale).toInt().coerceAtLeast(50)
                 val bitmapHeight = (topCardBounds.height * scale).toInt().coerceAtLeast(50)
-                
-                bitmap = withContext(Dispatchers.IO) {
-                    createGenieBitmapFast(context, currentImg.uri, bitmapWidth, bitmapHeight)
-                }
+
+                bitmap = preload.createFastBitmap(currentImg, bitmapWidth, bitmapHeight)
             }
-            
+
             // 清除预加载状态
-            preloadedDeleteBitmap = null
-            isPreloadingDelete = false
+            preload.clearDelete()
             
             // 将卡片的绝对坐标转换为相对于容器的坐标
             // 重要：加上当前的拖动偏移量，让 Genie 动画从实际松手位置开始，而非卡片原始位置
@@ -768,33 +561,22 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
             val targetCenterX = target.x
             val targetCenterY = target.y
             
-            // 使用预加载的 Bitmap（在进入归类模式时已开始加载）
+            // 使用预加载的 Bitmap（在进入归类模式时已开始加载，最多等 100ms）
             // 如果预加载还没完成，等待一小段时间；如果仍未完成则回退到快速加载
-            var bitmap = preloadedBitmap
-            if (bitmap == null && isPreloading) {
-                // 等待预加载完成（最多 100ms）
-                val startWait = SystemClock.uptimeMillis()
-                while (bitmap == null && isPreloading && SystemClock.uptimeMillis() - startWait < 100) {
-                    kotlinx.coroutines.delay(10)
-                    bitmap = preloadedBitmap
-                }
-            }
-            
+            var bitmap = preload.awaitGenieBitmap()
+
             // 如果预加载失败或超时，快速加载一个
             if (bitmap == null) {
                 val maxSize = 300
                 val scale = minOf(maxSize / topCardBounds.width.coerceAtLeast(1f), maxSize / topCardBounds.height.coerceAtLeast(1f), 1f)
                 val bitmapWidth = (topCardBounds.width * scale).toInt().coerceAtLeast(50)
                 val bitmapHeight = (topCardBounds.height * scale).toInt().coerceAtLeast(50)
-                
-                bitmap = withContext(Dispatchers.IO) {
-                    createGenieBitmapFast(context, currentImg.uri, bitmapWidth, bitmapHeight)
-                }
+
+                bitmap = preload.createFastBitmap(currentImg, bitmapWidth, bitmapHeight)
             }
-            
+
             // 清除预加载状态（bitmap 已被使用）
-            preloadedBitmap = null
-            isPreloading = false
+            preload.clearGenie()
             
             // 将卡片的绝对坐标转换为相对于容器的坐标
             // 重要：加上当前的拖动偏移量，让 Genie 动画从实际松手位置开始，而非卡片原始位置
@@ -1046,10 +828,8 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                                                 drag.offsetY.snapTo(newY)
                                                 drag.offsetX.snapTo(drag.offsetX.value + dragAmount.x * 0.3f)
                                                 
-                                                // 尽早开始预加载（方向锁定后立即开始）
-                                                if (!isPreloadingDelete && preloadedDeleteBitmap == null) {
-                                                    preloadBitmapForDelete()
-                                                }
+                                                // 尽早开始预加载（方向锁定后立即开始；持有者自带「已在加载 / 已有位图」判据）
+                                                preload.preloadDelete(currentImage)
                                                 
                                                 // 达到删除阈值时触发振动
                                                 if (p.enableSwipeHaptics &&
@@ -1097,11 +877,9 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                                                     return@launch
                                                 }
                                                 
-                                                // 尽早开始预加载（方向锁定后立即开始）
+                                                // 尽早开始预加载（方向锁定后立即开始；持有者自带判据）
                                                 // 这样在用户达到归类阈值之前，bitmap 可能已经加载完成
-                                                if (!isPreloading && preloadedBitmap == null) {
-                                                    preloadBitmapForGenie()
-                                                }
+                                                preload.preloadGenie(currentImage)
                                                 
                                                 // 进入归类模式（第一阈值）
                                                 // 注意：不在这里触发 p.onSelectedIndexChange，由下面的 2D 选择逻辑统一处理
@@ -1132,14 +910,8 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
                                                         }
                                                     }
                                                     
-                                                    // 清理预加载的 bitmap（检查是否已回收，避免重复回收）
-                                                    preloadedBitmap?.let { bitmap ->
-                                                        if (!bitmap.isRecycled) {
-                                                            bitmap.recycle()
-                                                        }
-                                                    }
-                                                    preloadedBitmap = null
-                                                    isPreloading = false
+                                                    // 清理预加载的 bitmap（持有者内会检查是否已回收）
+                                                    preload.releaseGenieBitmap()
                                                 }
                                                 
                                                 // 归类模式下：2D 自由选择逻辑（性能优化版）
@@ -1329,16 +1101,8 @@ internal fun SwipeableCardStackContent(p: SwipeableParams) {
         // ========== 固定标签点击模式：外部触发 Genie 动画 ==========
         LaunchedEffect(p.fixedTagTriggerIndex) {
             if (p.fixedTagTriggerIndex != null && !p.genieController.isAnimating) {
-                // 预加载 bitmap（如果还没有）
-                if (preloadedBitmap == null) {
-                    preloadBitmapForGenie()
-                    // 等待预加载完成（最多100ms）
-                    var waitTime = 0
-                    while (isPreloading && waitTime < 100) {
-                        kotlinx.coroutines.delay(10)
-                        waitTime += 10
-                    }
-                }
+                // 预加载 bitmap（如果还没有；最多等 100ms 让它落地）
+                preload.prepareGenieBitmap(currentImage)
                 // 执行 Genie 动画
                 executeGenieAnimation(p.fixedTagTriggerIndex)
                 // 通知外部动画完成
