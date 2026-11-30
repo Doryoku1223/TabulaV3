@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -175,6 +176,16 @@ fun ImageCard(
                 .padding(start = 8.dp, top = 8.dp, end = 8.dp)
         )
 
+        // r941：320dp + 系统字号 2.0 下，卡片扣掉 24dp 外边距、0.85 宽比、14dp 左右内边距后
+        // 文本宽只剩约 203dp，而「2026-11-25 21:03」按 15sp×2.0 单行就要约 202dp —— 正好卡在
+        // 边界上，实测被截成「2026-11-25 2…」。这是横向物理宽度不够（外层没有固定高度、也没有
+        // 把这一行裁掉的容器），不是高度挤压。所以只给**这一行**一个「随 fontScale 反向收缩、
+        // 并夹在 [Micro, Body]」的字号：物理字号不再跟着翻倍，单行就装得下。
+        // 1.0 档 15/1.0 夹回 15sp ⇒ 与改动前逐像素一致；2.0 档落到 11sp×2.0≈22dp。
+        val metaFontScale = LocalDensity.current.fontScale
+        val metadataLine1Size = (LqFont.Body.value / metaFontScale)
+            .coerceIn(LqFont.Micro.value, LqFont.Body.value).sp
+
         // 元数据分两行：第一行「何时·何地」负责唤醒记忆，第二行「在哪个相册·多大」负责识别文件。
         // 底部压一层渐变压暗，否则浅色/雪景照片上白字会直接看不见。
         if (!metadataLine1.isNullOrEmpty() || !metadataLine2.isNullOrEmpty()) {
@@ -194,7 +205,7 @@ fun ImageCard(
                         text = metadataLine1,
                         style = MaterialTheme.typography.bodyMedium.copy(
                             fontWeight = FontWeight.Medium,
-                            fontSize = LqFont.Body
+                            fontSize = metadataLine1Size
                         ),
                         color = Color.White,
                         // r859：只给单行上限、不给 overflow 时默认是 Clip —— 320dp + 字体 2.0 下

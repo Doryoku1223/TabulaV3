@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -144,6 +145,30 @@ fun BatchCompletionScreen(
             .then(pageBackground),
         contentAlignment = Alignment.Center
     ) {
+        // r942（用户报障）：320dp 宽 + 系统字号 2.0 时，静止态（scroll = 0）第三枚「回到图库」
+        // 下缘 1938–2191 与底部胶囊顶 2024 相交 167px，胶囊压住按钮文字；1.5 档只剩 4dp 余量。
+        //
+        // 判定口径用**可用空间**（视口高度 + 系统字号倍率），不写死机型：
+        //  · 字号：FontScalePolicy.COMPACT_ABOVE(1.15) 是给「固定高度容器」定的，这页是自由排版、
+        //    本来就靠滚动兜底 —— 1.5 档实测「紧但能滚」，压了就是可见跳变，所以门槛抬到 1.75
+        //    （介于实测的 1.5 与 2.0 之间：2.0 进紧凑、1.5 与 1.0 一律不进）。
+        //  · 高度：320dp/2.0 实测内容超出胶囊顶 167px（≈84dp @2x 密度），下面压缩项合计 ≈ 112dp，
+        //    留 ~28dp（≈56px）余量；411dp/1.0 实测视口 891dp、内容余 133dp，所以高度兜底取 560dp ——
+        //    只有分屏/横屏那种极端矮视口才够得着，正常竖屏 1.0/1.5 机型都不会命中
+        //    ⇒ 「1.0 像素不变、1.5 仍是紧但可滚动」。
+        val compactLayout = LocalDensity.current.fontScale >= 1.75f || maxHeight < 560.dp
+        // 逐项压缩（1.0/1.5 档取的都是原值，所以正常字号下布局与像素零变化）。合计省 ≈ 112dp：
+        // logo 140→96(44) / 标题后 24→12(12) / 页面上下 32→20(24) / 卡片内 24→20(8)
+        // / 卡内 16→12(4) / 卡后 32→20(12) / 按钮间 12→10(4) / 字节行 12→8(4)。
+        val markSize = if (compactLayout) 96.dp else 140.dp
+        val titleGap = if (compactLayout) 12.dp else 24.dp
+        val cardPadding = if (compactLayout) 20.dp else 24.dp
+        val cardInnerGap = if (compactLayout) 12.dp else 16.dp
+        val bytesGap = if (compactLayout) 8.dp else 12.dp
+        val actionsGap = if (compactLayout) 20.dp else 32.dp
+        val buttonGap = if (compactLayout) 10.dp else 12.dp
+        val pagePadding = if (compactLayout) 20.dp else 32.dp
+
         // 礼花效果
         if (showConfetti) {
             KonfettiView(
@@ -209,9 +234,9 @@ fun BatchCompletionScreen(
                     .heightIn(min = maxHeight)
                     .padding(
                         start = 32.dp,
-                        top = 32.dp,
+                        top = pagePadding,
                         end = 32.dp,
-                        bottom = 32.dp + LqResponsive.deckToggleClearance()
+                        bottom = pagePadding + LqResponsive.deckToggleClearance()
                     ),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
@@ -231,7 +256,7 @@ fun BatchCompletionScreen(
                     painter = painterResource(id = R.drawable.logo),
                     contentDescription = stringResource(R.string.batch_done_content_desc),
                     modifier = Modifier
-                        .size(140.dp)
+                        .size(markSize)
                         .padding(bottom = 16.dp)
                         .graphicsLayer {
                             scaleX = markScale
@@ -249,7 +274,7 @@ fun BatchCompletionScreen(
                     color = textColor
                 )
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(titleGap))
 
                 // 统计卡片
                 Column(
@@ -257,7 +282,7 @@ fun BatchCompletionScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
                         .background(cardColor)
-                        .padding(24.dp),
+                        .padding(cardPadding),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
@@ -266,7 +291,7 @@ fun BatchCompletionScreen(
                         color = secondaryTextColor
                     )
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(cardInnerGap))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -304,11 +329,12 @@ fun BatchCompletionScreen(
 
                 // r940（用户报障「『已移入回收站 XX MB』位置不好看」）：原先是卡片 Box 里的
                 // 第二枚子项 —— Box 默认 TopStart，这一行其实叠在「本次整理」标题上。
-                // 现在移到卡片**正下方**作为一行居中注释（12dp 贴住卡片、32dp 离开按钮），
+                // 现在移到卡片**正下方**作为一行居中注释（12dp 贴住卡片、32dp 离开按钮，
+                // r942 紧凑档分别是 8dp / 20dp），
                 // 卡内仍是「标题 + 两列数字」的干净结构，不塞第三行、也不新增卡片层级。
                 // r839（P2-04）：本轮移出多少空间。只说「移入回收站」—— 真正释放要等用户清空回收站。
                 if (markedBytes > 0L) {
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(bytesGap))
                     Text(
                         text = stringResource(
                             R.string.batch_done_recycled_bytes,
@@ -322,7 +348,7 @@ fun BatchCompletionScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(actionsGap))
 
                 // 再来一组按钮
                 // r691：裸 Button → LqButton Primary（accent 语义不变；禁用态随构件 45%）。
@@ -359,7 +385,7 @@ fun BatchCompletionScreen(
                     }
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(buttonGap))
 
                 // 查看标记按钮
                 // r691：裸 Button → LqButton Secondary + leading 图标（图标随字色，r682 构件层）。
@@ -384,7 +410,7 @@ fun BatchCompletionScreen(
 
                 // r880：完成页的明确出口（真机实测：只按返回会直接退到桌面）。
                 if (onOpenLibrary != null) {
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(buttonGap))
                     com.tabula.v3.ui.components.LqButton(
                         text = context.getString(com.tabula.v3.R.string.deck_back_to_library),
                         onClick = {
