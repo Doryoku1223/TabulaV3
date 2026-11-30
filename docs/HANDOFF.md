@@ -1,46 +1,44 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r938 交接快照 · 2026-11-30 20:3x · **真机可用**）
+## 🚨 换手第一屏（r939 交接快照 · 2026-11-30 20:5x · **真机可用**）
 
 > **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近记账（r912–r922）在 `## r896` 之前；
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准。**代码基线 = r938**（r927 拆文件 + r928 视频图集名统一 + r929 a11y 基线口径
+- **HEAD** 以 `git log -1` 为准。**代码基线 = r939**（r927 拆文件 + r928 视频图集名统一 + r929 a11y 基线口径
   + r930–r933 NAS 四个小块下沉 / 复查 + r934 图库瓦片计数跟随 + r935 拖拽状态持有者 + r936 归类状态持有者
-  + r937 预加载状态持有者 + r938 DRAW 路径收口 / 大字号折行修复），版本 **750 / 0.62.62-liangqing**
-  （`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包**：`两清-r938-摸牌路径收口与大字号线控-0.62.62.apk`（134,784,940 B，md5 `337532e69e05ef38cd400d8bbf4e9ec7`，debug）。
-  r938 = ① `DrawModeParams.kt` 里那约 170 行等价预加载与 8 个归类字段副本换成与切牌样式共用的
-  `DeckGeniePreload` / `DeckClassifyState`（1762 → **1570**）；② `ModeToggle` 大字号折行/压字修复。
-  dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。出货口径**仍是 debug**（release 换口径在 TODO「待拍板」第 4 条）。
-- **GATE** = `testDebugUnitTest` **1688 / 0 失败 / 8 skipped**（r938 全量 `--rerun-tasks`，**6m31s**，`.shots/gate938.log`）
+  + r937 预加载状态持有者 + r938 DRAW 路径收口 / 大字号折行修复 + r939 回收站还原补回牌堆批次），
+  版本 **751 / 0.62.63-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包**：`两清-r939-还原补回牌堆批次-0.62.63.apk`（134,784,940 B，md5 `df4dd5db4250a57d775d3788070f6203`，debug）。
+  r939 = 修「回收站还原后牌堆计数不重算」（`DeckRestorePush` 三文件接线，见 `## r939`）+ 一轮台账过期指路清理。
+  dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。出货口径**仍是 debug**（换口径在 TODO「待拍板」第 4 条）。
+- **GATE** = `testDebugUnitTest` **1688 / 0 失败 / 8 skipped**（r939 全量 `--rerun-tasks`，**5m46s**，`.shots/gate939.log`）
   + detekt **0** + lint **0 Error / 233 warning**。⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
-- ✅ **r938（两件事，都是真机 + 模拟器双路验）**：
-  ① **DRAW（摸牌）路径收口**：摸牌样式与切牌样式现在共用两个状态持有者；旧副本约 170 行 + 8 字段全部删除。
-  行为零变化（映射逐项见 `## r938` §二）。模拟器实测：右滑发牌 `15→14`、左滑收牌 `14→15`、下滑归类（默认 Camera）、
-  上滑删除 `Moved to Recycle Bin`、mid-drag 标签条高亮、点卡进大图 `1/12`，crash 空。
-  ② **大字号 1.5 折行/压字修复**：`ModeToggle` 格宽从写死 `80.dp` 改成 `max(80dp, 实测最宽标签 + 16dp)`
-  + 文字 `maxLines=1`。模拟器 1.0 档底部区域**逐像素 0 差异**（PIL `ImageChops`），1.5 档单行不压字；
-  真机 1.5 实拍同样单行（`.shots/dev938_font15*.png`）。
+- ✅ **r939 主修：回收站「还原」后牌堆当场补回**。根因两层：「N 张待整理」只读 `DeckScreen` 的会话批次
+  （`DeckContent.kt:86`），而还原只复原 `allImages` / `deletedImages`（`MainActivity.restoreSoftDeleted`），
+  且回收站页打开时牌堆只是背景层、状态不丢 ⇒ 必须冷启动才对。修法：还原时推一次带 `seq` 的
+  `DeckRestorePush`（`DeckFeatureArgs` 新字段，不新增 `DeckScreen` 形参以避开 255 寄存器红线），
+  牌堆侧幂等补回缺的那几张，**不重扫 MediaStore**。**真机行为见 `## r939` §三**。
+- ✅ **r938（前一轮，双路验）**：DRAW 路径收口（`DrawModeParams` 1762 → 1570，与切牌共用两个持有者）+
+  大字号 1.5 折行/压字修复（`ModeToggle` 格宽按实测文字给，1.0 档逐像素 0 差异）。
+  真机摸牌回归（发牌/收牌/归类撤销/删除还原/冷启动复原、crash 空）在 r939 这轮补齐。
 - ✅ **P1-7 牌堆状态机三层 + DRAW 副本全部收口**：`CardStack.kt` 270（入口/参数）→ `SwipeableCardStackContent.kt`
-  **1116** → `DeckDragState` 89 / `DeckClassifyState` 166 / `DeckGeniePreload` 236；`DrawModeParams.kt` **1570**。
+  **1116** → `DeckDragState` 89 / `DeckClassifyState` 166 / `DeckGeniePreload` 240；`DrawModeParams.kt` **1570**。
   **这一层不要再无脑往下拆**，下一步只能动「两个外壳合并」（已定案不做，见 §4）。
 - ✅ **真机已恢复可用（2026-11-30 19:4x 起）**：S10e 无线调试（`adb-R58M21V1JTB-Zzsjom._adb-tls-connect._tcp`，
-  SM-G970U / Android 12 / 1080x2280 / density 540 = **320dp**），`deviceLocked=0`。**已上 750**。
-  r938 这轮把真机口径补齐了两块：① 非破坏手势（点卡/小幅上滑/下滑过阈值再拖回）；
-  ② **完整下滑归类 + 撤销**、**完整上滑删除 → 回收站 → 恢复**，全部复原（牌堆 5 张、Camera 10 张、回收站 8 项不变）。
+  SM-G970U / Android 12 / 1080x2280 / density 540 = **320dp**），`deviceLocked=0`。**已上 751**。
+  r938/r939 把真机口径补齐了三块：① 非破坏手势；② 完整归类 + 撤销、完整删除 + 回收站还原；③ 摸牌样式全流程。
 - ✅ **r928 补齐了 r927 没覆盖的两块（模拟器口径）**：720dp 档牌堆、大字号 1.5 档、手机独有牌堆下滑归类；
   走通需要 mock NAS 匹配率 ≥~90%（做法与踩坑见 `## r928`）。
 - ✅ **r929 两个口径**：`cleanBacklog` 台账纠错（r922 早已下沉完）+ `contentDescription` 独立基线口径
   （`docs/i18n-baseline-a11y.txt`，存量 2 处品牌名）。
 - **P1-7 拆分现状（`docs/TODO.md` P1-7 是唯一明细）**：`NasSyncViewModel` **2588 → 1767**（r930–r933 四刀，
-  其中三刀换来 24 条行为单测）；`DeckScreen` **2463 → 2432**；`MainActivity` **2661** —— **已定案「拆不动」**。
+  其中三刀换来 24 条行为单测）；`DeckScreen` **2463 → 2445**；`MainActivity` **2705** —— **已定案「拆不动」**。
 - ✅ **P0-2 release 端到端已全通（r924）**：通知 r922 验通、OCR r924 验通；r922 记的「maps 里 mlkit=0」是假阴性。
 - **未完成队列 = `docs/TODO.md`（唯一入口）**；证据与过程在 `docs/archive/`。
-- ⚠️ **新记两条观察（r938 真机遇到，未定性）**：① 回收站**恢复**后同一会话里牌堆「N 张待整理」不重算，
-  冷启动才回；② 截图落在 `/sdcard` 根目录会被 App 当照片索引进牌堆（测试时截图一律落 `/sdcard/s.png` 并即删）。
+- ⚠️ **测试期注意**：截图不要落 `/sdcard` 根目录（App 会当照片索引进牌堆），统一 `/sdcard/s.png` 并即删。
 - **仍未验**：① 隔离区「提交」永久删除（按约定不做）；② 大小不同页**有数据**的情况；③ 相似照片算法**准确率**；
   ④ **ColorOS/realme/一加 的胶囊**（S10e 是三星，测不出来）；⑤ **DRAW 下视频卡没有中心播放按钮**
   （既有设计差异：`ImageCard` 只在 `onTogglePlay != null` 时画按钮，`DrawModeCardStack` 从不传；不是回归）。
@@ -96,7 +94,7 @@
 
 ### 4. 判定不做（有结论，别当待办动手）
 
-- **两个牌堆外壳合并**（`DeckScreen` 2610 行 vs `NasDeckScreen` 632 行）：手势引擎与卡片壳早就合并（`SwipeableCardStack` + `DeckItem.Local/Nas`），没合的是两套不同状态机（本机批次/图集清理/NAS 清理/分批队列/断点恢复）。合并属重构高风险区。
+- **两个牌堆外壳合并**（`DeckScreen` 2432 行 vs `NasDeckScreen` 866 行）：手势引擎与卡片壳早就合并（`SwipeableCardStack` + `DeckItem.Local/Nas`），没合的是两套不同状态机（本机批次/图集清理/NAS 清理/分批队列/断点恢复）。合并属重构高风险区。
 - **查看器渲染器本体合并**（`SwipeableImagePage` vs `RemoteViewerPage`）：接口层（r745）与缩放策略（r752）已合，剩下约 1000 行差异是本质差异（本地 Coil/HDR/实况 vs 远端 WebDAV 拉图鉴权），继续合收益≈0、风险是手势/缩放回归（r735/r736 炸过两次）。
 - **内容型顶栏 2 处**（`AlbumViewScreen` / `PhotoSearchScreen`）：不是重复实现，是功能结构不同（emoji+双行统计、返回键与搜索框同行）。要统一得先设计新组件。
 - 详见 `docs/SHARED-COMPONENTS-AUDIT.md` §二 / §五。
@@ -113,7 +111,7 @@
 **每轮固化流程**
 1. `cmd //c ".\gradlew.bat --stop"` → GATE：`cmd //c ".\gradlew.bat :app:testDebugUnitTest :app:detekt :app:lintDebug --console=plain" > .shots/gate<r>.log 2>&1`（全量约 2–7 分钟，**必须 BACKGROUND + 日志**，SYNC 会超时）。
 2. 抬版本：`app/build.gradle.kts` 的 `versionCode` / `versionName`。
-3. `:app:assembleDebug` → `python tools/lq_ship.py --name 两清-r<号>-<中文摘要>-<版本>.apk`（脚本会硬校验文件名里的版本，并做 18 dex 全量 dexdump；`PASS (<255)` 是硬红线）。
+3. `:app:assembleDebug` → `python tools/lq_ship.py --name 两清-r<号>-<中文摘要>-<版本>.apk`（脚本会硬校验文件名里的版本，并做全量 dexdump，当前 19 个 dex；`PASS (<255)` 是硬红线）。
 4. 模拟器实测 → 更新本文档文首快照 + 追加 `### 0.xx r<号>` 段 → commit（**不 push**）。
 
 **环境与命令（本机实测有效）**
@@ -131,6 +129,8 @@
   `motionevent DOWN → MOVE… → UP@起点`（两次 `input swipe` 会在越阈值点松手）。
 - ⚠️ **截图不要落在设备 `/sdcard` 根目录**：App 会把根目录 PNG 当照片索引进牌堆（r938 真机踩到，出现幽灵卡）。
   统一用 `/sdcard/s.png` 中转、`adb pull` 后 `rm`。
+- ⚠️ **默认 `screencap` 会返陈旧帧**（r939 模拟器踩到：拿到几分钟前的画面）；要实时帧用
+  `screencap -p --hint-for-seamless`。回收站页截图恒白屏 ⇒ 只能靠 `uiautomator dump` 取证。
 - **大字号复现**：`adb shell settings put system font_scale 1.5`（改回 1.0 / 或还原机器原值；S10e 原值是 **0.8**）。
 
 **这一轮踩到的新坑（重要）**
@@ -163,15 +163,90 @@
 
 ### 7. 文档地图
 
-- **本文档**：文首 = 当前状态；`### 0.45 r775` … `### 0.28 r758` 是按轮次明细（0.45 是本轮）；再往下是更早的 r7xx / 0.0x / §1.xx 历史，**只当历史读**。
-- `docs/COMPOSE-PERF-AUDIT-2026-11-24.md`（r770 新加）：Compose 性能静态审计。结论：热路径已健康；头号可落地项是**大清单元素类缺 `@Immutable`**（`NasOnlyItem`/`PhoneOnlyItem`/`SizeMismatchItem`）导致长清单行/瓦片无法跳过重组。**只出报告未改代码**。
+- **本文档**：文首 = 当前状态；`## r939` … `## r889` 是按轮次明细（r939 是最近一轮）；再往下（`## 🗂 历史与明细` 之后）是更早的 r8xx / r7xx / r5xx / §1.xx 历史，**只当历史读**。
+- `docs/archive/COMPOSE-PERF-AUDIT-2026-11-24.md`（r770 新加，已归档）：Compose 性能静态审计。结论：热路径已健康；
+  头号可落地项「大清单元素类缺 `@Immutable`」**r771 就已全量落地**（`NasOnlyItem` / `PhoneOnlyItem` /
+  `SizeMismatchItem` 三个类都带注解，护栏 `ModelImmutabilityTest` 钉死）。**别再当待办重做一遍**（r939 有 agent 白跑一轮）。
 - `docs/SHARED-COMPONENTS-AUDIT.md`：共享组件收口台账（已完成 / 判定不做及理由）。
 - `docs/GLASS-EDGE-CHECKLIST.md`（r765 新加）：**液态玻璃「收边」清单** —— 8 个真玻璃调用点的亮边/暗边/描边/圆角/阴影现状表、手写兜底的第二套边、9 条缺口编号 G-01…G-09、待拍板三项、分批建议。**只盘点不改代码**；要动玻璃收边先读它，再动 §5 列的 7 份护栏。
 - §0.0「接手须知」：红线与环境的**详版**（版本号那几行已过时，看本文首）。
 - 工具：`tools/lq_ship.py`（出货 + dex 校验）、`tools/lq_emu.py`（起模拟器）、`tools/mock-nas/disk_server.mjs`（WebDAV mock）、`tools/lq_mock_align.py`（把模拟器照片按同名同字节灌进 mock）。
 
-> **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列）→ `## r938` → `## r937` → `## r936` → 更早的历史账。
+> **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列）→ `## r939` → `## r938` → `## r937` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r939（2026-11-30 20:5x）—— 修「回收站还原后牌堆计数不重算」（出货 751，真机 + 模拟器双路验）
+
+### 一、这轮做了什么
+
+**P1-10**（r938 真机首次撞到的缺陷）：牌堆 5 张 → 上滑删除一张（回收站 8→9）→ 回收站「还原」→ 回收站回 8、
+文件也在原路径，但**同一会话牌堆仍显示 4**，冷启动才回 5。
+
+根因两层：
+
+1. 「N 张待整理」只读会话批次 —— `DeckContent.kt:86` `DeckProgress.remaining(images.size, currentIndex)`，`images` 就是
+   `local.currentBatch`；批次只在**初始为空**时生成（`DeckScreen.kt:793`），建好后 `needsInitialBatch=false`，
+   之后只有「换轮次 / 换范围 / 再来一组」才重建。
+2. 还原路径够不到它 —— `MainActivity.restoreSoftDeleted`（`:994`）只复原 `deletedImages` / `allImages` / `imagesForSorting`；
+   而回收站页打开时牌堆只是 `PredictiveBackContainer` 的**背景层、仍在组合里**（状态不丢）⇒ 回到牌堆还是旧批次。
+
+**这确实是缺陷，不是设计**：r844 注释写明「还原 = 回到还没整理过的状态，否则用户在牌堆里再也看不到它」，
+牌堆会话内的「撤销」也会把卡插回批次；缺的只是跨屏这一条。
+
+### 二、修法（3 文件，无新全局事件总线）
+
+- `DeckArgs.kt`：新增 `data class DeckRestorePush(seq, images)`，挂到 `DeckFeatureArgs.restorePush`
+  （**不新增 `DeckScreen` 形参**，避开 ART 255 寄存器红线）。`seq` 必须有：同一张删了又还时内容相等，
+  只按 list 做 key 的 `LaunchedEffect` 不会重跑。
+- `MainActivity.kt`：`restoreSoftDeleted` 里 `stillThere` 非空时推一次（`seq+1`，`deletedAt` 清 0）。
+- `DeckScreen.kt`：新 `LaunchedEffect(restorePush)` —— 跳过图集专清；批次为空或非 `BROWSING` 时不动
+  （「再来一组」会从已更新的池子里取）；只把批次里没有的补到末尾（**幂等**，兼容「还原后立刻撤销」已插过的路径）；
+  **不重扫 MediaStore、不重新取批次**。
+
+### 三、验证（真机 S10e 751 + 模拟器 751；主用例**都不冷启动**）
+
+**真机 S10e（5 张照片，全程不 force-stop）**：
+
+| 步骤 | 结果 |
+|---|---|
+| 小幅上滑（阈值内） | 回弹、计数 5 不变 |
+| 上滑删除 → 等提交 | 4 张待整理；回收站 8 → 9 项（`b2.png`） |
+| 回收站还原 → 返回键回牌堆 | **5 张（不是 4）**；被还原那张排在本批**第 5/5**（末尾） |
+| 边界 A：再删再还原 | 仍 5，**没有变 6**（幂等）；牌堆 UI 无「撤销上一张」入口，该子项注明跳过 |
+| 边界 B：完成页后还原 | **跳过**（需额外删一张才有时可还原项，守 5 张红线）；旁证「再来一组」能正常回 5 张 |
+| 收尾 | 牌堆 / 回收站 / Camera / Screenshots 与基线逐项一致；crash 空 |
+
+**模拟器 `tdashcam_phone`**：
+
+| 锚点 | 结果 |
+|---|---|
+| 主用例（切牌） | 删 → `15→14`、回收站 `10→11`；还原后**不冷启动**回 `16`（该轮基数 16） |
+| **连续三次**删→还原 | 三次都当场回 N（`seq` 每次重新触发）；同一张删了又还也能补回 |
+| 边界：还原后左滑 15 次 | 走到 `16 of 16`，末位正是最后一次还原的那张；**每张只出现 1 次**，计数 16 不是 17 |
+| 摸牌样式 | 发牌 / 收牌 / 归类 + 回执 / 删除 + 回收站还原全通，还原后计数同样当场补回；已切回流转模式 |
+| crash | 空 |
+
+### 四、门禁与出货
+
+- GATE `--rerun-tasks`：`testDebugUnitTest` **1688 / 0 失败 / 0 error / 8 skipped** + detekt **0**
+  + lint **0 Error / 233 warning**，5m46s，日志 `.shots/gate939.log`。
+- 出货：`两清-r939-还原补回牌堆批次-0.62.63.apk`，**134,784,940 B**，md5 `df4dd5db4250a57d775d3788070f6203`，
+  `751 / 0.62.63-liangqing`，dex 19 / 最高 207 / `PASS (<255)`。
+- 同轮的**只读**工作（不改代码）：① 台账过期指路清理 14 处（`lq_ship.py` 其实早支持 `--release`、mlkit 的
+  `maps` 判据已废、多处行数/行号过期、`@Immutable` 那条 r771 就已落地）；② r938 独立复核（等价、0 处修正）。
+
+### 五、没验到的 / 新观察
+
+- **边界 B（完成页后还原）没跑**：完成页没有回收站入口，要验得先多删一张。
+- **真机数很少（5 张）**，连续多次删→还原只在模拟器上做过三轮。
+- **测试环境坑（重要）**：默认 `screencap` 会返回**陈旧帧**（几分钟前的画面），要实时帧得
+  `screencap -p --hint-for-seamless`；回收站页截图始终白屏，只能靠 `uiautomator dump` 取证。
+- **新观察 1：归类后的「撤销」不回滚牌堆计数**（模拟器两种样式各一次）：点 Undo 后回执消失，但计数
+  （摸牌 12→12 / 流转 14→14）不动。**单次样本、与 r939 同类但不是它引入**，是否算缺陷要先定产品口径
+  （撤销归类后这张该不该回到「待整理」）。
+- **新观察 2：中途按 HOME 再回 App，牌堆批次会被新池子重建**（15→16 且换到上个月）⇒ 会话批次丢失。
+  回归时**别中途离开 App**；这条要不要收口另议。
+- **新观察 3：完成页「本次整理」小结算不随中途还原回刷**（真机看到「1 张删除 · 已移入回收站 171.35KB」）。
 
 ## r938（2026-11-30 20:3x）—— DRAW 摸牌路径收口 + 大字号折行修复（出货 750，双路验）
 
@@ -287,7 +362,7 @@
   `prepareGenieBitmap`（固定标签那条路径的「先加载再等 100ms」）、`createFastBitmap`（超时后的现场加载）。
 
 `SwipeableCardStackContent.kt` **1352 → 1116 行**（-236）；`CardStack.kt` 未动。
-三个持有者现在合计 490 行（`DeckDragState` 89 / `DeckClassifyState` 166 / `DeckGeniePreload` 235），
+三个持有者现在合计 495 行（`DeckDragState` 89 / `DeckClassifyState` 166 / `DeckGeniePreload` 240），
 **牌堆状态机这一层到此收口**。
 
 ### 二、行为零变化的依据（独立复核 10 项，0 处需修正）
@@ -4067,7 +4142,7 @@ if (state is SyncUiState.Scanning) { reject(SCANNING); return }
 - **`docs/AUDIT-2026-11-25.md`**：**全面审查 + 接手清单**（P0 未验 bug / P1 结构性能 / P2 交互无障碍 / P3 功能增强 / 外部开源借鉴表 / 已拍板不做）。**要开新活先看它。**
 - **`docs/HANDOFF-存档-2026-11-25-r824.md`**：本次整理前的**完整原文**（7556 行，含 r759–r824 每轮明细、更早的 r5xx–r7xx 历史、旧快照）。**查"某轮为什么这么改"去这里 `grep`。**
 - `docs/GLASS-EDGE-CHECKLIST.md`：玻璃收边清单（含每项的实测数据与判定）。
-- `docs/COMPOSE-PERF-AUDIT-2026-11-24.md`：Compose 性能静态审计（§五 = 集合不可变清单的来源）。
+- `docs/archive/COMPOSE-PERF-AUDIT-2026-11-24.md`：Compose 性能静态审计（§五 = 集合不可变清单的来源；**r771 已全部落地**，已归档）。
 - `docs/COMPOSE-METRICS-HOWTO.md`：怎么量重组/跳过。
 - `docs/SHARED-COMPONENTS-AUDIT.md`：共享组件收口台账（含"判定不做"的理由）。
 - 更早的存档：`docs/HANDOFF-存档-2026-11-07/09/11/15.md`。

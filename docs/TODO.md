@@ -1,7 +1,7 @@
 # 待办总清单（唯一入口）
 
-> 本文件是**所有未完成事项的唯一入口**。别处（`BUG-QUEUE-真机-2026-11-26.md`、`FIX-LIST-一条改动-2026-11-26.md`、
-> `AUDIT-2026-11-26-r881.md`、`PLAN-320dp-large-font.md`）是**证据与过程**，已归档到 `docs/archive/`，
+> 本文件是**所有未完成事项的唯一入口**。别处（`docs/archive/BUG-QUEUE-真机-2026-11-26.md`、`docs/archive/FIX-LIST-一条改动-2026-11-26.md`、
+> `docs/archive/AUDIT-2026-11-26-r881.md`、`docs/archive/PLAN-320dp-large-font.md`）是**证据与过程**，已归档到 `docs/archive/`，
 > 只用来查"当时怎么验的"。**要开工看这里，要复现看归档。**
 >
 > 维护规则：做完一条就把状态改成 ✅ 并注明轮次；**不要删行**（删了就没人知道做过）。
@@ -70,7 +70,9 @@ release 变体 **已能构建 + 已真机冒烟**（r893 八条 / r922 通知链
 
 **下次怎么验**（避免重复踩）：
 1. 用 **debug 包**先确认「推图 → 搜索能命中」这条链路本身通（debug 有日志）
-2. 再用 release 包重做，用 `adb shell cat /proc/$(pidof ...)/maps | grep -c mlkit` 判「推理是否真的加载」（**不依赖日志**，这是 release 下唯一可靠的判据）
+2. 再用 release 包重做，判据用 `adb logcat | grep "Loading mlkit-google-ocr-models"`（native 侧，release 也会打），
+   或重启 App 后在搜索页搜探针文字。⚠️ **`/proc/<pid>/maps | grep -c mlkit` 这条判据已废**（r924 更正：`finally` 里
+   `recognizer.close()` 会卸掉 ML Kit，采样晚几秒永远是 0，是假阴性）
 3. 或直接走设置页的「OCR 索引」页手动触发 `indexAll`
 
 **原记录（r907）**
@@ -86,7 +88,7 @@ release 变体 **已能构建 + 已真机冒烟**（r893 八条 / r922 通知链
 | dex | debug 19 个 / 80.7 MB；**release 单个 `classes.dex` 7.7 MB** |
 | release 变体 | `isMinifyEnabled = true` + `isShrinkResources = true`，r892 **首次构建成功**（6m08s，53 任务） |
 | 签名 | ✅ r892 复用 `~/.android/debug.keystore`（`signingConfig = signingConfigs.getByName("debug")`），`signingReport` 确认 release 与 debug 的 SHA1 一致 ⇒ 可原地覆盖安装 |
-| 出货脚本 | `tools/lq_ship.py:27` 仍写死 `apk/debug/app-debug.apk` —— **故意不动**，换口径要等真机冒烟 |
+| 出货脚本 | `tools/lq_ship.py:30-31` **已支持 `--release`**（默认 debug，按参数选产物）；换口径 = 调用时加一个参数，**不用改脚本** |
 
 **r892 做了什么**
 1. ✅ `signingConfig` 复用 debug keystore（不新建 keystore，否则装不上、卸载即丢 prefs / Room 索引 / 回收站台账）。
@@ -105,7 +107,7 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
 **同时闭环了 P1-1 的 release 侧**：「最大 20 张照片」行 + 点「查看」进页（6.27/3.64/2.46 MB 降序）全通。
 签名验证：debug 709 能**原地覆盖** release 708 ⇒ `debug.keystore` 复用有效，换口径不会丢 prefs/Room/回收站台账。
 
-**下一步（需用户拍板）**：① 换 `lq_ship.py:27` 的产物路径到 release（包从 137 MB 降到 57.8 MB）；
+**下一步（需用户拍板）**：① 出货时改用 `lq_ship.py --release`（包从 137 MB 降到 57.8 MB，脚本已支持）；
 ② 或先让用户在自己手机（小米 14）上手动装 release 包再跑一轮真实使用，确认无 R8 咬反射问题后才换。
 **风险仍在**：自动化只覆盖了 8 条主链路，WebDAV 写操作（真删/真移）与后台 WorkManager 没在 release 下走过。
 
@@ -166,9 +168,9 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
 无死区；gap 全为 6dp，小于 8dp 的"中点切分"阈值，所以**点间隙 = 点了旁边那枚**（与 44pt 平台口径一致）。
 若真撑到 48dp：图标组 +32dp ⇒ 日期槽 400→292px ⇒ **1.0 字号下 `2026 Nov` 必被截断**（= 拿 23% 可用宽度
 换 2dp 不存在的触摸增益）。**结论：③ 不动，视觉尺寸合规性属于设计，不属于缺陷。销项。**
-`TopBar.kt:544` `Modifier.size(size).clickable(...)`，牌堆窄屏传 40dp。
+`TopBar.kt:560` 的 `Modifier.size(size)` + `:564` 的 `.clickable(...)`，牌堆窄屏传 40dp。
 撑到 48dp 的办法是 `minimumInteractiveComponentSize()`，但 `actionGap` 只有 6–10dp，
-**撑开会互相吃邻居的点击区**。→ **需拍板**：接受重叠手势风险，还是宁可视觉缩一点留出触控余量。
+**撑开会互相吃邻居的点击区**。⇒ 已随本项销项，**不再需要拍板**。
 
 ### ✅ P1-6 跨页一致性 —— r906 结案（回顶 + 空态都已收口）
 - ✅ **回顶（r892 已做）**：图库主页原缺「点顶部固定区回到最新」，r294 口径早已在相册内页与清单页生效。
@@ -232,13 +234,13 @@ mid-drag 截图拍到标签条高亮；出货包复验 `15 → 14`。门禁 1688
 **⚠️ r938 真机新观察（未定性，别当已修）**：① 回收站**恢复**后同一会话牌堆「N 张待整理」不重算，冷启动才回；
 ② 截图落 `/sdcard` 根目录会被 App 索引进牌堆（测试截图统一落 `/sdcard/s.png` 并即删）。
 
-**实测行数（r930 复核）**：`MainActivity 2685` / `NasSyncViewModel 1812` / `DeckScreen 2432` /
-`AlbumViewScreen 1751` / `CategorizedAlbumsView 1741`（在 `ui/components/`，不在 `ui/screens/`）/
+**实测行数（r939 复核）**：`MainActivity 2705` / `NasSyncViewModel 1767` / `DeckScreen 2445` /
+`AlbumViewScreen 1751` / `CategorizedAlbumsView 1767`（在 `ui/components/`，不在 `ui/screens/`）/
 `SwipeableViewerOverlay 908`（r922 拆成 `SwipeableImagePage 572` / `RemoteViewerPage 330` /
 `ViewerViewChrome 303` / `ViewerContentLoaders`，见 `## r922`）。
 `CardStack.kt` **270（r927）** —— 只剩入口 + `SwipeableParams`；引擎本体在 `SwipeableCardStackContent.kt`
 **1116（r937）**（+ 侧位卡 `DeckSideLayers.kt` 127；三个状态持有者 `DeckDragState` 89 / `DeckClassifyState` 166 /
-`DeckGeniePreload` 235）。动引擎仍请按 `docs/DECK-GESTURE-ZONES.md` 五段锚点核，
+`DeckGeniePreload` 240）。动引擎仍请按 `docs/DECK-GESTURE-ZONES.md` 五段锚点核，
 **真机已可用于是首选真机**（S10e 无线 adb，口径见 HANDOFF 文首 §5），没真机时用模拟器 `tdashcam_phone`。
 
 **`NasSyncViewModel` 2588 → 2004（-584）**。注意这不是单调下降：
@@ -440,9 +442,9 @@ r921 起实际是 **325 处 / 40 文件**，r929 复核仍为 325 且全部锁�
 （`NasQuarantineCarrierSyncTest` 原来就是纯结构断言，改了实现就红、改错了却不一定红）。
 
 收敛成**唯一写口**：
-- `NasCarrierTriple`（`NasSyncViewModel.kt:1978` 起）：纯函数核，`backlog` getter 与 `currentBacklog` **同一读法**，`withoutNasKeys(keys)` 一次摘三份
+- `NasCarrierTriple`（`NasSyncViewModel.kt:1743` 起）：纯函数核，`backlog` getter 与 `currentBacklog` **同一读法**，`withoutNasKeys(keys)` 一次摘三份
 - `currentBacklog` 改成 `NasCarrierTriple(proposed, state, stickyBacklog).backlog` ⇒ **测试断言的 `.backlog` 就是界面读的那一份**，不再是平行实现
-- `pruneNasCarriers(keys)`（1319 起）：三份写回一次落
+- `pruneNasCarriers(keys)`（1179 起）：三份写回一次落
 - 两个写点（`applyPartialClean` / `quarantineNasDirect` 成功分支）各改成一行调用
 
 测试从「源码字面量」升级成「**整份 `BacklogReport` 相等**」：漏摘 proposed ⇒ 断言红；漏 sticky ⇒ 断言红。
@@ -500,10 +502,41 @@ Camera 相册首格就是这张、相册页显示「8 张照片 · 3 个视频�
 **为什么没顺手改**：它会动 `MainActivity` 的整体加载时机（牌堆/图集刷新都挂在 `resumeReloadTick` 上），
 需要单独拍板「回到前台就整表重载」这个代价能不能接受。
 
+### ✅ P1-10 回收站「还原」后牌堆计数不重算 —— r939 已修（**真机未验**）
+
+**现象（r938 真机首次撞到）**：牌堆 5 张 → 上滑删除一张（回收站 8→9）→ 回收站里「还原」→ 回收站回 8 项、
+文件也在原路径，但**同一会话里牌堆仍显示 4 张**，杀进程冷启动才回 5。
+
+**根因（两层）**：
+1. 「N 张待整理」只读会话批次：`DeckContent.kt:86` `DeckProgress.remaining(images.size, currentIndex)`，`images` = `local.currentBatch`；
+   批次只在**初始为空**时生成（`DeckScreen.kt:793`），建好后 `needsInitialBatch=false`，只有换轮次 / 换范围 / 再来一组才重建。
+2. 还原路径够不到它：`MainActivity.restoreSoftDeleted`（`:994`）只复原 `deletedImages` / `allImages` / `imagesForSorting`；
+   而回收站页打开时牌堆只是 `PredictiveBackContainer` 的**背景层、仍在组合里**（状态不丢）⇒ 回到牌堆仍是旧批次。
+
+**这确实是缺陷，不是设计**：r844 注释写明「还原 = 回到还没整理过的状态，否则用户在牌堆里再也看不到它」，
+牌堆自己的会话内「撤销」也会把卡插回批次；缺的只是跨屏这一条。
+
+**r939 修法（3 文件，无新全局事件总线）**：
+- `DeckArgs.kt`：新增 `data class DeckRestorePush(seq, images)`，挂到 `DeckFeatureArgs.restorePush`
+  （**不新增 `DeckScreen` 形参**，避开 ART 255 寄存器红线）。`seq` 必须有：同一张删了又还时内容相等，
+  只按 list 做 key 的 `LaunchedEffect` 不会重跑。
+- `MainActivity.kt`：`restoreSoftDeleted` 里 `stillThere` 非空时推一次（`seq+1`，`deletedAt` 清 0）。
+- `DeckScreen.kt`：新 `LaunchedEffect(restorePush)` —— 跳过图集专清；批次为空或非 `BROWSING` 时不动
+  （「再来一组」会从已更新的池子里取）；只把批次里没有的补到末尾（**幂等**，兼容「还原后立刻撤销」已插过的路径）；
+  **不重扫 MediaStore、不重新取批次**。
+
+**没验的**：真机行为（出包后验）、「还原后立刻点撤销」（不应变 6）、批次已走完（完成页）时还原（按设计不动）。
+
 ## P2 · 记下来，别现在动
 
 | 项 | 说明 |
 |---|---|
+| 🟡 归类后点「撤销」不回滚牌堆计数（r939 模拟器，两种样式各一次样本） | 点 Undo 后回执消失（说明点中了），但计数不动：摸牌 `12→12`、流转 `14→14`。与 r939 同类（会话批次/小结算不跟着回滚）但**不是 r939 引入**。**先定产品口径**：撤销归类后这张该不该回到「待整理」，再决定修不修 |
+| 🟡 中途按 HOME 再回 App，牌堆批次被新池子重建（r939 模拟器顺带看到） | 一次观察：15 张 → 按 HOME → 回 App 后变 16 张且月份换成上个月 ⇒ 会话批次丢失。回归时别中途离开 App；要不要收口（保住会话批次）另议 |
+| 🟡 完成页「本次整理」小结算不随中途还原回刷（r939 真机顺带看到） | 牌堆计数已经修好（r939 / P1-10），但完成页仍显示「1 张删除 · 已移入回收站 171.35KB」——会话小结是当时记账的快照。属汇总陈旧，**未修、未定性**（要不要跟着还原减掉，是产品口径） |
+| 🟡 字号 2.0 档：牌堆切换器与上方文案挤（r939 实测，**可用不算坏**） | `ModeToggle` 现在按实测文字定宽，2.0 档下两段标签仍各自单行、胶囊完整包住、总宽 592px 居中不裁切；**但**「N left to sort ↔ 胶囊」间距从 1.0 的 63px 压到 **22px**，`Albums` 段内留白只剩 21px。可选做法：垂直间距随字号缩放 / 段内水平 padding 改 `max(固定值, 0.4×文字缩放)`。**没拍板，别自己动** |
+| 🟡 字号 2.0 档：设置页标题大量单行省略号（r939 顺带看到，与本轮无关） | `The…` / `Liqu…` / `Tag Sel…` / `Quick Action Bu…` / `Album Tag Mana…` / `Lo…` / `Reo…` / `Ab…` 等。是既有行为（标题 `maxLines=1` + 省略），不是 r938 引入；要不要在 2.0 档允许两行是**文案/版式决策** |
+| 🟡 2.0 档进 `Albums` 视图后浮动切换器压住底部瓦片（r939 一次观察，**未对照**） | 模拟器 2.0 + Albums 下 `Download / SummerVac…` 被切换器盖住；1.0 未取得有效对照图，且 1.0 下点 Albums 只高亮不切内容。**待复现，别当已确认缺陷** |
 | ~~前台服务 5 秒窗口~~ → **✅ r916 已改普通通知** | `FluidCloudService` 从 `Service` 改成 `object`，不再 `startForeground`，崩溃路径消除。**新风险两条**：① ColorOS/realme/一加 的胶囊失去 `mediaPlayback` 前台类型兜底，最坏退化成普通 MediaStyle 通知；② 进程被杀后通知会留在通知栏（旧 FGS 通知随进程消失），点它开 App 即撤。**两条都未真机验证** |
 | ~~`pendingBatchRemaining` 只写不读~~ → **✅ r919 已删** | 属性 + `KEY_PENDING_BATCH_REMAINING` + `show`/`hide` 两个写点全删（用户设备上残留的孤儿 int 无害）。测试同步：删掉「show 记录剩余张数，hide 归零」整条（被测对象没了），`开关关闭时不发通知、不写状态` 去掉 pending 断言并改名 `开关关闭时不发通知`，并补一条「关着不该白建渠道」。**顺带销掉一个隐患**：`show(ctx, 0)` 早返不清零与 `hide()` 语义不一致的问题随字段一起消失 |
 | 🟡 `FluidCloudService` 的单例锁 | 它是 `object` + 内部状态 ⇒ 多线程同时 `show/hide` 有 gotcha。实测低锁争用，**不引入 `ServiceController` 抽象**（为未复现的问题加抽象不值得） |
@@ -521,7 +554,7 @@ Camera 相册首格就是这张、相册页显示「8 张照片 · 3 个视频�
 | ✅ **720dp 牌堆底部切换器 a11y 塌陷 —— r909 已修** | 现象：320dp 有 `[~1877-2178]` 的 `卡片/图库` 节点，**720dp 完全没有**，且整个页面无任何 `ModeToggle` 行。<br>**不是 dump 抖动**（连续两次都无）、**不是划走**（冷启固定坐标点击能切换）。<br>**根因指向 `DeckScreen.kt:1772`**：`AnimatedVisibility` 在舞台高度 ≤200dp（720dp 竖屏只剩 1–2dp）时直接 `return@Reaper4` **整条不 compose** —— 底部两枚胶囊的隐藏逻辑因此没有替代路径；与它配套的 `navigationBarsPadding()`（L2155）在底部把宿主高度扩出 0.15–0.4%，正好让空舞台吃到那 1–2dp，`AnimatedVisibility` 判定"有空间"。<br>**r909 修法（真因和最初判断不同）**：根因**不是** `AnimatedVisibility`——是 **a11y 根节点高度取 `appBounds` 高度、但位置从 0 起算，漏掉状态栏偏移**（实测 `mAppBounds [0,116][1080,2229]` vs a11y 根 `[0,0][1080,2113]`，差正好 116px；**系统「设置」也一样** ⇒ 是这台机器 edge-to-edge + 改 density 的 a11y 报数缺陷）。<br>修法：宽屏档把胶囊抬出被裁带（`max(24dp, 状态栏高 + 8dp)`），手机档恒 24dp。实测 720dp `卡片 [462,2081][499,2110]`、320dp 与改前逐字一致。<br>原记录：待验，不是事实 |
  320dp 有 `[60,2186][180,2222]`，720dp 没有。两套 `ModeToggle` 均为 `minimumInteractiveComponentSize + clickable`（≥80×80dp）。可能是 Grid 最后一行被裁、它在滚动区外或 dump 超时。**待验，不是事实**，没跑全量 uiautomator 快照 |
 | instrumentation 测试只有一点 | `app/src/androidTest` **存在但很小**：2 个文件 / 5 条用例（r908 起能跑，r927 就是靠它在模拟器上验的牌堆手势）⇒ 删除端到端、NAS 鉴权仍然**只能靠人眼**，这才是"未验清单清不完"的根因。旧记录写「不存在」是 r908 之前的结论 |
-| 静态护栏占比 26% | 277 个测试文件里 73 个读源码文本做 `contains`（r929 复核：文件的涨了、73 个没涨）。r799/r857/r858 都栽过 ⇒ 新护栏优先钉"行为契约"（纯函数/状态机），文件级 `contains` 逐步换掉 |
+| 静态护栏占比 26% | 281 个测试文件里 73 个读源码文本做 `contains`（r939 复核：文件数涨了、73 个没涨）。r799/r857/r858 都栽过 ⇒ 新护栏优先钉"行为契约"（纯函数/状态机），文件级 `contains` 逐步换掉 |
 | ✅ 底部动作栏只有图标可点 —— **r896 复验：不成立，文字行可点** | 备机 Galaxy S10e / 320dp / 711，Camera 图集长按进多选（已选 1 项），底栏四动作 `复制到图集 / 移动到图集 / 分享 / 删除`。<br>① `uiautomator dump` 记的是 clickable 容器 `[783,1967][1026,2113]`、标签文本节点 `[870,2103][940,2113]`（**被裁到 2113**，看着像标签在热区外）；<br>② 但实测**先点「取消」确认框回到无框状态**（截图核对），再**只点文字行 (894,2148)** —— 距 clickable 下缘 **35px**、压在「删除」字上 —— **弹出「删除图片」确认框**。<br>⇒ 视觉框与真实热区不一致是 uiautomator 裁剪报告造成的误判，**不是 App 缺陷**。旧记录里"点两次都没反应"当轮 adb 掉线取不到 bounds，属误记。**无需修复** |
 | ✅ **不可恢复链路已验（r908）** | 造测试图 → 彻底删除 → `content query` 查 `is_trashed` **确实变 1**（原记录"两次都只关了框"是因为查询条件没对上，不是 App 没删）。<br>⚠️ **但「相册删除」那条路径是纯记账软删，`is_trashed` 仍是 0 —— 那是设计，不是缺陷**：照片留在系统里，回执台账 `photo_deleted` 记一笔。两条路径语义不同，别混。<br>⚠️ **备份时踩的坑**：`content query` 用 `sendOutput` 重定向会被 `content` CLI 覆写成 `java.io.FileNotFoundException`，**要用 `adb exec-out content query …` 直接吃 stdout**。原记录：已验文案、未验 `is_trashed` |
  已验：相册删除的"可还原"确认框、回收站多选 还原/彻底删除、彻底删除的"进系统最近删除 / 30 天 / 还需再删一次"文案。**未验**：点确认后 `is_trashed` 是否真的变 1（两次都只关了框）。补测法：`screencap` 造自己的测试图 → 删除 → 回收站彻底删除 → `content query … is_trashed` 复核，中途别插入别的 adb 会话（并行工具会把 server 拉走） |
@@ -541,9 +574,9 @@ Camera 相册首格就是这张、相册页显示「8 张照片 · 3 个视频�
 | # | 问题 | 选项 / 代价 | 来源 |
 |---|---|---|---|
 | ~~1~~ | ~~顶栏图标按钮触控 40dp 低于 48dp 下限~~ → **✅ r906 销项，前提不成立（实际 46×48dp），见 P1-5** | ① `minimumInteractiveComponentSize()` 撑到 48dp，但 `actionGap` 仅 6–10dp ⇒ 邻按钮点击区重叠；② 视觉缩到 44dp 留余量；③ 不动（现状可点，只是不达标准） | P1-5，r889 前已在档 |
-| 2 | ✅ **r900 已修**（`CollectionPages.kt:589` 已有 `filter { it.isNotBlank() }`，`collectionSubtitle` 会丢弃空 folder ⇒ 全空不留空段）。原记录：手机独有清单页多目录用 `joinToString(" · ")` 拼目录段，**空 `relativePath` 会拼出 `a ·  · b` 连续分隔符** | ① 拼之前 `filter { it.isNotBlank() }`（推荐，纯改动落点明确）；② 保持现状 | r889 Lane A 报告，仅此一页 |
+| 2 | ✅ **r900 已修**（`CollectionPages.kt:597` 已有 `filter { it.isNotBlank() }`，`collectionSubtitle` 会丢弃空 folder ⇒ 全空不留空段）。原记录：手机独有清单页多目录用 `joinToString(" · ")` 拼目录段，**空 `relativePath` 会拼出 `a ·  · b` 连续分隔符** | ① 拼之前 `filter { it.isNotBlank() }`（推荐，纯改动落点明确）；② 保持现状 | r889 Lane A 报告，仅此一页 |
 | 3 | 「最大 20 张照片」入口现在**只在统计页**（图库页那条 r610 说"仍在"，实际全仓无导航调用点） | ① 就统计页一个入口（现状，够用）；② 图库页再多一个；③ 顺便把 `TOP_LARGE_FILES` 纳入返回栈（现在返回直接回图库） | P1-1，r889 |
-| 4 | **出货口径是否切到 release**（r893 冒烟 8 条全通；**r897 已在备机装 713 版复验：安装成功、启动无崩溃、首页/查看器渲染正常、`dumpsys package` 无 `debuggable` 标记、58.2 MB**） | ① 立刻换 `lq_ship.py:27` 产物路径（省一半体积；r893 冒烟 8 条 + r897 备机复验已过，但 **WebDAV 真删/真移与后台任务** 仍未在 release 下走过）；② 你先在自己手机上装 release 包用两天再换（推荐）；③ 维持 debug | P0-2，r893 |
+| 4 | **出货口径是否切到 release**（r893 冒烟 8 条全通；**r897 已在备机装 713 版复验：安装成功、启动无崩溃、首页/查看器渲染正常、`dumpsys package` 无 `debuggable` 标记、58.2 MB**） | ① 出货改用 `lq_ship.py --release`（脚本已支持，省一半体积；r893 冒烟 8 条 + r897 备机复验已过，但 **WebDAV 真删/真移与后台任务** 仍未在 release 下走过）；② 你先在自己手机上装 release 包用两天再换（推荐）；③ 维持 debug | P0-2，r893 |
 | 5 | **搜索别名要不要本地化**（`SettingsRowEnv` 剩 117 处里绝大多数是 `SettingsRowSpec` 的别名关键词，`contains(query)` 匹配） | ① 保持中文别名（现状，中文环境搜索正常、英文环境搜不到中文行的英文名）；② 别名也进资源、按当前语言匹配（英文环境可搜英文关键词，代价是中文用户搜"备份"仍要命中 ⇒ 需两套别名并存 + 重写匹配）；③ 只给英文环境补一套英文别名（不动中文匹配，改动中等） | P1-8，r893 lane B |
 
 ---

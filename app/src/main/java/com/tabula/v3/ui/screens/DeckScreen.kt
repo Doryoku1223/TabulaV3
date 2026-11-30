@@ -817,7 +817,20 @@ private fun DeckScreenContent(p: DeckScreenParams) {
             }
         }
     }
-    
+
+    // r939：回收站「还原」后把这批照片补回当前批次 —— 批次是会话快照，删掉那张的位置没人补得上，
+    // 牌堆计数（DeckContent 的 DeckProgress.remaining）就会一直少一张，直到冷启动重新取批次。
+    // 只补批次里确实没有的：还原后立刻点「撤销」的路径已经自己插过一次，这里必须幂等。
+    androidx.compose.runtime.LaunchedEffect(p.featureArgs.restorePush) {
+        val push = p.featureArgs.restorePush ?: return@LaunchedEffect
+        if (p.isAlbumCleanupMode) return@LaunchedEffect
+        // 批空 / 已完成时不动它：「再来一组」会从已更新的池子里取，天然带上还原的那张。
+        if (local.currentBatch.isEmpty() || local.deckState != DeckState.BROWSING) return@LaunchedEffect
+        val missing = push.images.filter { image -> local.currentBatch.none { it.key == image.key } }
+        if (missing.isEmpty()) return@LaunchedEffect
+        local.currentBatch = local.currentBatch + missing
+    }
+
     // 监听推荐模式切换，实时刷新批次
     // 用于在设置中切换算法后，卡片界面立即显示新算法的推荐结果
     // 用于在设置中切换算法、或在整理范围里换时间/相册/类型后，卡片界面立即换成新的结果

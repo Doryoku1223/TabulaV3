@@ -225,6 +225,10 @@ internal class DeckGeniePreload(
  *
  * `scope` 与方向来源由调用方传入：预加载落地时要读方向锁，任务要挂在牌堆自己的组合作用域上。
  * 方向用 lambda 而不是直接收 `DeckDragState`，是因为摸牌样式（DRAW）有自己的方向锁字段。
+ *
+ * ⚠️ 方向来源**刻意不进 `remember` 的 key**（lambda 每次重组都是新实例，进了就会每帧重建持有者）。
+ * 代价是：调用方如果把方向状态本身做成「可被 key 重建」的对象，这里会读到旧对象的快照 ——
+ * 现状两个调用方的方向字段都是 `remember { mutableStateOf(...) }`，恒稳定，安全。
  */
 @Composable
 internal fun rememberDeckGeniePreload(

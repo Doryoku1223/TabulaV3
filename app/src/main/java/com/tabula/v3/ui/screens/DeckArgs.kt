@@ -61,8 +61,23 @@ data class DeckFeatureArgs(
      * r666：已看过（保留过）的键 —— NAS 牌堆与手机牌堆同一套「保留后不再出现」口径。
      * 用 provider 而不是快照：同一进程里保留后立刻再进牌堆也要拿到最新集合。
      */
-    val seenKeysProvider: () -> Set<String> = { emptySet() }
+    val seenKeysProvider: () -> Set<String> = { emptySet() },
+    /** r939：回收站「还原」补回当前批次的那几张（带 seq，见 [DeckRestorePush]）。 */
+    val restorePush: DeckRestorePush? = null
 )
+
+/**
+ * 回收站「还原」推给牌堆的一次补牌。
+ *
+ * 为什么需要：牌堆批次是**会话快照** —— 上滑删除会把那张从 `currentBatch` 里摘掉，
+ * 而「还原」发生在回收站页（牌堆这时只是 PredictiveBackContainer 的背景层，仍在组合里、
+ * 状态不丢），没有任何路径能把那张插回批次。于是数据层已经复原、牌堆计数却仍是 4，
+ * 只有杀进程冷启动重新取批次才变回 5（r939 真机复现）。
+ *
+ * [seq] 不能省：同一张照片删了又还、还了又删，两次推过去的内容完全相等，
+ * 只按 images 做 key 的 LaunchedEffect 不会重跑。
+ */
+data class DeckRestorePush(val seq: Int, val images: List<ImageFile> = emptyList())
 
 /**
  * 卡片显示 / 手势 / 标签 这一组参数。

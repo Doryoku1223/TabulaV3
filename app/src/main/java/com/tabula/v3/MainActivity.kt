@@ -772,6 +772,17 @@ fun TabulaApp(
     // ========== 推荐模式刷新触发器 ==========
     // 用于在设置中切换推荐模式后，返回主页时刷新批次
     var recommendModeRefreshKey by remember { mutableIntStateOf(0) }
+    /**
+     * r939：回收站「还原」要补回牌堆批次的那几张。
+     *
+     * 牌堆批次（DeckScreen 的 `currentBatch`）是会话快照：上滑删除把那几张摘掉，
+     * 收回站里的「还原」却在另一屏，够不到它 —— 数据层复原了、牌堆计数还是少一张，
+     * 要杀进程冷启动才回来。这里只推一次「补牌」，由牌堆幂等地插回缺的那几张，
+     * 不做全量重扫。
+     */
+    var deckRestorePush by remember {
+        mutableStateOf<com.tabula.v3.ui.screens.DeckRestorePush?>(null)
+    }
     // 专清批次也要按推荐模式排序，所以这里单独保留一份可观察的模式值
     var recommendMode by remember { mutableStateOf(preferences.recommendMode) }
     
@@ -1016,6 +1027,14 @@ fun TabulaApp(
                 if (!isInTabulaAlbum && imagesForSorting.none { it.key == back.key }) {
                     imagesForSorting = imagesForSorting + back
                 }
+            }
+            // r939：池子复原了不等于牌堆复原 —— 批次是会话快照，还要把这几张推回去补位，
+            // 否则同一会话里牌堆仍然少一张（真机复现：回收站已回 8 项、牌堆还是 4 张）。
+            if (stillThere.isNotEmpty()) {
+                deckRestorePush = com.tabula.v3.ui.screens.DeckRestorePush(
+                    seq = (deckRestorePush?.seq ?: 0) + 1,
+                    images = stillThere.map { it.copy(deletedAt = 0L) }
+                )
             }
             recycleBinManager.removeAllFromRecycleBin(images)
         }
@@ -1393,7 +1412,8 @@ fun TabulaApp(
                 onScanFeatures = { scanMediaFeatures() },
                 videosBlockedByPermission = !canReadVideos,
                 // r666：NAS 牌堆与手机牌堆共用「保留过的照片不再出现」名单（设置页可重置）。
-                seenKeysProvider = { preferences.getSeenKeys() }
+                seenKeysProvider = { preferences.getSeenKeys() },
+                restorePush = deckRestorePush
             ),
             // 刷新按钮回调（系统相册集成后，不需要同步，只需刷新）
                         // 卡片显示 / 手势 / 标签（打包成对象，理由见 DeckDisplayArgs）
