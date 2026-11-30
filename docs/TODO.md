@@ -10,10 +10,10 @@
 > **多任务并行时先看 `docs/DISPATCH-2026-11-26.md`**（r888 的旧派单：轮次与行号已过期，只剩「冲突矩阵」可参考）：那里面有每条的「文件白名单 + 冲突矩阵」
 > （例：大文件页接线与 snooze 落盘都改 `MainActivity.kt`，必须串行；`TopBar.kt` 归无障碍那条独占）。
 
-**当前基线（r934 复核 · 2026-11-29）**：`git log -1` 为准（**未 push**；之后若还有提交只应是文档）；
-最近一次出货 **746 / 0.62.58-liangqing**（`两清-r934-图库瓦片计数跟随-0.62.58.apk`，134,916,012 B，md5 `af1193de7afb296d1185056f84fe0c61`）。
+**当前基线（r935 复核 · 2026-11-30）**：`git log -1` 为准（**未 push**；之后若还有提交只应是文档）；
+最近一次出货 **747 / 0.62.59-liangqing**（`两清-r935-牌堆拖拽状态持有者-0.62.59.apk`，134,866,860 B，md5 `7138949e1c358ca5d1c2f0e1bbc38bcf`）。
 i18n **`migratable=0`**，实际余量 **325 处 / 40 文件**（r921 归零；不该迁的锁在 `docs/i18n-locked.txt`）；
-a11y `contentDescription` 另立一条口径 **2 处**（r929 起，`docs/i18n-baseline-a11y.txt`）；tests **1680 / 0 / 8**；
+a11y `contentDescription` 另立一条口径 **2 处**（r929 起，`docs/i18n-baseline-a11y.txt`）；tests **1688 / 0 / 8**；
 dex 19 个最高 **207**（`NasDeckScreenKt`，以 `tools/lq_ship.py` 输出为准）。
 release 变体 **已能构建 + 已真机冒烟**（r893 八条 / r922 通知链），**出货口径仍是 debug**，换口径在「待拍板」第 4 条。
 ⚠️ **真机上最后装过的是 r925 / 0.62.50**；r926 之后（739 … 745）只在模拟器与本机验过（S10e 现不可用）。
@@ -191,9 +191,20 @@ NAS 独有（28497 项，缩略图正常加载）／搜索（占位符 + 「已�
 `CardStack.kt` **1713 → 270 行**（`DeckSideLayers.kt` 127 / `SwipeableCardStackContent.kt` 1448）。
 门禁 **1652 / 0 / 8** + detekt 0 + lint 0；**S10e 未装 739**，真手指手感仍待真机。
 
-**下一刀只剩状态持有者重构**：`SwipeableCardStackContent` 那 1448 行是约 50 个 `remember` 状态 + 3 个
-`detectDragGestures` 回调互相纠缠，纯文件搬移已经到头（`CardStack.kt` 已只剩 270 行入口 + `SwipeableParams`）。
-再拆必须动「谁持有拖拽状态」，会改手势时序 ⇒ **必须有设备**（模拟器 `tdashcam_phone` 也算）才能验。
+**✅ r935 第一刀（拖拽状态持有者，出货 747）**：新增 `DeckDragState.kt`（89 行），把原先铺在 1405 行里的
+5 个 `Animatable` + 12 个 `remember`（方向锁 / 是否拖过 / 三个阈值震动标记 / 起始时刻）收成一个类，
+并把这三条固定收尾收成方法（`animateToRest` 弹簧归位 / `snapToRest` 瞬时归位 / `resetAfterAnimation`）。
+`SwipeableCardStackContent` **1448 → 1405 行**（diff 170 增 / 184 删）。**刻意没动的**：归类模式那 7 个字段、
+预加载 bitmap/Job 那 8 个字段仍留在 composable 里（与 `p.albums`、Coil 缓存、回收时机纠缠，属下一刀）；
+`pointerInput` 里三个 `detectDragGestures` 回调一行没改 ⇒「谁在什么时候写状态」与 r927 一致，
+弹簧参数（MediumBouncy + StiffnessLow）与复位时机原样搬过去。
+
+**下一刀剩下的两块**（都要设备，`tdashcam_phone` 也算）：
+① **归类模式状态**（`isClassifyMode` / `selectedAlbumIndex` / `classifyStartX,Y` / `lastSelectedIndex` /
+`lastSelectionChangeAt` / `lastCalculatedIndex` / `lastIndexUpdateTime`）可再收 `DeckClassifyState` —— 2D 选择那段
+每帧都在读它，`onClassifyModeChange` / `onSelectedIndexChange` 两个回调要一起带出去；
+② **预加载状态**（2 个 bitmap + 2 个 Job + 2 个「正在加载的图片 id」）要连 `createGenieBitmapFast` 与
+`p.genieController.startAnimation` 一起搬才会真降行数，只搬字段等于把脏活留在原地。
 
 **实测行数（r930 复核）**：`MainActivity 2685` / `NasSyncViewModel 1812` / `DeckScreen 2432` /
 `AlbumViewScreen 1751` / `CategorizedAlbumsView 1741`（在 `ui/components/`，不在 `ui/screens/`）/
@@ -433,6 +444,12 @@ Camera 相册首格就是这张、相册页显示「8 张照片 · 3 个视频�
 **修法**：`LaunchedEffect(albums)` 用整份列表做 key，内容一变就把最新 `Album` 覆盖进本地副本（顺序仍以外部为准）。
 **验证（模拟器 tdashcam_phone）**：造 `DCIM/lqcount` = 2 照片 + 3 视频，瓦片 5 / 相册页「2 photos · 3 videos」；
 会话内软删一个视频 ⇒ 旧包瓦片仍 5、新包立即 4；删到 0 时瓦片当场消失；新增一张照片后两处同为 1。探针已清理。
+
+**r935 复查（这段的收尾）**：`LaunchedEffect(albums)` 那条让计数跟上了，但整份 `Album` 抄进本地副本有两个副作用 ——
+① 拖动中一次外部刷新会连顺序一起覆盖；② 松手时按 dragStart 记下的旧下标 `removeAt`，列表在拖动中变短会搬错相册、
+甚至越界崩掉。改成**本地只存 id 顺序**（`localOrder: ImmutableList<String>?`，内容永远取外部 `albums`）+ 落点按 id 搬
+（`albumOrderAfterDrop`，越界夹紧；`AlbumDropReorderTest` 8 条钉住「往后搬 / 搬回首位 / 落在自己身上 / 相册已被删 /
+越界 / 单张相册」）；外部顺序追上本地顺序后自动丢掉覆盖，之后仍以 AlbumManager 为唯一事实来源。
 
 **现象**：App 运行中/后台时新增的照片，**回图库看不到**，要杀进程重开（或显式刷新）才出现；
 搜索也搜不到（索引有了，但搜索排序用的 `images` 是旧列表）。

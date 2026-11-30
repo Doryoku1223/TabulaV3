@@ -1,21 +1,23 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r933 交接快照 · 2026-11-28 18:0x · **真机不可用**）
+## 🚨 换手第一屏（r935 交接快照 · 2026-11-30 10:0x · **真机不可用**）
 
 > **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近记账（r912–r922）在 `## r896` 之前；
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准。**代码基线 = r934**（r927 拆文件 + r928 视频图集名统一 + r929 a11y 基线口径
+- **HEAD** 以 `git log -1` 为准。**代码基线 = r935**（r927 拆文件 + r928 视频图集名统一 + r929 a11y 基线口径
   + r930 NAS 连接/配置块下沉 + r931 尾部探针下沉 + r932 扫描历史纯映射 + r933 三刀复查收口
-  + r934 图库瓦片计数跟随），版本 **746 / 0.62.58-liangqing**（`app/build.gradle.kts:34`），**未 push**（用户没让推）。
-- **出货包**：`两清-r934-图库瓦片计数跟随-0.62.58.apk`（134,916,012 B，md5 `af1193de7afb296d1185056f84fe0c61`，debug）。
-  r934 只改 `CategorizedAlbumsView` 一个同步 key + 三行注释（行为变化仅限「瓦片计数跟手」）⇒ **体积与 r929–r933 逐字节同长**，
-  dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。
+  + r934 图库瓦片计数跟随 + r935 拖拽状态持有者第一刀 / r934 复查），版本 **747 / 0.62.59-liangqing**
+  （`app/build.gradle.kts:34`），**未 push**（用户没让推）。
+- **出货包**：`两清-r935-牌堆拖拽状态持有者-0.62.59.apk`（134,866,860 B，md5 `7138949e1c358ca5d1c2f0e1bbc38bcf`，debug）。
+  r935 = 新增 `DeckDragState.kt` + `CategorizedAlbumsView` 顺序/内容分家 + 8 条 `AlbumDropReorderTest`，
+  dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。⚠️ 这次体积**变了**（比 r934 小 49 KB）：新增一个类、删掉一批重复赋值。
   出货口径**仍是 debug**（`lq_ship.py:27` 未改，release 换口径在 `docs/TODO.md`「待拍板」第 4 条）。
   ⚠️ 上一版 `两清-r925-…-0.62.50.apk` 才是 S10e 上装过的那一个；**739 只在本机模拟器装过**（见 `## r927`）。
-- **GATE** = `testDebugUnitTest` **1680 / 0 失败 / 8 skipped**（r934 全量复核，本轮未加测试）+ detekt **0** + lint **0 Error**（236 warning，与基线同）。
+- **GATE** = `testDebugUnitTest` **1688 / 0 失败 / 8 skipped**（r935 全量 `--rerun-tasks`，6m37s，`.shots/gate935b.log`）
+  + detekt **0** + lint **0 Error**（236 warning，与基线同）。新增的 8 条是 `AlbumDropReorderTest`。
   ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
 - ✅ **r928 补齐了 r927 没覆盖的两块（模拟器口径）**：720dp 档牌堆（左滑换卡、点卡进大图 `2/15`）、
   大字号 `font_scale 1.5` 档（左滑、上滑删除 + 回执）、**手机独有牌堆下滑归类**
@@ -183,6 +185,57 @@
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列）→ 最近三轮记账（r912–r914）→ r896 及更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
+## r935（2026-11-30 10:0x）—— r934 复查 + P1-7 拖拽状态持有者第一刀（出货 747）
+
+### 一、这轮两件事
+
+1. **复查 r934 那个同步 key**（用户点名：「拖拽过程中外部刷新会不会覆盖本地顺序」）；
+2. **P1-7 剩下的拖拽状态持有者重构**：把 `SwipeableCardStackContent` 里铺了 1448 行的拖拽字段收成一个类。
+
+### 二、r934 复查：结论与改写
+
+r934 的 `LaunchedEffect(albums) { orderedAlbums = albums }` 让**计数**跟上了，但它是把**整份 `Album`**抄进本地副本，
+所以有两处副作用（都在这轮修掉）：
+
+| 场景 | 旧行为 | 现在 |
+|---|---|---|
+| 手指按住某一格时外部列表刷新（NAS 同步 / 重读 MediaStore） | 网格当场换列表，且 `draggingStartIndex` 还是旧下标 ⇒ 松手 `removeAt(旧下标)` 搬错相册；列表变短时 `IndexOutOfBounds` 直接崩 | 内容立刻跟新（计数/封面），**顺序只在松手那一刻由本地先画**；落点改**按 id 找当前位置**（`albumOrderAfterDrop`），越界按两端夹紧 |
+| 松手后、AlbumManager 还没重发列表（`reorderAlbums` 要先写盘再改 `_albums`） | 中间任何一次外部列表刷新都会把刚拖好的顺序覆盖回旧序 | 本地 `localOrder` 只在「外部顺序追上它」之前存在，追上即丢弃；外部始终是唯一事实来源 |
+
+实现（`CategorizedAlbumsView.kt`）：`localOrder: ImmutableList<String>?` 只存 id 顺序，`orderedAlbums` 由
+`albums` + `localOrder` 派生（外部新冒出来的相册按外部顺序落到末尾，不抢已有位次）；`ImmutableCollectionParamsTest`
+里那条「本地顺序状态赋值处要转 Immutable」仍在，落点改成 `ids.toImmutableList()`。
+
+### 三、P1-7 第一刀：`DeckDragState.kt`
+
+- 收走的：5 个 `Animatable`（位移 X/Y、旋转、alpha、scale）+ 方向锁 + `isDragging` / `hasDragged` + 累计距离 +
+  起始时刻 + 三个阈值震动标记；三条固定收尾收成 `animateToRest()` / `snapToRest()` / `resetAfterAnimation()`。
+- 顺带去掉两个**只写不读**的字段（原 `dragStartOffsetX/Y`），行为零变化。
+- `SwipeableCardStackContent` **1448 → 1405 行**；`pointerInput` 里三个 `detectDragGestures` 回调与所有写入时机一行没动。
+- 顺手修掉一个日志模板 bug：`"locked=$drag.lockedDirection"` 会把 `.lockedDirection` 当字面量打印
+  （logcat 里出现 `...DeckDragState@7038a40.lockedDirection`），改成 `${drag.lockedDirection}`。
+- **刻意没搬**：归类模式 7 个字段、预加载 2 bitmap + 2 Job + 2 id（见 `docs/TODO.md` P1-7「下一刀剩下的两块」）。
+
+### 四、验证
+
+**模拟器 `tdashcam_phone`（API 36）· r935 包（0.62.59）**：
+
+| 锚点 | 结果 |
+|---|---|
+| 左滑换卡 | `15 → 14 → 13 → 12 → 11 left to sort`，logcat `dragEnd shuffle ... vX=-1347`，无异常 |
+| 点卡进大图 | `1 / 15`；大图内右滑 `2 / 15` |
+| 大图上滑删除 | 删除后回到底层，计数递减 |
+| `Cards ↔ Albums` | 来回切换正常；图集页 `3 albums` / `Camera 34 photos` / `Download 15 photos` / `SummerVacationHawaii2026 1 photos`（瓦片与相册页一致） |
+| 图集瓦片**长按拖拽排序** | ❌ **模拟器没驱动成功**：`input draganddrop` 与 `sendevent` 注入都被系统提前 cancel（logcat 只有 `onDragStart` 紧跟 `onDragCancel dragged=false`），换不出真手势 ⇒ 这一条由 `AlbumDropReorderTest`（8 条：往后搬 / 搬回首位 / 落在自己身上 / 被拖相册已删 / 目标越界 / 负数 / 单张）在 JVM 上钉住，**真手指手感仍待真机** |
+
+证据：`.shots/r935_01..09.png`、`.shots/ui935*.xml`（探针日志 `AlbumsDrag` 已删）。
+
+### 五、门禁与出货
+
+GATE **1688 / 0 / 8** + detekt **0** + lint **0 Error**（236 warning，`--rerun-tasks` 6m37s）。
+出货 `两清-r935-牌堆拖拽状态持有者-0.62.59.apk`（747，134,866,860 B，md5 `7138949e1c358ca5d1c2f0e1bbc38bcf`，
+dex 19 / 最高 207 `NasDeckScreenKt` / `PASS (<255)`）。**全部是模拟器口径**（S10e 仍不可用）。
+
 ## r934（2026-11-29 09:3x）—— P1-9 残留：图库瓦片「N 张」不跟随（出货 746）
 
 ### 一、现象与定位
@@ -210,6 +263,9 @@ LaunchedEffect(albumIds) { orderedAlbums = albums }
 `LaunchedEffect(albums)` 用整份列表做 key（`ImmutableList` 结构相等，内容不变不会重跑）：一变就用最新
 `Album` 对象覆盖本地副本。拖拽排序仍在本地改 `orderedAlbums`、落手后 `onReorder` 写回 AlbumManager，
 外部顺序仍是唯一事实来源。
+
+→ **r935 复查后这段已改写**：本地不再存整份 `Album`（拖拽中一次外部刷新会连顺序一起覆盖，落点还会用过期下标），
+改成只存 id 顺序、内容永远取外部列表；见 `## r935` §二。
 
 ### 三、模拟器验证（tdashcam_phone / API 36）
 
