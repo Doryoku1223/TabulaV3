@@ -199,8 +199,17 @@ fun NasDeckCard(
         }
 
         val (line1, line2) = metadataLines
+        // r943 同口径（本机卡 r942 已修，这处是同病）：320dp + 系统字号 2.0 下，卡片扣掉外层
+        // 24dp×2 内边距、0.85 宽比、14dp×2 文字内边距后，可用文本宽只剩约 203dp，而
+        // 「2026-11-25 21:03」按 15sp×2.0 单行就要约 202dp —— 正好卡在边界上，实测被省略成
+        // 「2026-11-25 2…」。只给第一行一个「随 fontScale 反向收缩、夹在 [Micro, Body]」的字号：
+        // 物理字号不再跟着翻倍。1.0 档 15/1.0 夹回 15sp ⇒ 与改动前逐像素一致；2.0 档落到 11sp。
+        // 第二行不动：它本来就是 Micro（已是下限），套同一公式得 max(11, 11/2)=11sp，等价于不改。
+        val metaFontScale = LocalDensity.current.fontScale
+        val line1Size = (LqFont.Body.value / metaFontScale)
+            .coerceIn(LqFont.Micro.value, LqFont.Body.value).sp
         if (!line1.isNullOrEmpty() || !line2.isNullOrEmpty()) {
-            // 字号与内边距逐条对齐本机 ImageCard（14sp Medium / 11.5sp 72% 白，14dp 左右、22dp 上）。
+            // 字号与内边距逐条对齐本机 ImageCard（Body Medium / Micro 72% 白，14dp 左右、22dp 上）。
             Column(
                 Modifier
                     .align(Alignment.BottomStart)
@@ -210,7 +219,7 @@ fun NasDeckCard(
                     .padding(start = 14.dp, end = 14.dp, top = 22.dp, bottom = 12.dp)
             ) {
                 line1?.let {
-                    Text(it, color = Color.White, fontSize = LqFont.Body, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(it, color = Color.White, fontSize = line1Size, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 line2?.let {
                     Text(it, color = Color.White.copy(alpha = 0.72f), fontSize = LqFont.Micro, maxLines = 1, overflow = TextOverflow.Ellipsis)

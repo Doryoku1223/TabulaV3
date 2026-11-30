@@ -31,6 +31,12 @@ internal class DeckLocalState {
     var markedCount by mutableIntStateOf(0)
     /** r839（P2-04）：本轮移出内容的总字节数，给完成页显示「移入回收站 XX MB」。 */
     var markedBytes by mutableLongStateOf(0L)
+    /**
+     * r943：本会话确实删过、且仍算在 `markedCount` / `markedBytes` 里的照片 key。
+     * 回收站「还原」时只减这个集合里的那些（上一次会话删的不在此列，减了就是假账）；
+     * 开新批时随两个计数一起清空。
+     */
+    var recycledKeys by mutableStateOf(setOf<String>())
     var deckState by mutableStateOf(DeckState.BROWSING)
     var viewerState by mutableStateOf<ViewerState?>(null)
     var showCreateAlbumDialog by mutableStateOf(false)

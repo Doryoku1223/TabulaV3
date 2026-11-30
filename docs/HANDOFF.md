@@ -1,40 +1,76 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r942 交接快照 · 2026-11-30 22:5x · **真机可用**）
+## 🚨 换手第一屏（r943 交接快照 · 2026-12-01 00:0x · **真机可用**）
 
 > **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近记账（r912–r922）在 `## r896` 之前；
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准。**代码基线 = r942**（r927–r941 见各轮；r942 = 大字号下完成页紧凑版式 +
-  卡片元数据不再截断），版本 **754 / 0.62.66-liangqing**（`app/build.gradle.kts:34`），**未 push**。
-- **出货包**：`两清-r942-大字号完成页与卡片元数据-0.62.66.apk`（134,801,324 B，md5 `be52f7e7d8af8dbea954ee1fcfd9d4a0`，debug）。
-  r942 两处：① `BatchCompletionScreen` 在 `fontScale ≥ 1.75` 或视口 `< 560dp` 时启用紧凑版式（压缩 ≈112dp）；
-  ② `ImageCard` 元数据第一行字号随字号反向收缩（夹在 `[Micro, Body]`）。dex 19 / 最高 207 / `PASS (<255)`。
-- **GATE** = `testDebugUnitTest` **1689 / 0 失败 / 8 skipped**（r942 全量 `--rerun-tasks`，**6m15s**，`.shots/gate942.log`）
+- **HEAD** 以 `git log -1` 为准。**代码基线 = r943**（r927–r942 见各轮；r943 = NAS 卡元数据同口径修复 +
+  完成页会话小结随「还原 / 撤销」回刷），版本 **755 / 0.62.67-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **出货包**：`两清-r943-NAS元数据与会话小结-0.62.67.apk`（134,801,324 B，md5 `a5a70b513d585a6fe8c79d2376c175c3`，debug）。
+  dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。
+- **GATE** = `testDebugUnitTest` **1697 / 0 失败 / 8 skipped**（r943 全量 `--rerun-tasks`，**7m33s**，`.shots/gate943.log`）
   + detekt **0** + lint **0 Error / 233 warning**。⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
-- ✅ **r942 验证（模拟器 754，三档）**：320dp+2.0 完成页静止态第三枚按钮底 **1969** vs 胶囊顶 **2024**（余 16.3dp，
-  不重叠）、元数据行完整（宽 183dp 无 `…`）；320dp+1.5 与 r941 逐值一致（4dp、未进紧凑）；411dp+1.0 与 r941 一致（133dp）；
-  crash 空；density/font 已还原。
-- ✅ **r941（前一轮）**：完成页也常显底部胶囊（删掉 `deckState != COMPLETED` 判据 + 内容「够高居中、不够可滚动」）。
-- ✅ **r940（前前一轮，四处用户报障）**：关于页卡距 16dp、OCR 文字层手势穿透误删、完成页图标统一 + 字节行移出卡片、
-  回图库后胶囊消失。
-- ✅ **P1-11/12/13 记在 `docs/TODO.md`**；r941/r942 的追加口径也在各条末尾。
+- ✅ **r943 两处**：① `NasDeckCard.kt` 第一行元数据改用与 `ImageCard` **逐字符相同**的
+  `(Body / fontScale).coerceIn(Micro, Body)`，320dp + 2.0 不再省略成 `2026-11-25 2…`；
+  ② 新增纯函数 `DeckSessionSummary.afterRestore` + `DeckLocalState.recycledKeys`，回收站「还原」后把那张
+  从「本次整理」里减掉（只减本会话删过的、幂等）；并补上「撤销删除时 `markedBytes` 没回退」的漏记。
+  验证见 `## r943` §三。
+- ✅ **r942（前一轮）**：完成页在 `fontScale ≥ 1.75` / 视口 `< 560dp` 时切紧凑版式（压 ≈112dp）+
+  本地卡元数据字号反向收缩。**r941**：完成页常显底部胶囊。**r940**：关于页卡距、OCR 文字层手势、
+  完成页图标/字节行/回图库胶囊。
+- ✅ **P1-11…P1-15 记在 `docs/TODO.md`**（OCR 手势闸门 / 关于页卡距 / 完成页排版 / 会话小结 / NAS 元数据）。
 - ✅ **P1-7 牌堆状态机三层 + DRAW 副本全部收口**：`CardStack.kt` 270 → `SwipeableCardStackContent.kt` **1116** →
   `DeckDragState` 89 / `DeckClassifyState` 166 / `DeckGeniePreload` 240；`DrawModeParams.kt` **1570**。
-  **这一层不要再无脑往下拆**，下一步只能动「两个外壳合并」（已定案不做，见 §4）。
-- ✅ **真机可用**：S10e 无线调试，**已上 754**（r940 验过关于页/文字层；r941/r942 的 320dp 场景用模拟器调 density 验，
-  避免在只有 5 张照片的真机上走完成页）。
-- **P1-7 拆分现状**：`NasSyncViewModel` **1767**；`DeckScreen` **2447**；`MainActivity` **2705** —— **已定案「拆不动」**。
+  **这一层不要再无脑往下拆**；下一步只能动「两个外壳合并」（已定案不做，见 §4）。
+- ✅ **真机可用**：S10e 无线调试（`adb-R58M21V1JTB-Zzsjom._adb-tls-connect._tcp`，Android 12 / 320dp），**已上 755**。
+- **P1-7 拆分现状**：`NasSyncViewModel` **1767**；`DeckScreen` **2466**；`MainActivity` **2705** —— **已定案「拆不动」**。
 - ✅ **P0-2 release 端到端已全通（r924）**。**未完成队列 = `docs/TODO.md`（唯一入口）**。
-- ⚠️ **测试期注意**：截图不要落 `/sdcard` 根目录；`screencap` 偶发卡旧帧（`--hint-for-seamless` 也可能无效），
-  判态前先确认画面在变，必要时 `adb reboot`。
+- ⚠️ **测试期注意**：截图不要落 `/sdcard` 根目录；`screencap` 偶发卡旧帧（`--hint-for-seamless` 也可能无效，
+  必要时 `adb reboot`）；回收站页截图恒白屏 ⇒ 用 `uiautomator dump` 取证。
 - **仍未验**：① 隔离区「提交」永久删除（按约定不做）；② 大小不同页**有数据**的情况；③ 相似照片算法**准确率**；
   ④ **ColorOS/realme/一加 的胶囊**（S10e 是三星）；⑤ **DRAW 下视频卡没有中心播放按钮**（既有设计差异）。
-- ⚠️ 下面 **§1–§3 是 r765 时代的历史快照**（那 5 点验单、r765 改动表），绝大多数已销账。**不要当现状读**。
+- ⚠️ 下面 **§2–§3 是 r765 时代的历史快照**，绝大多数已销账，**不要当现状读**；现状只看本节 + `docs/TODO.md`。
 
-### 1. 接手第一件事：请用户装 601，回归这些点
+### 1. 接手第一件事（r943 起；旧的 r765 清单已销账，见本节末「历史」）
+
+**① 确认基线**：`git log -1` + `app/build.gradle.kts:34`（应为 **755 / 0.62.67**）；`git status` 应干净。
+
+**② 设备（两台都已装最新包）**
+- **真机 Galaxy S10e**：`adb devices` 里那串 `adb-R58M21V1JTB-Zzsjom._adb-tls-connect._tcp`
+  （Android 12 / 1080×2280 / density 540 = **320dp**）。🔴 红线：**不删、不改、不归类用户照片**；
+  要验「拖过阈值但不落地」用**单次连续触点** `motionevent DOWN → MOVE… → UP@起点`（两次 `input swipe` 会在越阈值点松手）。
+- **模拟器 `emulator-5554`**（AVD tdashcam_phone / 1080×2400 / 411dp）：照片可随便造、随便删；
+  需要 320dp 场景时 `wm density 540`（验完 `wm density 420` 还原）。
+
+**③ 跑门禁（必须全量 + 后台日志）**
+```
+.\gradlew.bat --stop
+.\gradlew.bat :app:testDebugUnitTest :app:detekt :app:lintDebug --console=plain --rerun-tasks > .shots/gate<r>.log 2>&1
+```
+期望 **1697 / 0 / 8**（r943 起：新增 `DeckSessionSummaryTest` 8 条）+ detekt 0 + lint 0 Error / 233 warning。
+⚠️ 不带 `--rerun-tasks` 是增量，不算数；`cmd /c` 在本环境被拦，直接用 `.\gradlew.bat`。
+
+**④ 出货**
+```
+# 先抬 app/build.gradle.kts 的 versionCode / versionName
+.\gradlew.bat :app:assembleDebug
+python tools/lq_ship.py --name 两清-r<号>-<中文摘要>-<版本>.apk
+```
+脚本硬校验文件名版本 + 全量 dexdump（当前 19 dex，最高 207，`PASS (<255)` 是红线）；`--release` 开关已支持，但出货口径仍是 debug（见 TODO 待拍板 4）。
+
+**⑤ 下一件事只看 `docs/TODO.md`**：P0/P1 都有明确落点；**P2 里带「待拍板 / 未定性」的必须先问用户**
+（release 出货口径、搜索别名 i18n、2.0 档版式细节、归类撤销的小结算口径等）。
+
+**⑥ 三条铁律**：GATE 红绝不出货；**没实测不许写「已修复」**（写「改了什么 / 验到哪一步 / 哪步没验」）；
+旧 APK 不删（根目录 `*.apk` 是出货留档）。
+
+**⑦ 交接前刚验过的（别重复劳动）**：r940 关于页卡距 16dp / OCR 文字层手势 / 完成页图标·字节行·胶囊；
+r941 完成页常显胶囊；r942 大字号完成页紧凑版式 + 卡片元数据不截断；r943 NAS 卡元数据 + 完成页小结随还原回刷。
+
+#### 历史：r765 交接清单（已销账，仅存档）
 
 > **r776 的复测清单在 §0.46 末尾**（③④⑦ 三条必须在真机上验；本轮全部只过了机器门禁）。
 
@@ -161,8 +197,52 @@
 - §0.0「接手须知」：红线与环境的**详版**（版本号那几行已过时，看本文首）。
 - 工具：`tools/lq_ship.py`（出货 + dex 校验）、`tools/lq_emu.py`（起模拟器）、`tools/mock-nas/disk_server.mjs`（WebDAV mock）、`tools/lq_mock_align.py`（把模拟器照片按同名同字节灌进 mock）。
 
-> **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列）→ `## r942` → `## r941` → `## r940` → 更早的历史账。
+> **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r943（2026-12-01 00:0x）—— NAS 卡元数据同口径 + 完成页会话小结随还原/撤销回刷（出货 755）
+
+用户要求「把 NAS 卡那处同病一起收掉，以及其他 bug 一并处理，然后梳理完善交接文档」。两路并行改，我在等待验证的同时
+重写了文首「接手第一件事」（从 r765 的旧清单换成可执行的基线/设备/门禁/出货四步）。
+
+### 一、A：NAS 卡元数据同病（P1-15）
+
+`NasDeckCard.kt:221` 的 `line1` 仍是 `LqFont.Body` 单行；约束链与本机卡完全一致（容器 24dp×2 → 0.85 宽比 →
+文字内 14dp×2 ⇒ 320dp 下可用文本宽 203.2dp，而 `2026-11-25 21:03` 按 15sp×2.0 约需 202dp）。
+改法与 `ImageCard.kt` **逐字符相同**：`(LqFont.Body.value / fontScale).coerceIn(Micro, Body).sp`；
+1.0 档 `15/1.0` 夹回 15sp（逐位不变）；第二行是 `Micro` 下限，套同一公式输出不变 ⇒ **没改**。
+
+### 二、B：完成页「本次整理」小结不随还原/撤销回刷（P1-14）
+
+**语义**：r844 口「还原 = 回到还没整理过的状态」+ 牌堆撤销本来就 `markedCount - 1` ⇒ 小结只该记「真的在回收站里」的。
+
+**改法**：
+- 新增纯函数 `ui/screens/DeckSessionSummary.afterRestore(...)`：取「本会话删过的 key」∩「本次还原的」，
+  减 `count` / `bytes`（夹 ≥0）并把命中 key 移除 ⇒ 重放幂等；
+- `DeckLocalState.recycledKeys: Set<String>`：上滑删除时加 key、牌堆撤销时减 key、**12 处开新批的清零点同步清空**；
+- `DeckScreen` 的 `LaunchedEffect(restorePush)` 先回写三值、再走 r939 的补牌；
+- **补一个既有漏记**：撤销删除时原来只减 `markedCount`、不减 `markedBytes`（会「0 张删除 + 已移入回收站 X KB」），
+  现在两者都减。
+- 护栏 `DeckSessionSummaryTest` 8 条（含 2 条接线不变量）。
+
+### 三、验证（模拟器 755 / 411dp，四个用例全 PASS）
+
+| 用例 | 操作 | 结果 |
+|---|---|---|
+| A1 还原后进完成页 | 删 1 张（63.06 KB）→ 提交 → 回收站 `12→13` → 还原 → 牌堆回 `15 left` → 走完 | 完成页 **`15 photos / 0 deleted`**，**无**「Moved to Recycle Bin」行 |
+| B 撤销后进完成页 | 上滑删 1 + 0.8s 内置「撤销」→ 走完 | 完成页 **`15 / 0`**、无字节行（证明 `markedBytes` 也回退了） |
+| A2 不误减 | 删 X(90.79KB) → 还原 → 再删 Y(179.08KB) 不撤销 → 走完 | 完成页 **`14 photos / 1 deleted` + `Moved to Recycle Bin 179.08 KB`**（只算 Y） |
+| 幂等 | 同一张「删→还原」两轮 | 完成页 **`15 / 0`**、无字节行，不累计 |
+| crash | — | 空 |
+
+> 语义提醒：完成页「N 张照片」是**保留数**（`totalReviewed = currentBatch.size`），删除项已从批次移除，
+> 所以 A2 显示 14 而组总数仍是 15（保留 + 删除 = 组总数）。判读时别看错。
+
+### 四、门禁与出货
+
+- GATE：**1697 / 0 失败 / 8 skipped** + detekt **0** + lint **0 Error / 233 warning**，7m33s，`.shots/gate943.log`。
+- 出货：`两清-r943-NAS元数据与会话小结-0.62.67.apk`，134,801,324 B，
+  md5 `a5a70b513d585a6fe8c79d2376c175c3`，`755 / 0.62.67-liangqing`，dex 19 / 最高 207 / `PASS (<255)`。
 
 ## r942（2026-11-30 22:5x）—— 大字号两处：完成页紧凑版式 + 卡片元数据不截断（出货 754，模拟器三档验）
 

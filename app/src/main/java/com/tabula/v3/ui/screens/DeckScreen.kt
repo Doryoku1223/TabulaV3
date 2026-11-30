@@ -750,7 +750,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 local.currentBatch = batch.images
                 local.currentIndex = savedIndex
                 local.lastSavedIndex = savedIndex
-                local.markedCount = 0; local.markedBytes = 0L
+                local.markedCount = 0; local.markedBytes = 0L; local.recycledKeys = emptySet()
                 local.deckState = DeckState.BROWSING
                 local.needsInitialBatch = false
                 
@@ -768,7 +768,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     local.currentBatch = batch.images
                     local.currentIndex = 0
                     local.lastSavedIndex = -1
-                    local.markedCount = 0; local.markedBytes = 0L
+                    local.markedCount = 0; local.markedBytes = 0L; local.recycledKeys = emptySet()
                     local.deckState = DeckState.BROWSING
                     local.needsInitialBatch = false
                     
@@ -802,7 +802,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 if (newBatch.isNotEmpty()) {
                     local.currentBatch = newBatch
                     local.currentIndex = 0
-                    local.markedCount = 0; local.markedBytes = 0L
+                    local.markedCount = 0; local.markedBytes = 0L; local.recycledKeys = emptySet()
                     local.deckState = DeckState.BROWSING
                 } else {
                     // 如果推荐结果为空（例如都在冷却中），直接显示完成状态
@@ -824,7 +824,20 @@ private fun DeckScreenContent(p: DeckScreenParams) {
     androidx.compose.runtime.LaunchedEffect(p.featureArgs.restorePush) {
         val push = p.featureArgs.restorePush ?: return@LaunchedEffect
         if (p.isAlbumCleanupMode) return@LaunchedEffect
+        // r943：还原回来的这张不该继续算在「本次整理」里 —— r844 口径是「还原 = 回到没整理过的状态」，
+        // 牌堆内「撤销」也走同一口径（那里 markedCount 会 -1）。只减本会话确实删过的
+        // （local.recycledKeys），上一次会话删的这次才还原的那张本来就没加过，减了就是假账。
+        val restoredSummary = DeckSessionSummary.afterRestore(
+            count = local.markedCount,
+            bytes = local.markedBytes,
+            deletedKeys = local.recycledKeys,
+            restored = push.images.associate { it.key to it.size }
+        )
+        local.markedCount = restoredSummary.count
+        local.markedBytes = restoredSummary.bytes
+        local.recycledKeys = restoredSummary.deletedKeys
         // 批空 / 已完成时不动它：「再来一组」会从已更新的池子里取，天然带上还原的那张。
+        // 小结照减（上面已做）：批正好被删空时完成页就停在那儿，不减就是「0 张待整理 + 1 张删除」。
         if (local.currentBatch.isEmpty() || local.deckState != DeckState.BROWSING) return@LaunchedEffect
         val missing = push.images.filter { image -> local.currentBatch.none { it.key == image.key } }
         if (missing.isEmpty()) return@LaunchedEffect
@@ -884,7 +897,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
             if (newBatch.isNotEmpty()) {
                 local.currentBatch = newBatch
                 local.currentIndex = 0
-                local.markedCount = 0; local.markedBytes = 0L
+                local.markedCount = 0; local.markedBytes = 0L; local.recycledKeys = emptySet()
                 local.deckState = DeckState.BROWSING
                 android.util.Log.d("DeckScreen", "Got new batch after mode change: size=${newBatch.size}")
             } else {
@@ -949,7 +962,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 if (newBatch.isNotEmpty()) {
                     local.currentBatch = newBatch
                     local.currentIndex = 0
-                    local.markedCount = 0; local.markedBytes = 0L
+                    local.markedCount = 0; local.markedBytes = 0L; local.recycledKeys = emptySet()
                     local.deckState = DeckState.BROWSING
                 } else {
                     local.deckState = DeckState.COMPLETED
@@ -1027,7 +1040,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     local.currentCleanupBatch = null
                     local.currentBatch = globalBatch
                     local.currentIndex = 0
-                    local.markedCount = 0; local.markedBytes = 0L
+                    local.markedCount = 0; local.markedBytes = 0L; local.recycledKeys = emptySet()
                     local.deckState = DeckState.BROWSING
                     latestRefreshAlbumCleanupInfos()
                     android.widget.Toast.makeText(
@@ -1072,7 +1085,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     )
                     local.currentBatch = ordered
                     local.currentIndex = 0
-                    local.markedCount = 0; local.markedBytes = 0L
+                    local.markedCount = 0; local.markedBytes = 0L; local.recycledKeys = emptySet()
                     local.deckState = DeckState.BROWSING
                     return@launch
                 }
@@ -1087,7 +1100,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                         local.currentCleanupBatch = nextBatch
                         local.currentBatch = nextBatch.images
                         local.currentIndex = 0
-                        local.markedCount = 0; local.markedBytes = 0L
+                        local.markedCount = 0; local.markedBytes = 0L; local.recycledKeys = emptySet()
                         local.deckState = DeckState.BROWSING
                         
                         // 更新统计信息
@@ -1140,7 +1153,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     local.currentCleanupBatch = nextBatch
                     local.currentBatch = nextBatch.images
                     local.currentIndex = 0
-                    local.markedCount = 0; local.markedBytes = 0L
+                    local.markedCount = 0; local.markedBytes = 0L; local.recycledKeys = emptySet()
                     local.deckState = DeckState.BROWSING
                     
                     // 更新统计信息
@@ -1216,6 +1229,8 @@ private fun DeckScreenContent(p: DeckScreenParams) {
 
             local.markedCount++
             local.markedBytes += image.size
+            // r943：记账的同时记下 key —— 回收站「还原」只减这个集合里的（见 restorePush 的 LaunchedEffect）。
+            local.recycledKeys = local.recycledKeys + image.key
             val newBatch = local.currentBatch.toMutableList().apply { remove(image) }
             local.currentBatch = newBatch
             if (local.currentIndex >= newBatch.size && newBatch.isNotEmpty()) {
@@ -1926,6 +1941,10 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                             local.currentIndex = insertIndex
                             // 减少删除计数（因为撤销了）
                             local.markedCount = (local.markedCount - 1).coerceAtLeast(0)
+                            // r943：字节数原来没跟着回退 ⇒ 完成页「已移入回收站 XX MB」会虚高。
+                            local.markedBytes = (local.markedBytes - image.size).coerceAtLeast(0L)
+                            // r943：撤销 == 这张不再算在本次整理里，回收站还原时也不该再减第二次。
+                            local.recycledKeys = local.recycledKeys - image.key
                             // 如果之前进入了完成状态，恢复浏览状态
                             if (local.deckState == DeckState.COMPLETED) {
                                 local.deckState = DeckState.BROWSING
@@ -2186,7 +2205,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 local.currentBatch = batch.images
                 local.currentIndex = savedIndex
                 local.lastSavedIndex = savedIndex
-                local.markedCount = 0; local.markedBytes = 0L
+                local.markedCount = 0; local.markedBytes = 0L; local.recycledKeys = emptySet()
                 local.deckState = DeckState.BROWSING
                 
                 local.albumCleanupTotalGroups = engine.getTotalGroups(album.id)
@@ -2219,7 +2238,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                     local.currentBatch = batch.images
                     local.currentIndex = 0
                     local.lastSavedIndex = -1
-                    local.markedCount = 0; local.markedBytes = 0L
+                    local.markedCount = 0; local.markedBytes = 0L; local.recycledKeys = emptySet()
                     local.deckState = DeckState.BROWSING
                     
                     local.albumCleanupTotalGroups = engine.getTotalGroups(album.id)
@@ -2355,7 +2374,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
                 // 清空当前批次并重置索引，触发 LaunchedEffect 重新加载全局批次
                 local.currentBatch = emptyList()
                 local.currentIndex = 0
-                local.markedCount = 0; local.markedBytes = 0L
+                local.markedCount = 0; local.markedBytes = 0L; local.recycledKeys = emptySet()
                 local.deckState = DeckState.BROWSING  // 重置为浏览状态，避免显示"完成"页面
                 local.needsInitialBatch = true
             },
