@@ -25,7 +25,9 @@ class ViewerOcrTriggerTest {
     fun `按压计时器里不许再触发 OCR`() {
         val start = "LaunchedEffect(isPressing, isHdr, motionInfo) {"
         assertTrue("按压计时器不见了？先确认是不是换了写法再改这条断言", src.contains(start))
-        val body = src.substringAfter(start).substringBefore("// r354（B13")
+        val end = "// r354（B13"
+        assertTrue("结束锚点不见了，截取会退化成整份文件（假红/假绿）", src.contains(end))
+        val body = src.substringAfter(start).substringBefore(end)
         assertTrue("锚点漂了，截取区间里应当有 delay(pressDelayMs)", body.contains("delay(pressDelayMs)"))
         assertFalse(
             "按压 80ms 就弹浮层 ⇒ 轻点误触，且浮层在手势中进树导致第一次划不动",
