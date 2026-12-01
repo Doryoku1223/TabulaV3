@@ -10,6 +10,10 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -285,6 +289,9 @@ fun SwipeableViewerOverlay(
     // r947：浮层开关按页重置。原来是不带 key 的 remember，只在「新页没有文字」时才关
     // （下面的 LaunchedEffect），于是切到另一张**有文字**的图时，上一张打开的浮层会带过去。
     var showOcrSheet by remember(currentImage?.key) { mutableStateOf(false) }
+    // r948：浮层的滚动状态提到这里 —— 浮层打开时「照片区域」的上下拖动要转发给它
+    //（手指多半还按在照片上，那一次滑动以前什么都不发生）。
+    val ocrScroll = remember(currentImage?.key) { ScrollState(0) }
     LaunchedEffect(currentImage?.key) {
         // task: viewer-split —— 查询本身（Room + IO）搬去 ViewerContentLoaders.ocrText，纯搬移。
         ocrText = ViewerContentLoaders.ocrText(context, currentImage?.key)
@@ -722,6 +729,42 @@ fun SwipeableViewerOverlay(
             }
         }
 
+        // r948（用户报「长按出文字卡后，第一次下滑划不动，第二次才行」）：
+        // 卡片只占屏幕下部，长按后手指仍停在照片区；而浮层打开期间照片区的处置手势是关的
+        //（r940 防误删）⇒ 那一次滑动**没有任何消费者**，表现成"划不动"。
+        // 这里在浮层**之下**加一层只盖照片区的转发层：
+        //  · 点一下 = 收起浮层（不退出查看器，标准 sheet 语义）；
+        //  · 上下拖 = 转发给文字滚动（照片本身没东西可滚，这是最直觉的响应）；
+        //  · 在顶部继续往下拖过阈值 = 收起（与详情抽屉同一条下滑关闭）。
+        // 卡片本身不在这层覆盖范围内（它声明在后面、画在上层），因此正文仍由自己滚动。
+        if (showOcrSheet && !ocrText.isNullOrBlank()) {
+            val ocrScope = rememberCoroutineScope()
+            val closeThreshold = with(density) { 96.dp.toPx() }
+            var pulledDown by remember { mutableFloatStateOf(0f) }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        detectTapGestures(onTap = { showOcrSheet = false })
+                    }
+                    .pointerInput(Unit) {
+                        detectVerticalDragGestures(
+                            onDragStart = { pulledDown = 0f },
+                            onDragEnd = { pulledDown = 0f },
+                            onDragCancel = { pulledDown = 0f }
+                        ) { change, dragAmount ->
+                            change.consume()
+                            pulledDown += dragAmount
+                            if (ocrScroll.value == 0 && pulledDown > closeThreshold) {
+                                showOcrSheet = false
+                            } else {
+                                ocrScope.launch { ocrScroll.scrollBy(-dragAmount) }
+                            }
+                        }
+                    }
+            )
+        }
+
         // 顶部页码指示器
         // r463 / iOS 27 ⑦ clear：照片页用 clear 玻璃（blur 12dp + 黑 35% 暗化〔N10 唯一官方数字〕+ 白字）；
         // 视频页 SurfaceView 不进录制层 ⇒ 维持纯色渐变。
@@ -913,7 +956,11 @@ fun SwipeableViewerOverlay(
             exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
-            OcrTextSheet(text = ocrText.orEmpty(), onDismiss = { showOcrSheet = false })
+            OcrTextSheet(
+                text = ocrText.orEmpty(),
+                onDismiss = { showOcrSheet = false },
+                scrollState = ocrScroll
+            )
         }
     }
 }

@@ -51,4 +51,13 @@ class ViewerOcrTriggerTest {
         assertTrue("长按里应当置 ocrArmedByLongPress", body.contains("ocrArmedByLongPress"))
         assertFalse("长按期间直接弹浮层会把手势吃掉", body.contains(".invoke()"))
     }
+
+    @Test
+    fun `浮层打开时照片区的上下拖动转发给文字滚动`() {
+        val overlay = SourceScan.sourceOf("com/tabula/v3/ui/components/SwipeableViewerOverlay.kt")
+        // 卡片只占屏幕下部，手指多半还停在照片上；那一次滑动必须有人管，否则就是「划不动」。
+        assertTrue("滚动状态要提到查看器层（按页重置）", overlay.contains("ScrollState(0)"))
+        assertTrue("照片区要有转发层", overlay.contains("detectVerticalDragGestures"))
+        assertTrue("浮层必须用同一份滚动状态", overlay.contains("scrollState = ocrScroll"))
+    }
 }

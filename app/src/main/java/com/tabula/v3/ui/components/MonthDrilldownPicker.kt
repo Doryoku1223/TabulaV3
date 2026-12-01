@@ -27,6 +27,10 @@ import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.ImmutableList
+import androidx.core.net.toUri
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import com.tabula.v3.ui.util.VideoPoster
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -78,9 +82,17 @@ import java.util.Calendar
  * 切年/切月不重算聚合；Coil 用 `.size()` 降采样解码（等效 mini thumbnail 的成本），
  * 同 URI 命中 Coil 内存缓存 —— 不闪、不重复解码。
  */
-internal class DayAgg(val count: Int, val cover: String?)
+internal class DayAgg(val count: Int, val cover: String?, val videoCover: String? = null)
 
-internal class MonthAgg(val total: Int, val videos: Int, val cover: String?, val days: Map<Int, DayAgg>, val bytes: Long = 0L)
+internal class MonthAgg(
+    val total: Int,
+    val videos: Int,
+    val cover: String?,
+    val days: Map<Int, DayAgg>,
+    val bytes: Long = 0L,
+    /** r948：该月第一条视频的 URI。只看静态图封面时，「类型=视频」会让整片格子空白。 */
+    val videoCover: String? = null
+)
 
 internal class YearAgg(val total: Int, val videos: Int, val months: Map<Int, MonthAgg>, val bytes: Long = 0L)
 
@@ -88,7 +100,13 @@ internal class YearAgg(val total: Int, val videos: Int, val months: Map<Int, Mon
 internal object MonthDrillAgg {
     fun build(images: List<ImageFile>): Map<Int, YearAgg> {
         val cal = Calendar.getInstance()
-        class Acc { var total = 0; var videos = 0; var cover: String? = null; var bytes = 0L }
+        class Acc {
+            var total = 0
+            var videos = 0
+            var cover: String? = null
+            var videoCover: String? = null
+            var bytes = 0L
+        }
         val years = HashMap<Int, Acc>()
         val months = HashMap<Long, Acc>()
         val days = HashMap<Long, HashMap<Int, DayAgg>>()
@@ -104,16 +122,29 @@ internal object MonthDrillAgg {
             // r562：容量跟着张数一起聚合（存储分析刀二——年/月两层的「约 X」都从这来）
             yAcc.bytes += img.size; mAcc.bytes += img.size
             val uri = img.uri.toString()
-            if (img.isVideo) { yAcc.videos++; mAcc.videos++ }
-            else {
-                // 封面只取图片（r204 教训：视频 URI 过不了 BitmapFactory），各桶取第一张
+            if (img.isVideo) {
+                yAcc.videos++; mAcc.videos++
+                // r948：视频也留一个"封面 URI"，渲染侧走 VideoPoster 取首帧。
+                // 以前只认静态图（r204：视频 URI 过不了 BitmapFactory），于是「类型=视频」时
+                // 所有月格/日格都是空白（用户报障）。
+                if (yAcc.videoCover == null) yAcc.videoCover = uri
+                if (mAcc.videoCover == null) mAcc.videoCover = uri
+            } else {
+                // 静态图优先当封面（解码便宜）；各桶取第一张
                 if (yAcc.cover == null) yAcc.cover = uri
                 if (mAcc.cover == null) mAcc.cover = uri
             }
             val dMap = days.getOrPut(y * 10000L + m * 100L) { HashMap() }
             val old = dMap[d]
-            dMap[d] = if (old == null) DayAgg(1, if (!img.isVideo) uri else null)
-            else DayAgg(old.count + 1, old.cover ?: if (!img.isVideo) uri else null)
+            dMap[d] = if (old == null) {
+                DayAgg(1, cover = if (img.isVideo) null else uri, videoCover = if (img.isVideo) uri else null)
+            } else {
+                DayAgg(
+                    old.count + 1,
+                    cover = old.cover ?: if (img.isVideo) null else uri,
+                    videoCover = old.videoCover ?: if (img.isVideo) uri else null
+                )
+            }
         }
         val out = LinkedHashMap<Int, YearAgg>()
         years.keys.sortedDescending().forEach { y ->
@@ -122,11 +153,57 @@ internal object MonthDrillAgg {
             for (m in 1..12) {
                 val mAcc = months[y * 100L + m] ?: continue
                 val dMap = days[y * 10000L + m * 100L] ?: continue
-                yMonths[m] = MonthAgg(mAcc.total, mAcc.videos, mAcc.cover, dMap, mAcc.bytes)
+                yMonths[m] = MonthAgg(
+                    mAcc.total, mAcc.videos, mAcc.cover, dMap, mAcc.bytes, mAcc.videoCover
+                )
             }
             out[y] = YearAgg(yAcc.total, yAcc.videos, yMonths, yAcc.bytes)
         }
         return out
+    }
+}
+
+/**
+ * r948：月格 / 日格的封面。
+ *
+ * 静态图仍走 Coil（与原来逐参数一致）；**视频改走 [VideoPoster]**（MediaMetadataRetriever 首帧 +
+ * LRU 缓存，与牌堆卡/图集卡同一个取帧工具）。以前视频桶的封面恒为 null（r204：视频 URI 过不了
+ * BitmapFactory），于是「整理范围-时间 → 类型=视频」时所有月格/日格都是空白（用户报障）。
+ */
+@Composable
+private fun DrillCover(
+    cover: String?,
+    videoCover: String?,
+    decodeSize: Int,
+    modifier: Modifier = Modifier
+) {
+    when {
+        // 有静态图就优先用静态图：解码便宜，且这张桶里确实有照片
+        cover != null -> AsyncImage(
+            model = ImageRequest.Builder(LocalContext.current)
+                .data(cover)
+                .size(decodeSize)
+                .crossfade(false)
+                .build(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+        )
+        videoCover != null -> {
+            val context = LocalContext.current
+            val uri = remember(videoCover) { videoCover.toUri() }
+            val poster by produceState(VideoPoster.peek(uri), uri) {
+                value = VideoPoster.load(context, uri) ?: value
+            }
+            poster?.let {
+                Image(
+                    bitmap = it.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = modifier
+                )
+            }
+        }
     }
 }
 
@@ -701,22 +778,15 @@ private fun CalendarDayGridContent(p: CalendarDayGridParams) {
                                         else Modifier
                                     )
                             ) {
-                                val cover = dAgg?.cover
-                                if (cover != null) {
-                                    AsyncImage(
-                                        model = ImageRequest.Builder(context)
-                                            .data(cover)
-                                            .size(96) // G3
-                                            .crossfade(false)
-                                            .build(),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(30.dp)
-                                            .clip(RoundedCornerShape(6.dp))
-                                    )
-                                }
+                                DrillCover(
+                                    cover = dAgg?.cover,
+                                    videoCover = dAgg?.videoCover,
+                                    decodeSize = 96, // G3
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(30.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                )
                                 // r230 方案 A：格子上下分区 —— 封面只占顶部 30dp，张数落在格子底部一行，
                                 // 不再是浮层。原来浮层贴底 3dp：11sp 的 CJK 行高实测 14.9dp ＋ 上下各 1dp，
                                 // 顶边 = 56−3−16.9 = 36.1dp，而封面底边就是 36dp ⇒ 默认字号间隙只有 0.1dp，
@@ -885,16 +955,12 @@ private fun YearMonthPanelContent(p: YearMonthPanelParams) {
                                             }
                                         }
                                 ) {
-                                    val cover = mAgg?.cover
-                                    if (cover != null) {
-                                        AsyncImage(
-                                            model = ImageRequest.Builder(context)
-                                                .data(cover)
-                                                .size(160) // G3：降采样解码
-                                                .crossfade(false)
-                                                .build(),
-                                            contentDescription = null,
-                                            contentScale = ContentScale.Crop,
+                                    val monthAgg = mAgg
+                                    if (monthAgg?.cover != null || monthAgg?.videoCover != null) {
+                                        DrillCover(
+                                            cover = monthAgg.cover,
+                                            videoCover = monthAgg.videoCover,
+                                            decodeSize = 160, // G3：降采样解码
                                             modifier = Modifier.fillMaxSize()
                                         )
                                         Box(

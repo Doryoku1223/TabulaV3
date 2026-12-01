@@ -25,7 +25,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.tabula.v3.ui.util.HapticFeedback
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,7 +52,15 @@ import com.tabula.v3.ui.theme.LqColor
  * 只读文本会逼用户截图再手打。高度封顶 320dp，正文自己滚动，不把照片挤没。
  */
 @Composable
-internal fun OcrTextSheet(text: String, onDismiss: () -> Unit) {
+internal fun OcrTextSheet(
+    text: String,
+    onDismiss: () -> Unit,
+    /**
+     * r948：滚动状态由外部持有 —— 查看器在浮层打开时会把「照片区域」的上下拖动转发到这份状态，
+     * 否则手指按在照片上那一次滑动什么都不会发生（用户报「第一次下滑划不动」）。
+     */
+    scrollState: androidx.compose.foundation.ScrollState = rememberScrollState()
+) {
     // task: viewer-bottom：与底部动作区同一条口径 —— 宽屏抬到「状态栏 + 8dp」，手机档仍 12dp。
     // 背景画在 padding 之前，抬升只挪内容、不撕开纸面。
     val sheetBottomPad = if (LqResponsive.widthClass() == LqWidthClass.EXPANDED) {
@@ -68,6 +78,24 @@ internal fun OcrTextSheet(text: String, onDismiss: () -> Unit) {
             // 消费放在 Column 根、且在 padding 之前（命中区含留白）；滚动/选中/「收起」都在更深
             // 的节点、同一轮 Main pass 先跑到，不受影响；受影响的是同层下方的照片页与根部的
             // 点按关闭（detectTapGestures 会因 consumed 放弃）。
+            // r948：到顶后继续往下拖 96dp = 收起（与详情抽屉同一条下滑关闭语义）。
+            // 走 **Initial pass 且不消费**：只观察、不抢，正文滚动照旧（Main pass 更深节点先跑）。
+            .pointerInput(Unit) {
+                val closeThreshold = 96.dp.toPx()
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    var pulled = 0f
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (!event.changes.any { it.pressed }) break
+                        pulled += event.changes.sumOf { it.positionChange().y.toDouble() }.toFloat()
+                        if (scrollState.value == 0 && pulled > closeThreshold) {
+                            onDismiss()
+                            break
+                        }
+                    }
+                }
+            }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
@@ -112,7 +140,7 @@ internal fun OcrTextSheet(text: String, onDismiss: () -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 320.dp)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
             )
         }
     }

@@ -70,4 +70,37 @@ class MonthDrillAggTest {
         assertEquals(false, agg.getValue(2026).months.containsKey(4))
         assertEquals(42L, agg.getValue(2026).months.getValue(3).bytes)
     }
+
+    // ── r948：视频桶的封面 ─────────────────────────────────────────────────────
+    // 用户报：整理范围-时间 → 筛选「视频」→ 展开年份条，有视频的月份是空白。
+
+    @Test
+    fun `纯视频月份给出视频封面，不再空白`() {
+        val agg = MonthDrillAgg.build(listOf(image(7, 2026, 5, 1_000, video = true)))
+        val may = agg.getValue(2026).months.getValue(5)
+        assertEquals("视频不能当静态封面", null, may.cover)
+        assertEquals("content://media/external/images/media/7", may.videoCover)
+        assertEquals(1, may.videos)
+    }
+
+    @Test
+    fun `纯视频日的封面走 videoCover`() {
+        val agg = MonthDrillAgg.build(listOf(image(9, 2026, 5, 1_000, video = true)))
+        val day = agg.getValue(2026).months.getValue(5).days.getValue(15)
+        assertEquals(null, day.cover)
+        assertEquals("content://media/external/images/media/9", day.videoCover)
+    }
+
+    @Test
+    fun `同月有图也有视频时，静态封面优先且视频封面仍记下`() {
+        val agg = MonthDrillAgg.build(
+            listOf(
+                image(1, 2026, 5, 1_000),
+                image(2, 2026, 5, 1_000, video = true)
+            )
+        )
+        val may = agg.getValue(2026).months.getValue(5)
+        assertEquals("content://media/external/images/media/1", may.cover)
+        assertEquals("content://media/external/images/media/2", may.videoCover)
+    }
 }
