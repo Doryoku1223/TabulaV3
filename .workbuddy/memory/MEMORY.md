@@ -61,6 +61,11 @@
 > 细则全在 `MEMORY-SUBSYSTEMS.md`：OCR 判据与索引池、`MAX(_id)` 回前台刷新、删死代码四条铁律、
 > `contentBandWidth` 与 Robolectric 量几何的做法 —— **动这四块前必读**。
 > 三条最硬的：① `/proc/pid/maps` 里 mlkit 计数不能判 OCR 没跑；② 删死代码禁用花括号脚本（会吞活函数），编译是唯一裁判；③ 护栏必须负向验证（改回旧写法要真红）。
+## 反馈对不上时，先核「用户跑的是哪一版」（r949）
+- **收到「依然存在」先查装机记录**：`docs/HANDOFF.md` 出货包行（写没写「已装」）+ 仓库根目录 APK 的 mtime + 设备 `dumpsys package | grep versionName`。r946–r948 连续三版都因为 S10e 离线没装上，用户两次复测全跑在 757 上，白排查两轮。
+- 装机统一走 `python tools/lq_install.py`（装最新包 + **回读版本**）；「装完回读」这一步不能省，否则会出现"以为装上了"。
+- adb 模拟不了真长按：`input motionevent DOWN/UP` 会被拆成两次独立事件（判成轻点），`input swipe x y x y 900` 也退化 ⇒ 手势类 bug 的复现要么 `sendevent`，要么真机。
+
 ## 手势与「第一次没反应」（r947）
 - **弹层不许在「手势进行中」进树**：Compose 在 DOWN 那一刻就定好 hit path，中途挂进来的节点收不到 down ⇒ 它自己的 `pointerInput`/`verticalScroll` 整段失效（r947「长按出文字卡，第一次下滑划不动」就是这个）。凡是「按一下就弹」的 UI，一律改成**抬手后**再入场。
 - `pointerInput` 的 key 不含某个回调时，直接在块里捕获它会永远拿到**首帧**的值（常是 null）⇒ 用 `rememberUpdatedState` 读实时值。
