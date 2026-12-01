@@ -26,10 +26,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.TabulaColors
 
@@ -79,7 +81,16 @@ fun LqButton(
      * 文案最多 2 行 + Ellipsis，按钮高度由内容撑开。
      */
     flexibleHeight: Boolean = false,
-    leading: (@Composable () -> Unit)? = null
+    leading: (@Composable () -> Unit)? = null,
+    /**
+     * r946：内容带宽度。传了就把「图标 + 8dp + 文字」整组放进一个**固定宽度**的带里并左对齐；
+     * 多枚按钮传同一个值时，图标与文字起点成列（不再随文案长度浮动）。
+     * 不传 = 原行为（整组居中），其余调用点像素一字不变。
+     *
+     * 为什么放在构件层而不是调用点：图标和文字都在本函数内部，外面拿不到它们的位置，
+     * 只能从「整组内容多宽」这一层去约束。
+     */
+    contentBandWidth: Dp? = null
 ) {
     val isDark = LocalIsDarkTheme.current
     val clickable = enabled && !loading
@@ -141,8 +152,16 @@ fun LqButton(
             contentAlignment = Alignment.Center
         ) {
             Row(
+                // r946：内容带（contentBandWidth）模式下，整组固定宽度 + 左对齐 ——
+                // 带宽等于「图标槽 + 最长那条文案」时，图标与文字起点对所有按钮都在同一列。
+                // 不传时保持原样：wrap content + 居中。
+                modifier = if (contentBandWidth != null) Modifier.width(contentBandWidth) else Modifier,
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
+                horizontalArrangement = if (contentBandWidth != null) {
+                    Arrangement.Start
+                } else {
+                    Arrangement.Center
+                }
             ) {
                 if (loading) {
                     // r698（Spec 审查）：loading 时保留文字（转圈+文字并排）——原 Material Button
@@ -169,15 +188,25 @@ fun LqButton(
                     } else {
                         androidx.compose.ui.text.style.TextOverflow.Clip
                     },
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = com.tabula.v3.ui.theme.LqFont.Body,
-                        fontWeight = FontWeight.SemiBold
-                    )
-            )
-        }
+                    style = lqButtonTextStyle()
+                )
+            }
         }
     }
 }
+
+/**
+ * r946：按钮文字的**唯一**样式来源。
+ *
+ * 完成页要按这几个标签的实际宽度算「共享内容带」（让三枚按钮的图标成列），
+ * 量的必须与画的完全一致 —— 所以抽出来共用，别在调用点另抄一份。
+ */
+@Composable
+internal fun lqButtonTextStyle(): TextStyle =
+    MaterialTheme.typography.bodyLarge.copy(
+        fontSize = LqFont.Body,
+        fontWeight = FontWeight.SemiBold
+    )
 
 @Composable
 private fun Spacer8() {

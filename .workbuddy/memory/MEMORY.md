@@ -100,6 +100,12 @@
 - 删除会让 i18n 基线「变松」（字符数下降），`I18nBaselineTest` 要求精确相等 ⇒ `python tools/lq_i18n_baseline.py --write --file <路径>` 收紧（会重写整份文件，但只有那行变）。
 - **Room `@TypeConverter` 是编译期契约，零引用也不能删**（r922 死代码文档在这里误判过两个）。
 
+## 完成页按钮与「几何类」验收（r946）
+- **`LqButton` 的 `contentBandWidth`**：传了 = 「图标+8dp+文字」放进固定宽内容带并左对齐（多枚共用同一值 ⇒ 图标与文字起点成列）；不传 = 原「wrap + 居中」，其余调用点像素不变。完成页带宽由 `rememberCompletionButtonBand` 按最长标签算出（28dp 图标槽 + 文字，按页宽−页内边距−构件 40dp 封顶），三枚共同 `heightIn(min = 带内 2 行最大实测高度)`。文字样式唯一来源 `lqButtonTextStyle()`，量宽必须再过 `LocalTextStyle.current.merge(...)`（Text 内部就这么合并）。
+- **Robolectric 能量几何**：`createComposeRule` + `@GraphicsMode(NATIVE)` + `Box(Modifier.requiredSize(w.dp,h.dp))`（窗口宽度会被 qualifiers 决定，用 requiredSize 才可控）+ 覆盖 `LocalDensity(Density(density, fontScale))` 模拟字号；`mainClock.autoAdvance=false` 后 `advanceTimeBy` + 若干 `advanceTimeByFrame`。`boundsInRoot` 在合并语义树里给的是**按钮**（MergeDescendants），文字要用 `useUnmergedTree = true`。
+- **无限动画会让 `waitForIdle` 与 `captureToImage()` 超时**（呼吸动画/礼花）。要截图就 `createAndroidComposeRule` + `activity.window.decorView.draw(Canvas(bmp))`，绕开 Compose 的 idle 等待。
+- **护栏要负向验证**：把修复临时改回旧写法，确认用例真的红（r946 得到 `expected:<505.0> but was:<520.0>`），再改回来 —— 否则不知道测的是不是空转。
+
 ## 排查方法论
 - 「数据不更新」先 logcat 证明数据层；「点了没反应」先查 onClick 第二道判门再查 vm 静默 return。
 - 牌堆**方向语义**：向左滑 = 下一张；向右滑 = 上一张（第一张时 `hasPrev=false` 静默回弹，`dragEnd shuffle` 日志 `locked=HORIZONTAL dx=+N` 而 idx 不变）。用 `input swipe` 批量验手势前先确认方向，否则会把「设计如此」记成「漏飞」。

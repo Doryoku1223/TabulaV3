@@ -1,17 +1,21 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r945 交接快照 · 2026-12-01 08:1x · **真机可用**）
+## 🚨 换手第一屏（r946 交接快照 · 2026-12-01 12:5x · **真机离线**）
 
 > **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近记账（r912–r922）在 `## r896` 之前；
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准。**代码基线 = r945**（r945 = 死代码二批 144 行 + 9 条 lint 清理 + 详情抽屉横屏让位封顶），版本 **757 / 0.62.69-liangqing**（`app/build.gradle.kts:34`），**未 push**。
-- **出货包**：`两清-r945-死代码二批与横屏让位-0.62.69.apk`（134,735,788 B，md5 `b26e66d90df515dc88dde90466ae8552`，debug，S10e 已装）。
+- **HEAD** 以 `git log -1` 为准。**代码基线 = r946**（完成页三枚按钮「图标成列 + 等高」，新护栏 4 条），版本 **758 / 0.62.70-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **出货包**：`两清-r946-完成页按钮成列等高-0.62.70.apk`（134,752,172 B，md5 `dfa7f42fa669479dea37e74e2bd62b6c`，debug，**未装真机 —— S10e 当前离线**）。
   dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。
-- **GATE** = `testDebugUnitTest` **1701 / 0 失败 / 8 skipped**（r945 全量）+ detekt **0** + lint **0 Error / 225 warning**（r945 前 232）。
+- **GATE** = `testDebugUnitTest` **1705 / 0 失败 / 8 skipped**（r946 全量；+4 条几何护栏） + detekt **0** + lint **0 Error / 225 warning**。
   ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
+- ✅ **r946 完成页三枚按钮**（P2 两条合并）：`LqButton` 加 `contentBandWidth`（固定宽内容带 + 左对齐），
+  完成页按最长标签算共享带 ⇒ 图标与文字起点成列；带内 2 行实测最大高度作三枚共同下限 ⇒ 等高。
+  英文 411dp/1.0 文字左边缘 505/520/497 → 全部 **497px**；英文 320dp/2.0 三枚 **260px 等高**；
+  中文 1.0 仍整组居中（44dp / 位置逐像素未变）。**真机未验**，见下条。
 - ✅ **r945 三件**：① 死代码二批 **144 行**（AlbumCleanupEngine 6 个访问器 / `isCacheStale` / `poke` / `probeRecentPhotos` / `nasVerdictCount`）；
   ② 9 条 lint 清理（3 处 State 装箱、4 处 KTX 扩展、1 处 `ClickableViewAccessibility` 压制）⇒ warning 232→**225**；
   ③ **详情抽屉横屏归零修复**：`ViewerInfoSheetReserve.of(视口)` 取「380 与视口 45%」的较小值，横屏 411dp 降到 185dp。
@@ -30,7 +34,8 @@
 - ✅ **P1-7 牌堆状态机三层 + DRAW 副本全部收口**：`CardStack.kt` 270 → `SwipeableCardStackContent.kt` **1116** →
   `DeckDragState` 89 / `DeckClassifyState` 166 / `DeckGeniePreload` 240；`DrawModeParams.kt` **1570**。
   **这一层不要再无脑往下拆**；下一步只能动「两个外壳合并」（已定案不做，见 §4）。
-- ✅ **真机可用**：S10e 无线调试（`adb-R58M21V1JTB-Zzsjom._adb-tls-connect._tcp`，Android 12 / 320dp），**已上 755**。
+- ⚠️ **真机当前离线**（2026-12-01 12:3x 起）：`adb devices` 空、`adb mdns services` 无广播，`reconnect offline` 拉不回。
+  r946 的完成页是「Robolectric 几何断言 + 离屏渲染」验的，**没上真机**；下一手拿到设备后先装 758 走一遍完成页。
 - **P1-7 拆分现状**：`NasSyncViewModel` **1767**；`DeckScreen` **2466**；`MainActivity` **2705** —— **已定案「拆不动」**。
 - ✅ **P0-2 release 端到端已全通（r924）**。**未完成队列 = `docs/TODO.md`（唯一入口）**。
 - ⚠️ **测试期注意**：截图不要落 `/sdcard` 根目录；`screencap` 偶发卡旧帧（`--hint-for-seamless` 也可能无效，
@@ -204,6 +209,57 @@ r941 完成页常显胶囊；r942 大字号完成页紧凑版式 + 卡片元数�
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r946（2026-12-01 12:0x–12:5x）—— 完成页三枚按钮：图标成列 + 三枚等高（出货 758，**真机未验**）
+
+### 一、先量后改
+
+两条 P2 都属「视觉差几像素」，靠目视争不出结论，所以先用 Robolectric 把真实 `BatchCompletionScreen`
+渲进 JVM（`createComposeRule` + `@GraphicsMode(NATIVE)` + `requiredSize(320/411dp)` + 手推时钟绕开无限呼吸动画），
+读 `boundsInRoot` 拿真实 px：
+
+| 场景 | 修复前 | 修复后 |
+|---|---|---|
+| 英文 411dp / 1.0（三条文案不等宽） | 文字左边缘 **505 / 520 / 497**，图标跟着散 | 全部 **497**（成列），最长那条位置不变 |
+| 英文 320dp / 2.0（最长那条折行） | 第三枚被顶出视口，两枚可见的 132px、第三枚 >132px | 三枚 **260px 等高**，折行文字不被裁 |
+| 中文 411dp / 1.0（三条等长） | 文字左边缘 565 / 565 / 565，按钮 132px（44dp） | **一模一样**（逐像素未变） |
+
+### 二、改法（两处，都在构件层）
+
+1. **`LqButton` 新增 `contentBandWidth: Dp? = null`**：传了就把「图标 + 8dp + 文字」整组放进一个固定
+   宽度的带里并 `Arrangement.Start`；不传保持 `wrap content + Center` —— **其余调用点像素一字不变**。
+2. **`BatchCompletionScreen.rememberCompletionButtonBand`**：按最长标签的单行实测宽度算带
+   （28dp 图标槽 + 文字，并按「页宽 − 页面内边距 − 构件 40dp」封顶），再把带内文字按 2 行实测的
+   最大高度作为三枚共同的 `heightIn(min = …)`。
+
+量的样式必须与画的一致，所以 `LqButton` 里那枚 `Text` 的样式抽成 `lqButtonTextStyle()`，
+测量侧再过一层 `LocalTextStyle.current.merge(...)`（`Text` 内部正是这么合并的）。
+
+**loading 文案不参与定带宽**：`正在分析相似照片…` 只是过渡态，放进去会让另两枚在加载时整体推位。
+
+### 三、为什么不用另外三种写法
+
+- 「图标定宽槽 + 文字居中」→ 文字中心仍随长度变，还是不成列；
+- 在调用点给每枚按钮加一个伪列 Spacer → 拿不到 `LqButton` 内部的图标位置，只能从「整组多宽」下手；
+- `Column` 里用 `IntrinsicSize.Max` 拉齐高度 → Column 不支持跨兄弟取最大高度，只能自己量。
+
+### 四、护栏与负向验证
+
+新增 `BatchCompletionActionsGeometryTest`（中文，1.0 仍整组居中 + 三枚同宽等高）与
+`BatchCompletionActionsGeometryEnglishTest`（英文 1.0 成列；320dp/2.0 折行后等高且不裁字），共 4 条。
+
+**负向验证做过**：把 `LqButton` 的 Row 临时改回「整组居中」，英文两条立刻红
+（`expected:<505.0> but was:<520.0>` / `expected:<245.0> but was:<270.0>`），改回后转绿 —— 护栏不是空转。
+
+另用 decorView 离屏渲染出 411dp/1.0 与 320dp/2.0 两张图目视确认：文字完整、无重叠、图标成列。
+
+### 五、没做的
+
+- **真机没验**：S10e 本轮全程离线（`adb devices` 空、mDNS 无广播）。完成页要「删/归类照片」才到得了，
+  不能拿用户照片去凑，所以这条只能等设备回来再走一遍（装 758 → 牌堆整理完 → 看三枚按钮）。
+- 剩余 lint **225** 条未动（169 条是 `PluralsCandidate` 的 i18n 债）。
+
+门禁 **1705 / 0 / 8** + detekt **0** + lint **0 Error / 225 warning**。
 
 ## r945（2026-12-01 07:5x–08:1x）—— 死代码二批 + lint 清理 + 详情抽屉横屏归零修复（出货 757）
 
