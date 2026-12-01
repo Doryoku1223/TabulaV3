@@ -89,6 +89,11 @@
 - 刻意**不**注册 ContentObserver 做前台实时刷新：本 App 自己的导入/复制也会触发，会把用户整理到一半的牌堆重排。
 - 图库**瓦片计数**（`AlbumManager.imageCount`）与相册页实物数可能不一致（r925 实测 Camera 瓦片 10 vs 相册 8 照片+3 视频=11，下拉刷新仍 10），是另一条计数路径，别误判成列表没刷新。
 
+## 删死代码（r945 补充）
+- **二次复核「疑似在用」时，`git log -S` 会漏「删调用 + 加同名注释」的提交**（净计数不变）⇒ 必须看 diff 或直接读注释语义。r945 的 `probeRecentPhotos` 就是这样被误判成「注释声称在用」。
+- KDoc 声称「界面在用」不等于在用：`isCacheStale` 的注释从 r70 起就是过期的，真实刷新链是另一条（间隔节流）。
+- 删完调用点后若该文件有中文字面量，i18n 基线会变松（`CardPlaceResolver` 34→29），要 `--write --file` 收紧。
+
 ## 删死代码（r944）
 - **按「符号名 + 花括号配平」写脚本批量删，一定会吞相邻活函数**（r944 在 AlbumCleanupEngine / RoomMediaFeatureStore 各撞一次）。做法：删完立刻 `compileDebugKotlin`，报未解析引用就整文件 `git checkout --` 回滚，别手工补。
 - 删完必查副产品：空 `companion object`（detekt `EmptyClassBlock`）、只被删函数调用的私有函数（`UnusedPrivateMember`）、孤儿 data class。

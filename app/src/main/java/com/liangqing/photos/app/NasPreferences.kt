@@ -1,6 +1,7 @@
 package com.liangqing.photos.app
 
 import android.content.Context
+import androidx.core.content.edit
 import com.liangqing.photos.nas.NasPath
 import com.liangqing.photos.nas.NasSchedule
 import com.liangqing.photos.nas.NasSchedulePolicy
@@ -234,9 +235,9 @@ class NasPreferences(context: Context) {
 
     fun setMirrorOnPhoneDelete(enabled: Boolean) = prefs.edit().putBoolean(KEY_MIRROR_PHONE, enabled).apply()
 
-    fun setMirrorOnNasDelete(enabled: Boolean) = prefs.edit().putBoolean(KEY_MIRROR_NAS, enabled).apply()
+    fun setMirrorOnNasDelete(enabled: Boolean) = prefs.edit { putBoolean(KEY_MIRROR_NAS, enabled) }
 
-    fun setAllowBulkMirror(enabled: Boolean) = prefs.edit().putBoolean(KEY_ALLOW_BULK, enabled).apply()
+    fun setAllowBulkMirror(enabled: Boolean) = prefs.edit { putBoolean(KEY_ALLOW_BULK, enabled) }
 
     fun configuredPhotosRoot(): NasPath? {
         val share = shareName

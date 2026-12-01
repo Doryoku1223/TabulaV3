@@ -142,7 +142,7 @@ internal fun SwipeableImagePage(
     var liveTapTick by remember { mutableIntStateOf(0) }
     // r354（B13）：点按后先等 onPrepared 再变黄 / 起收尾计时；长按路径不碰这两个状态。
     var livePreparing by remember { mutableStateOf(false) }
-    var livePreparedDurationMs by remember { mutableStateOf(-1) }
+    var livePreparedDurationMs by remember { mutableIntStateOf(-1) }
     var isPressing by remember { mutableStateOf(false) }
     var wasLongPressing by remember { mutableStateOf(false) }
     val pressDelayMs = 80L

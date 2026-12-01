@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.core.graphics.scale
 import coil.imageLoader
 import coil.memory.MemoryCache
 import com.tabula.v3.data.model.ImageFile
@@ -191,7 +192,7 @@ internal class DeckGeniePreload(
             )
             val targetWidth = (cachedBitmap.width * scale).toInt().coerceAtLeast(50)
             val targetHeight = (cachedBitmap.height * scale).toInt().coerceAtLeast(50)
-            return Bitmap.createScaledBitmap(cachedBitmap, targetWidth, targetHeight, false)
+            return cachedBitmap.scale(targetWidth, targetHeight, filter = false)
         }
 
         return createGenieBitmapFast(context, image.uri, 250, 250)

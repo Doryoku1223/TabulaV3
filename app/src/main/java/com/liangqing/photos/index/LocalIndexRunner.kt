@@ -295,11 +295,6 @@ object LocalIndexRunner {
     /** 相册变化的唤醒信号（extraBufferCapacity=1 保证 tryEmit 不丢首帧）。 */
     private val wake = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
-    /** 测试与调试用：主动催一轮，不必等 MediaStore 事件。 */
-    fun poke() {
-        wake.tryEmit(Unit)
-    }
-
     /**
      * App 是否在前台（Activity onStart / onStop 维护）。
      *

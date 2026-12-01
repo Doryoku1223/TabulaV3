@@ -1,17 +1,20 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r944 交接快照 · 2026-12-01 07:3x · **真机可用**）
+## 🚨 换手第一屏（r945 交接快照 · 2026-12-01 08:1x · **真机可用**）
 
 > **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近记账（r912–r922）在 `## r896` 之前；
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准。**代码基线 = r944**（r944 = 死代码清理 960 行 + TODO 过期条目校正），版本 **756 / 0.62.68-liangqing**（`app/build.gradle.kts:34`），**未 push**。
-- **出货包**：`两清-r944-死代码清理960行-0.62.68.apk`（134,752,172 B，md5 `418561d15c4e782748104272726f9031`，debug，S10e 已装）。
+- **HEAD** 以 `git log -1` 为准。**代码基线 = r945**（r945 = 死代码二批 144 行 + 9 条 lint 清理 + 详情抽屉横屏让位封顶），版本 **757 / 0.62.69-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **出货包**：`两清-r945-死代码二批与横屏让位-0.62.69.apk`（134,735,788 B，md5 `b26e66d90df515dc88dde90466ae8552`，debug，S10e 已装）。
   dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。
-- **GATE** = `testDebugUnitTest` **1697 / 0 失败 / 8 skipped**（r944 全量）+ detekt **0** + lint **0 Error**。
+- **GATE** = `testDebugUnitTest` **1701 / 0 失败 / 8 skipped**（r945 全量）+ detekt **0** + lint **0 Error / 225 warning**（r945 前 232）。
   ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
+- ✅ **r945 三件**：① 死代码二批 **144 行**（AlbumCleanupEngine 6 个访问器 / `isCacheStale` / `poke` / `probeRecentPhotos` / `nasVerdictCount`）；
+  ② 9 条 lint 清理（3 处 State 装箱、4 处 KTX 扩展、1 处 `ClickableViewAccessibility` 压制）⇒ warning 232→**225**；
+  ③ **详情抽屉横屏归零修复**：`ViewerInfoSheetReserve.of(视口)` 取「380 与视口 45%」的较小值，横屏 411dp 降到 185dp。
 - ✅ **r944 死代码清理**：按 `docs/DEADCODE-AUDIT-r922.md` 删掉 **50 个零引用公共 API + 9 个附随孤儿 = 960 行 / 13 文件**
   （SystemAlbumSyncManager 旧同步链路、ImageHashCache 单条 API、AlbumManager 旧查询、LocalImageRepository 旧查询、
   AppPreferences 旧冷却口径等）；两个 Room `@TypeConverter` 与 `analyzeAlbum` 等 4 处误删已回滚。S10e 已装并冒烟。
@@ -201,6 +204,47 @@ r941 完成页常显胶囊；r942 大字号完成页紧凑版式 + 卡片元数�
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r945（2026-12-01 07:5x–08:1x）—— 死代码二批 + lint 清理 + 详情抽屉横屏归零修复（出货 757）
+
+### 一、并行三路
+
+| 路 | 产出 |
+|---|---|
+| 只读复核：9 个「疑似在用」的符号 | 全部确认零引用（`isCacheStale` 的 KDoc 是过期注释：真实自动刷新是 `autoScanForBacklogIfNeeded` 的间隔节流，不是看缓存年龄） |
+| 只读复核：232 条 lint warning | 挑出 9 条零行为风险的（State 装箱 ×3、KTX 扩展 ×4、`ClickableViewAccessibility` ×1），其余 223 条逐条给了「为什么不动」 |
+| 只读复核：两个 P2 布局疑点 | `AlbumPickerDialog` 的 `getBottom()` 在 fit 窗口里恒为 0 ⇒ **不是缺陷**；`ViewerInfoSheetHeight=380dp` 在横屏视频全屏下**会把画面挤成 0** ⇒ 真缺陷 |
+
+### 二、代码改动（15 文件 / +36 −158）
+
+**① 死代码二批（-144 行）**：`AlbumCleanupEngine` 6 个访问器（`getGroupIdForIndex` / `isLastInGroup` / `getState` /
+`getCurrentAlbumId` / `getCleanupProgress` / 单数 `markGroupProcessed`）、`NasSyncViewModel.isCacheStale`、
+`LocalIndexRunner.poke`、`CardPlaceResolver.probeRecentPhotos` + `recentImageUris`、`RoomMediaFeatureStore.nasVerdictCount`。
+**手工逐段删**（上一轮脚本在同类文件上吞过活函数）；`analyzeAlbum` / `markGroupsProcessed` / `lookup` 均完好。
+
+**② lint 清理（232 → 225）**：State 装箱 3 处（`mutableIntStateOf` / `mutableLongStateOf` / `mutableFloatStateOf`）、
+`Uri.parse`→`toUri()` 4 处、`prefs.edit {}` 2 处、`Bitmap.scale(filter=false)`（**显式 false**，默认 true 会改画质）、
+`VideoRenderSurface.onTouchEvent` 加 `@SuppressLint("ClickableViewAccessibility")`（该类刻意不消费触摸，补 `performClick` 反而会让牌堆滑不动）。
+
+**③ 详情抽屉横屏归零（真缺陷修复）**：新增纯函数 `ViewerInfoSheetReserve.of(viewport)`，
+取「`ViewerInfoSheetHeight` 380dp」与「视口 ×45%」的较小值，两处 `sheetHeight` 改用它。
+- 竖屏 891dp：`891×0.45≈401 > 380` ⇒ 仍让 380dp，**与修复前逐 dp 相同**；
+- 横屏 411dp：降到 185dp，画面还剩 `411−185−52(控制条) = 174dp`（修复前是 0，视频整块消失）。
+
+### 三、验证
+
+- 门禁 **1701 / 0 / 8**（+4 条 `ViewerInfoSheetReserveTest`）+ detekt **0** + lint **0 Error / 225 warning**。
+- S10e 装 757：启动正常；打开查看器 →「详情」→ 竖屏抽屉铺满、照片在抽屉上方正常显示（与 698 的行为一致）。
+- **横屏画面未实拍**：该路径要「视频全屏 + 旋转 + 点详情」，本轮用纯函数单测覆盖（411dp → 185dp、剩余 > 0），
+  真实观感留给下一手验；竖屏档已实拍确认无回归。
+
+### 四、还没做
+
+1. **完成页三按钮**（P2 两条合并）：方案已在 r944 §一 给出（共享内容带 + 20dp 图标槽 + 统一 `heightIn`），
+   需要 1.0 与 320dp/2.0 两档实拍；本轮没有可安全到达完成页的设备路径（会动用户照片）。
+2. **抽屉随内容实测高度**：要加两处回调 + 动画，属独立一轮；现在只是把「横屏归零」这条硬缺陷堵上。
+3. 剩余 223 条 lint warning：`PluralsCandidate` 169 条是 i18n 债（英文单复数选错就是用户可见回归），
+   其余是依赖升级 / 签名变更 / 误报，均不适合混进「零行为」批次。
 
 ## r944（2026-12-01 07:0x–07:4x）—— 死代码清理 960 行 + TODO 过期条目校正（出货 756）
 

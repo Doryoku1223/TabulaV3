@@ -74,5 +74,7 @@ internal class PassthroughFrame(context: Context) : FrameLayout(context) {
 
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean = false
 
+    // 本类刻意不消费触摸（否则牌堆的滑动会失效），不是漏写 performClick。
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean = false
 }

@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.tabula.v3.R
@@ -72,7 +73,7 @@ internal fun AppAlbumCard(
 
     // ??? coverImage ? null ???? coverImageId??????? ID ???? URI ??? fallback
     val coverUri = coverImage?.uri 
-        ?: album.coverImageId?.let { android.net.Uri.parse("content://media/external/images/media/$it") }
+        ?: album.coverImageId?.let { "content://media/external/images/media/$it".toUri() }
     
     // ????????????
     var loadFailed by remember { mutableStateOf(false) }
@@ -197,7 +198,7 @@ internal fun AppAlbumGridCard(
     
     // ??? coverImage ? null ???? coverImageId??????? ID ???? URI ??? fallback
     val coverUri = coverImage?.uri 
-        ?: album.coverImageId?.let { android.net.Uri.parse("content://media/external/images/media/$it") }
+        ?: album.coverImageId?.let { "content://media/external/images/media/$it".toUri() }
     
     // ????????????
     var loadFailed by remember { mutableStateOf(false) }

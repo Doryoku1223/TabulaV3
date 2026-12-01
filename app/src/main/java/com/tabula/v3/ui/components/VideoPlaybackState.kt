@@ -1,7 +1,6 @@
 package com.tabula.v3.ui.components
 
 import android.content.Context
-import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -14,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -121,7 +121,7 @@ internal class VideoPlaybackState {
 @androidx.annotation.OptIn(UnstableApi::class)
 internal fun buildVideoPlayer(context: Context, url: String, authHeader: String?): ExoPlayer {
     val player = ExoPlayer.Builder(context).build()
-    val item = MediaItem.fromUri(Uri.parse(url))
+    val item = MediaItem.fromUri(url.toUri())
     if (authHeader.isNullOrBlank()) {
         player.setMediaItem(item)
     } else {

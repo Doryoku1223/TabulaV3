@@ -138,3 +138,23 @@ data class 属性、`@Suppress` 的 `MainActivity.albumMappings`（注释写明�
 3. 删完还要清「副产品」：空 `companion object`（detekt `EmptyClassBlock`）、只被已删函数调用的私有函数
    （detekt `UnusedPrivateMember`）。本轮各命中一处。
 
+---
+
+## r945 补刀（2026-12-01）—— A′ 档收口
+
+r944 留下的 10 个「疑似在用」逐一复核后**全部零引用**，本批手工删除（-144 行）：
+
+| 符号 | 位置 | 复核证据 |
+|---|---|---|
+| `AlbumCleanupBatch.getGroupIdForIndex` / `isLastInGroup` | `AlbumCleanupEngine.kt` | 从导入提交 `d9fa90ca` 起只有定义、零调用；批次消费方只读 `groupIds` |
+| `AlbumCleanupEngine.getState` / `getCurrentAlbumId` / `getCleanupProgress` | 同上 | UI 用 `cleanupId` / `selectedCleanupAlbum.id` / `info.analysisProgress` |
+| `markGroupProcessed`（单数） | 同上 | 活的是复数 `markGroupsProcessed`（`DeckScreen.kt:990,2350`） |
+| `NasSyncViewModel.isCacheStale` | `NasSyncViewModel.kt` | KDoc 过期：真实自动刷新是 `autoScanForBacklogIfNeeded` 的 15 分钟 Wi-Fi 节流，不看缓存年龄；仓库级 `isStale` 由 `NasBacklogCacheTest` 覆盖 |
+| `LocalIndexRunner.poke` | `LocalIndexRunner.kt` | r592 引入即零调用；UI 手动触发走 `startManual` |
+| `CardPlaceResolver.probeRecentPhotos` / `recentImageUris` | `CardPlaceResolver.kt` | r614（`6399af46`）用户拍板下线，唯一调用点已删 |
+| `RoomMediaFeatureStore.nasVerdictCount` | `RoomMediaFeatureStore.kt` | r197 引入即零调用，回执走 `recordNasVerdicts` 的返回值 |
+
+**A′ 档到此清空**：54 个候选里 52 个已删（r944 删 50、r945 删 2 个同族 + 8 个二次复核项），
+`IndexEntities` 的两个 `@TypeConverter` 判定为 r922 误判、永久保留。
+`CardPlaceResolver` 删后 i18n 基线从 34 收紧到 29（同一条「删除会让基线变松」的规则）。
+

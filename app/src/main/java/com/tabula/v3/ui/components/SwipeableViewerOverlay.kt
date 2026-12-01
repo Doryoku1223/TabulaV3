@@ -604,6 +604,18 @@ fun SwipeableViewerOverlay(
             containerHeightPx = actualHeight
         }
 
+        // r945（复核发现，真缺陷）：`ViewerInfoSheetHeight` 是 380dp 的固定估价，它控制的是
+        // **给详情抽屉让出多少底部空间**。横屏视频全屏时视口只有 ~411dp，380 让完只剩 31dp，
+        // 再扣控制条预留 52dp ⇒ 画面可用高度归零（视频整块消失）。
+        // 按视口 45% 封顶：竖屏 891×0.45≈401dp，与现状（380）几乎同值、观感不变；
+        // 横屏 411×0.45≈185dp，仍留出大半屏给画面。
+        val viewportHeight = with(density) { actualHeight.toDp() }
+        val infoSheetReserve = if (infoExpanded) {
+            ViewerInfoSheetReserve.of(viewportHeight)
+        } else {
+            0.dp
+        }
+
         // 视频页跳出照片比例框：整屏黑底，且**不套 graphicsLayer/clip** —— SurfaceView 在带变换的
         // 图层里会黑屏（牌堆点开大图 ViewerOverlay 早已定案），而且照片比例框会把播放面压成
         // 「小一圈 + 圆角黑框 + 控制栏贴着框底」，与牌堆那边不一致（r195 用户拍板方案 A）。
@@ -682,7 +694,7 @@ fun SwipeableViewerOverlay(
                     onToggleInfo = { infoExpanded = !infoExpanded },
                     onRequestFullscreen = { fullscreen = !fullscreen },
                     controlsReady = readyForDismiss && !isExiting,
-                    sheetHeight = if (infoExpanded) ViewerInfoSheetHeight else 0.dp,
+                    sheetHeight = infoSheetReserve,
                     videoActionsInset = bottomActionsHeight
                 )
             } else if (pageRemote != null) {
@@ -701,7 +713,7 @@ fun SwipeableViewerOverlay(
                     onToggleInfo = { infoExpanded = !infoExpanded },
                     onRequestFullscreen = { fullscreen = !fullscreen },
                     controlsReady = readyForDismiss && !isExiting,
-                    sheetHeight = if (infoExpanded) ViewerInfoSheetHeight else 0.dp,
+                    sheetHeight = infoSheetReserve,
                     videoActionsInset = bottomActionsHeight,
                     onDismiss = { exitViewer() }
                 )

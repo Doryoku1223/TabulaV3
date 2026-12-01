@@ -29,42 +29,6 @@ data class AlbumCleanupBatch(
     
     /** 总图片数量 */
     val imageCount: Int get() = images.size
-    
-    /**
-     * 获取指定索引对应的组ID
-     */
-    fun getGroupIdForIndex(index: Int): String? {
-        // 索引越界检查
-        if (index < 0 || index >= images.size) return null
-        
-        for (i in groupBoundaries.indices) {
-            val start = groupBoundaries[i]
-            val end = if (i + 1 < groupBoundaries.size) {
-                groupBoundaries[i + 1]
-            } else {
-                images.size
-            }
-            // 确保 end 不超过 images.size
-            val validEnd = end.coerceAtMost(images.size)
-            if (index in start until validEnd) {
-                return groupIds.getOrNull(i)
-            }
-        }
-        return null
-    }
-    
-    /**
-     * 检查索引是否是组的最后一张
-     */
-    fun isLastInGroup(index: Int): Boolean {
-        for (i in groupBoundaries.indices) {
-            val end = if (i + 1 < groupBoundaries.size) groupBoundaries[i + 1] else images.size
-            if (index == end - 1) {
-                return true
-            }
-        }
-        return false
-    }
 }
 
 /**
@@ -140,16 +104,6 @@ class AlbumCleanupEngine(
     // 缓存的相似组（使用 Mutex 保护，避免并发问题）
     private var cachedGroups: List<SimilarGroup>? = null
     private val cacheMutex = Mutex()
-    
-    /**
-     * 获取当前状态
-     */
-    fun getState(): State = currentState
-    
-    /**
-     * 获取当前清理的图集ID
-     */
-    fun getCurrentAlbumId(): String? = currentAlbumId
     
     /**
      * 分析图集
@@ -268,16 +222,6 @@ class AlbumCleanupEngine(
     }
     
     /**
-     * 获取图集的清理进度（已处理组数/总组数）
-     */
-    fun getCleanupProgress(albumId: String): Float {
-        val total = preferences.getAlbumTotalGroups(albumId)
-        if (total <= 0) return 0f
-        val processed = preferences.getAlbumProcessedGroups(albumId)
-        return processed.toFloat() / total
-    }
-    
-    /**
      * 检查图集是否已完成清理
      */
     fun isAlbumCompleted(albumId: String): Boolean {
@@ -384,26 +328,6 @@ class AlbumCleanupEngine(
             groupIds = batchGroupIds,
             groupBoundaries = batchBoundaries
         )
-    }
-    
-    /**
-     * 标记组已处理（永久标记，不会过期）
-     * 
-     * @param groupId 组ID
-     */
-    fun markGroupProcessed(groupId: String) {
-        // 图集清理模式使用永久标记
-        currentAlbumId?.let { albumId ->
-            preferences.markAlbumGroupPermanentlyProcessed(albumId, groupId)
-            android.util.Log.d(TAG, "Permanently marked group $groupId as processed for album $albumId")
-            
-            // 检查是否所有组都已处理
-            if (preferences.getAlbumRemainingGroups(albumId) == 0) {
-                currentState = State.COMPLETED
-                preferences.markAlbumCleanupCompleted(albumId)
-                android.util.Log.d(TAG, "Album $albumId cleanup completed")
-            }
-        }
     }
     
     /**

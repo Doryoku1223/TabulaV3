@@ -261,7 +261,7 @@ fun NasDeckScreen(
     val favPrefs = com.tabula.v3.data.preferences.rememberAppPreferences()
     var favoriteIds by remember { mutableStateOf(favPrefs.favoriteImageIds) }
     // r719：当前 NAS 卡的实测宽高比（图加载后更新；自适应样式用，初始竖版 3:4）。
-    var nasCardAspectRatio by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(3f / 4f) }
+    var nasCardAspectRatio by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(3f / 4f) }
 
     // 查看器：非 null = 打开，值为点击时的卡片位置（入场动画从缩略图放大）。
     var viewing by remember { mutableStateOf<SourceRect?>(null) }

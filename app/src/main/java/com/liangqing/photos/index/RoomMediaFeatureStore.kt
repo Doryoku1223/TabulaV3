@@ -47,9 +47,6 @@ class RoomMediaFeatureStore(private val dao: MediaFeatureDao) : MediaFeatureStor
         return dao.nasContentCount()
     }
 
-    /** 库里实际存了多少条探针结论（回执用，不做缓存）。 */
-    suspend fun nasVerdictCount(): Int = dao.nasContentCount()
-
     val lookup: MediaFeatureLookup = MediaFeatureLookup { uri -> cache[uri] }
 
     override suspend fun replaceAll(records: List<MediaFeatureRecord>) {

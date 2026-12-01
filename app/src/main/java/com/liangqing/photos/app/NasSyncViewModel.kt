@@ -5,6 +5,7 @@ import android.content.IntentSender
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -576,7 +577,7 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
      */
     var lastScanDirs: Pair<Int, Int>? by mutableStateOf(null)
     /** r675：最近一次成功扫描时刻。UI 显示「盘点于…」；NAS 独有页的 15 分钟节流也读它。 */
-    var lastScanAtMillis: Long by mutableStateOf(preferences.lastScanAtMillis)
+    var lastScanAtMillis: Long by mutableLongStateOf(preferences.lastScanAtMillis)
         private set
 
     /** 本轮被 mtime 剪掉的目录名单，与 [lastScanDirs] 的计数成对。 */
@@ -642,9 +643,6 @@ class NasSyncViewModel(application: Application) : AndroidViewModel(application)
             }
         }
     }
-
-    /** 缓存是否过期；界面"刷新对齐"按钮与自动刷新都用它。 */
-    suspend fun isCacheStale(): Boolean = cache.isStale(cacheScopeKey())
 
     /**
      * 当前可用的清单：优先用本轮扫描结论，没有就用缓存。出错时也别把上一份抹掉。
