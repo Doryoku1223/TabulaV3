@@ -572,6 +572,44 @@ Camera 相册首格就是这张、相册页显示「8 张照片 · 3 个视频�
 **残余风险**：浮层展开时两指**捏合缩放**仍可能作用到下层照片（`SwipeableImagePage` 的缩放分支
 `requireUnconsumed=false`、不查 consumed），不破坏数据，本轮未改。
 
+**r947 补充（触发时机）**：浮层原来是在**按下 80ms** 就弹的（`SwipeableImagePage` 的按压计时器），
+导致 ① 轻点也会误弹；② 浮层在**手势进行中**进树 ⇒ 当次手势的 hit path 里没有它，
+`OcrTextSheet` 的消费与 `verticalScroll` 都收不到 down ⇒ 「第一次下滑划不动，第二次才行」。
+现在长按只武装标志，`onPress` 在 `tryAwaitRelease()` 之后才开浮层（入场动画 180ms tween），
+长按优先级仍是 实况 > HDR > 看文字。护栏 `ViewerOcrTriggerTest` 3 条（钉 `LaunchedEffect` 里不许出现
+`onRequestOcr`、`onPress` 先抬手后开、`onLongPress` 只武装不 invoke）。
+
+### ✅ 整理范围-时间：筛选的时间/类型不联动年份条 —— r947 已修
+
+**现象（用户报）**：整理范围 → 时间 → 点「筛选」里的时间预设或类型，下面的**年份条纹丝不动**。
+
+**根因**：年份条的数据源只有「已勾选图集」一维 —— `AlbumCleanupScopePage` 里
+`remember(selectedAlbumIds, albums, allImages)`，点筛选 chip 时三个 key 都没变；
+`MonthDrilldownPicker` 的签名里也根本没有筛选这一维。
+
+**修法**：新增纯函数 `CleanupScopeFilter.applyForPicker`（类型 + 绝对时间预设生效，
+**绝不套已选段 RANGE/periods** —— 已选段是选择结果，参与过滤会让"第二段永远加不上"），
+年份池改 `produceState` + `Dispatchers.Default` 重算；年份条本身改成
+`MonthDrillYears.of(agg.keys, periods.map { year })`，把已选段所在年份并进来，
+避免类型切换后「选中标记凭空消失」。护栏 `CleanupScopeFilterTest` 5 条 + `MonthDrillYearsTest` 4 条。
+
+**已知副作用（可接受）**：选「今天/往年今日/随机一天」后可选月份只剩那一天所在的月；
+一旦点选某个月，`time` 变 RANGE、池恢复全量（时间预设与已选段本就是互斥的）。
+
+### ✅ 搜索查看器顶部「命中片段」白卡 —— r947 移除（用户报「遮挡图片、和长按的图里文字冲突」）
+
+**现象**：图库搜索 → 点开命中照片 → 顶部一张白色卡片常显（`TopCenter` + 56dp），盖上照片上部；
+同一份 OCR 文字还能通过长按在底部浮层看 —— 两套入口、互相打架。
+
+**根因**：r690 的「命中片段条」在 `PhotoSearchScreen` 里**无条件渲染**（`if 命中就画`，没有状态、
+没有关闭入口），而查看器本身早就有长按 → `OcrTextSheet` 的同一份文字。
+
+**处理**：整块删掉（连同只为它服务的 `ocrTextByKey` 批量查询、`PhotoSearchRanking.highlightFragment`
+与 DAO/仓库的 `textsFor`）。要「为什么命中」就走长按浮层。护栏 `SearchViewerOcrCardTest` 2 条
+（钉 `PhotoSearchScreen` 不再出现 `highlightFragment` / `ocrTextByKey` / `Alignment.TopCenter`，
+且仍复用统一查看器）。
+**别再往查看器顶层加常显卡片** —— 那个位置留给照片本身。
+
 ### ✅ P1-12 关于页「简介 ↔ 隐私与联网」两张卡片贴在一起 —— r940 已修
 
 `AboutScreen.kt` 两张 `Card` 之间缺 `Spacer`：`LqDocPage` 本身不带 `verticalArrangement`，卡距全靠手写；

@@ -126,49 +126,4 @@ object PhotoSearchRanking {
 
     private fun ImageFile.timeForSort(): Long = dateTaken ?: dateModified
 
-    /**
-     * r690（用户拍板：搜索片段高亮）：从 OCR 全文里截取以**首个命中词为中心**的窗口片段。
-     *
-     * r690 真机实测（kuma telegram）：多词相距远时「覆盖全部词」的窗口会被查看器
-     * maxLines 截断，第二个词永远看不见——语义改为以首个命中词为中心 ±[contextChars]，
-     * 窗口内出现的高亮全部生效，窗口外的词不高亮（可预期）。返回片段文本与
-     * **片段内的命中区间**（渲染端用 AnnotatedString 高亮）。全文比窗口短时直接返回全文。
-     */
-    fun highlightFragment(
-        text: String,
-        terms: List<String>,
-        contextChars: Int = 60
-    ): HighlightedFragment {
-        val cleaned = terms.map { it.trim() }.filter { it.isNotEmpty() }
-        if (text.length <= contextChars * 2) {
-            return HighlightedFragment(text, rangesOf(text, cleaned))
-        }
-        val first = cleaned.firstNotNullOfOrNull { w ->
-            text.indexOf(w, ignoreCase = true).takeIf { it >= 0 }?.let { it to w.length }
-        } ?: return HighlightedFragment(text.take(contextChars * 2) + "…", emptyList())
-        val lo = (first.first - contextChars).coerceAtLeast(0)
-        val hi = (first.first + first.second + contextChars).coerceAtMost(text.length)
-        val fragment = (if (lo > 0) "…" else "") + text.substring(lo, hi) + if (hi < text.length) "…" else ""
-        val inFragment = rangesOf(fragment, cleaned)
-        return HighlightedFragment(fragment, inFragment)
-    }
-
-    /** 片段内的命中区间（start..endExclusive），按出现位置顺序、互不重叠地顺序扫出。 */
-    private fun rangesOf(text: String, terms: List<String>): List<IntRange> {
-        if (terms.isEmpty()) return emptyList()
-        val ranges = mutableListOf<IntRange>()
-        var cursor = 0
-        // 顺序扫描：任意一个词从当前位置起命中就记区间并推进 cursor，避免区间互相覆盖。
-        while (cursor < text.length) {
-            val hit = terms.mapNotNull { w ->
-                text.indexOf(w, cursor, ignoreCase = true).takeIf { it >= 0 }?.let { it to w.length }
-            }.minByOrNull { it.first } ?: break
-            ranges.add(hit.first until hit.first + hit.second)
-            cursor = hit.first + hit.second
-        }
-        return ranges
-    }
-
-    /** 命中片段：截取后的文本 + 片段内命中区间（渲染端高亮用）。 */
-    data class HighlightedFragment(val fragment: String, val matchRanges: List<IntRange>)
 }

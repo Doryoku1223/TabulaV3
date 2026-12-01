@@ -76,12 +76,6 @@ interface OcrTextDao {
     @Query("SELECT text FROM ocr_text WHERE key = :key")
     suspend fun textOf(key: String): String?
 
-    /** r690（搜索片段高亮）：按 key 批量取全文（IN 上限对齐 search 的 LIMIT 2000）。 */
-    @Query("SELECT key, text FROM ocr_text WHERE key IN (:keys)")
-    suspend fun textsFor(keys: Set<String>): List<KeyText>
-
-    data class KeyText(val key: String, val text: String)
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(row: OcrTextRow)
 
@@ -168,10 +162,6 @@ class OcrIndexRepository private constructor(private val dao: OcrTextDao) {
         q.replace("!", "!!").replace("%", "!%").replace("_", "!_")
 
     suspend fun textOf(key: String): String? = dao.textOf(key)
-
-    /** r690：批量取全文（搜索片段高亮用）。 */
-    suspend fun textsFor(keys: Set<String>): Map<String, String> =
-        runCatching { dao.textsFor(keys).associate { it.key to it.text } }.getOrDefault(emptyMap())
 
     suspend fun save(key: String, text: String, sizeBytes: Long, confidence: Double = 0.0) {
         val (pinyin, initials) = PinyinText.of(text)

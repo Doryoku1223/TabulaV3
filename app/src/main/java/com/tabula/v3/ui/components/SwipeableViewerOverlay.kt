@@ -282,7 +282,9 @@ fun SwipeableViewerOverlay(
     // r870（P3-07）：当前**本机**图的 OCR 文字（截图/照片里有什么字）。远端条目没有本地索引
     // ⇒ 不查、也不显示按钮。Room 查询走 IO，换页时按 key 重新查（key 变了才重跑）。
     var ocrText by remember(currentImage?.key) { mutableStateOf<String?>(null) }
-    var showOcrSheet by remember { mutableStateOf(false) }
+    // r947：浮层开关按页重置。原来是不带 key 的 remember，只在「新页没有文字」时才关
+    // （下面的 LaunchedEffect），于是切到另一张**有文字**的图时，上一张打开的浮层会带过去。
+    var showOcrSheet by remember(currentImage?.key) { mutableStateOf(false) }
     LaunchedEffect(currentImage?.key) {
         // task: viewer-split —— 查询本身（Room + IO）搬去 ViewerContentLoaders.ocrText，纯搬移。
         ocrText = ViewerContentLoaders.ocrText(context, currentImage?.key)
@@ -898,9 +900,16 @@ fun SwipeableViewerOverlay(
         }
 
         // r870（P3-07）：OCR 浮层。与信息面板同一条底部通道，但要能选中复制 —— 信息面板不需要。
+        // r947：入场改短 tween（原来走默认 spring，落位要 300–500ms）。浮层现在是「抬手后才开」，
+        // 用户往往紧接着就往下滑；动画没落位时手指按在照片上、而处置手势已因浮层打开而关闭
+        // ⇒ 又变成「第一次划不动」。180ms 内落位，抬手到下一次滑动之间基本已经就位。
         androidx.compose.animation.AnimatedVisibility(
             visible = showOcrSheet && !ocrText.isNullOrBlank(),
-            enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
+            enter = androidx.compose.animation.slideInVertically(
+                animationSpec = androidx.compose.animation.core.tween(180)
+            ) { it } + androidx.compose.animation.fadeIn(
+                animationSpec = androidx.compose.animation.core.tween(120)
+            ),
             exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {

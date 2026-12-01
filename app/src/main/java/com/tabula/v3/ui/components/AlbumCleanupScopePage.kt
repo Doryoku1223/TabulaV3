@@ -544,17 +544,32 @@ fun AlbumCleanupScopePage(
                                 // 图集也纹丝不动（r707 实测误判更正：当时的数字差是全库照片真实
                                 // 变化，不是过滤）。改按「已勾选图集」过滤；未勾选保持全量。
                                 // 口径与图集行 countOf 一致（album.name ↔ bucketDisplayName）。
-                                val pickerImages = remember(selectedAlbumIds, albums, allImages) {
-                                    if (selectedAlbumIds.isEmpty()) allImages
+                                // r947（用户报「点筛选里的时间/类型，年份条不联动」）：这一池原来只有
+                                // 「已勾选图集」一维 —— 点筛选 chip 时 remember 的三个 key 都没变，
+                                // 年份条纹丝不动。现在再套一遍 CleanupScopeFilter.applyForPicker
+                                // （类型 + 绝对时间预设，**不含已选段**），与 scopedImages 同款
+                                // produceState + 后台线程（三万条主线程筛会卡）。
+                                // 注意：`nowMillis` 是带默认值的形参（每次重组都会重算），
+                                // 不能进 key —— 否则每次重组都重启一遍后台筛选。与 scopedImages 同口径。
+                                val pickerImages by produceState(
+                                    initialValue = allImages,
+                                    selectedAlbumIds, albums, allImages, scope,
+                                    featureScan.scannedItems to featureScan.scanVersion
+                                ) {
+                                    val byAlbum = if (selectedAlbumIds.isEmpty()) allImages
                                     else {
                                         val names = albums.filter { it.id in selectedAlbumIds }
                                             .map { it.name }.toSet()
                                         allImages.filter { it.bucketDisplayName in names }
                                     }
+                                    value = withContext(Dispatchers.Default) {
+                                        CleanupScopeFilter
+                                            .applyForPicker(byAlbum, scope, nowMillis, features = featureLookup)
+                                            .toImmutableList()
+                                    }
                                 }
                                 MonthDrilldownPicker(
-                                    // r810：pickerImages 是整库级（上千条）⇒ remember 住；periods 是几段，直接转。
-                                    images = remember(pickerImages) { pickerImages.toImmutableList() },
+                                    images = pickerImages,
                                     periods = scope.periods.toImmutableList(),
                                     isDarkTheme = isDarkTheme,
                                     accentColor = accentColor,

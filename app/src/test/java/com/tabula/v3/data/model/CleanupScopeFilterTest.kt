@@ -320,4 +320,66 @@ class CleanupScopeFilterTest {
             CleanupScopeFilter.apply(images, scope, nowMillis = now).map { it.id.toString() }
         )
     }
+
+    // ── r947：时间下钻的输入池（年份条要跟着筛选联动） ──────────────────────────
+    // 用户报：整理范围-时间里点筛选的「时间 / 类型」，下面的年份条不联动。
+
+    @Test
+    fun `applyForPicker 跟着类型走，年份条只看得到筛选后的年份`() {
+        val images = listOf(image(1, at(2019, 3, 1)), image(2, now, isVideo = true))
+
+        val picked = CleanupScopeFilter.applyForPicker(
+            images, CleanupScope(filter = MediaFilter.VIDEO), nowMillis = now
+        )
+
+        assertEquals(listOf("2"), picked.map { it.id.toString() })
+    }
+
+    @Test
+    fun `applyForPicker 跟着绝对时间预设走，今天只留今天`() {
+        val images = listOf(image(1, at(2019, 10, 30)), image(2, now))
+
+        val picked = CleanupScopeFilter.applyForPicker(
+            images, CleanupScope(time = TimePreset.TODAY), nowMillis = now
+        )
+
+        assertEquals(listOf("2"), picked.map { it.id.toString() })
+    }
+
+    @Test
+    fun `applyForPicker 绝不套已选段，否则选完第一段其它年就消失了`() {
+        val images = listOf(image(1, at(2024, 3, 5)), image(2, now))
+        val scope = CleanupScope(
+            time = TimePreset.RANGE,
+            periods = listOf(TimePeriod.wholeMonth(2024, 3))
+        )
+
+        val picked = CleanupScopeFilter.applyForPicker(images, scope, nowMillis = now)
+
+        assertEquals(
+            "已选段是这一页的选择结果，不能反过来裁剪选项池（否则第二段永远加不上）",
+            listOf("1", "2"),
+            picked.map { it.id.toString() }
+        )
+    }
+
+    @Test
+    fun `applyForPicker 默认范围零拷贝`() {
+        val images = listOf(image(1, now))
+
+        val picked = CleanupScopeFilter.applyForPicker(images, CleanupScope(), nowMillis = now)
+
+        assertTrue("默认范围不该复制三万条", images === picked)
+    }
+
+    @Test
+    fun `applyForPicker 类型是实况而特征库为空时给空表，不知道不等于不是`() {
+        val images = listOf(image(1, now))
+
+        assertTrue(
+            CleanupScopeFilter.applyForPicker(
+                images, CleanupScope(filter = MediaFilter.LIVE), nowMillis = now
+            ).isEmpty()
+        )
+    }
 }

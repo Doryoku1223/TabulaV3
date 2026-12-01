@@ -1,17 +1,22 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r946 交接快照 · 2026-12-01 12:5x · **真机离线**）
+## 🚨 换手第一屏（r947 交接快照 · 2026-12-01 20:4x · **真机仍离线**）
 
 > **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近记账（r912–r922）在 `## r896` 之前；
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准。**代码基线 = r946**（完成页三枚按钮「图标成列 + 等高」，新护栏 4 条），版本 **758 / 0.62.70-liangqing**（`app/build.gradle.kts:34`），**未 push**。
-- **出货包**：`两清-r946-完成页按钮成列等高-0.62.70.apk`（134,752,172 B，md5 `dfa7f42fa669479dea37e74e2bd62b6c`，debug，**未装真机 —— S10e 当前离线**）。
+- **HEAD** 以 `git log -1` 为准。**代码基线 = r947**（四个用户报障），版本 **759 / 0.62.71-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **出货包**：`两清-r947-四个报障修复-0.62.71.apk`（134,735,788 B，md5 `ccce0141d97e59aecb15f89b980a963f`，debug，**未装真机 —— S10e 仍离线**）。
   dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。
-- **GATE** = `testDebugUnitTest` **1705 / 0 失败 / 8 skipped**（r946 全量；+4 条几何护栏） + detekt **0** + lint **0 Error / 225 warning**。
+- **GATE** = `testDebugUnitTest` **1719 / 0 失败 / 8 skipped**（r947；+14 条） + detekt **0** + lint **0 Error / 225 warning**。
   ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
+- ✅ **r947 四个用户报障**（详见 `## r947`）：
+  ① 点图误弹「图里的文字」→ OCR 改为**长按 + 抬手后**才开（原来按下 80ms 就弹）；
+  ② 搜索结果查看器顶部白色「命中片段」卡遮挡照片 → 整块删除，只留长按浮层；
+  ③ 长按弹出文字卡后第一次下滑划不动 → 同 ① 的根因（浮层在手势进行中进树，收不到 down）；
+  ④ 整理范围-时间筛选不联动年份条 → `CleanupScopeFilter.applyForPicker`（类型+绝对时间，不含已选段）。
 - ✅ **r946 完成页三枚按钮**（P2 两条合并）：`LqButton` 加 `contentBandWidth`（固定宽内容带 + 左对齐），
   完成页按最长标签算共享带 ⇒ 图标与文字起点成列；带内 2 行实测最大高度作三枚共同下限 ⇒ 等高。
   英文 411dp/1.0 文字左边缘 505/520/497 → 全部 **497px**；英文 320dp/2.0 三枚 **260px 等高**；
@@ -209,6 +214,72 @@ r941 完成页常显胶囊；r942 大字号完成页紧凑版式 + 卡片元数�
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r947（2026-12-01 20:2x–20:4x）—— 用户报的四个 bug（出货 759，**真机未验**）
+
+四条先并行只读排查（三条在查看器/OCR 链、一条在整理范围），拿到行号级证据再动手。
+
+### 一、① 点图误弹「图里的文字」+ ③ 长按后第一次下滑划不动 —— 同一個根因
+
+**根因**：OCR 浮层是**按下 80ms** 就弹的，不是长按。`SwipeableImagePage` 里
+`LaunchedEffect(isPressing, isHdr, motionInfo)` 在 `delay(80)` 后直接 `onRequestOcr.invoke()`；
+而系统长按判定约 500ms ⇒ 任何稍慢的**轻点**都会命中（用户报的「有概率」来自三件事竞速：
+Room 里 OCR 文本异步回来才有回调、翻页把 `ocrText` 重置为 null、双击超时把 `onTap` 推迟 ~300ms）。
+
+③ 是同一处的副作用：浮层在**手势进行中**进树 ⇒ 这次手势的 hit path 在 DOWN 那一刻就定死了，
+新挂进来的 `OcrTextSheet` 根 `pointerInput` 与内容区 `verticalScroll` 都收不到 down，
+整段手势作废；外层的处置手势又已因 `showOcrSheet=true` 关掉 ⇒ 什么都不发生，「第一次划不动」。
+第二次是全新 DOWN、hit path 完整，所以正常。
+
+**修法**（都在 `SwipeableImagePage`）：
+- 长按 `onLongPress` 只**武装**标志（优先级仍是 实况 > HDR > 看文字），不弹层；
+- `onPress` 在 `tryAwaitRelease()` 之后才 `invoke()` ⇒ 浮层永远在手指全抬起后进树；
+- `onRequestOcr` 走 `rememberUpdatedState`（`pointerInput` 的 key 不含它，直接捕获会永远是首帧的 null）；
+- 每次按下先清 `wasLongPressing` —— 长按后 Compose 不再回调 `onTap`，旧写法会把这个标志留到下一次点击，
+  表现成「长按看完文字，第一次点图没反应」；
+- 浮层入场从默认 spring 改 **180ms tween**（落位由 300–500ms 缩到 180ms，抬手后紧接着下滑不会按空）。
+- 顺带 `showOcrSheet` 改成 `remember(currentImage?.key)` —— 原来切到另一张**有文字**的图时，
+  上一张打开的浮层会跟着带过去（r870 写的「切页自动收起」其实没做到）。
+
+### 二、② 搜索后点开图片，顶部白色「命中片段」卡遮挡照片
+
+**根因**：`PhotoSearchScreen` 在查看器之上无条件叠了一段 `Row`（r690 的命中片段条，`TopCenter` + 56dp，
+写了 `background(白 92%)`），没有展开状态、没有关闭入口；而查看器本身早就有长按 → `OcrTextSheet`
+看**同一份**文字。两套入口打架，白卡还盖住照片上部。
+
+**处理**：整块删掉，连同只为它服务的链路 —— `ocrTextByKey`（搜索时批量查全库 OCR 全文）、
+`PhotoSearchRanking.highlightFragment`、DAO 与仓库的 `textsFor`。要看「为什么命中」就长按。
+护栏 `SearchViewerOcrCardTest`：搜索页不许再出现 `highlightFragment` / `ocrTextByKey` / `Alignment.TopCenter`，
+且必须继续复用统一查看器。
+
+### 三、④ 整理范围-时间：筛选的时间/类型不联动年份条
+
+**根因**：年份条的数据源只有「已勾选图集」一维 —— `AlbumCleanupScopePage` 里
+`remember(selectedAlbumIds, albums, allImages)`；点筛选 chip 时这三个 key 都没变，
+而且 `MonthDrilldownPicker` 的签名里根本没有筛选这一维，结构上不可能响应。
+
+**修法**：
+- 新增纯函数 `CleanupScopeFilter.applyForPicker`：套「类型 + 绝对时间预设（今天/往年今日/随机一天）」，
+  **绝不套已选段（RANGE/periods）** —— 已选段是这一页的选择结果，参与过滤会让
+  「选完一个月，其它年/月整片消失，第二段永远加不上」；
+- 年份池改 `produceState` + `Dispatchers.Default`（三万条主线程筛会卡）；`nowMillis` 刻意不进 key
+  （它是带默认值的形参，每次重组都会重算，进 key 会无限重启后台筛选）；
+- 年份条改成 `MonthDrillYears.of(agg.keys, periods.map { it.year })` —— 类型切换把那一年筛空时，
+  已选段的选中标记不能凭空消失（与 `FilterDockSheet`「选中项必须保留」同一条规矩）。
+
+**已知副作用（可接受）**：选「今天/往年今日/随机一天」后，可选月份只剩那一天所在的月；
+一旦点选某个月，`time` 变 RANGE、池恢复全量（时间预设与已选段本来就互斥）。
+
+### 四、验证与产物
+
+- 新增 **14 条**测试：`CleanupScopeFilterTest` +5（类型 / 今天 / **RANGE 不套** / 零拷贝 / 实况无特征库为空）、
+  `MonthDrillYearsTest` 4、`ViewerOcrTriggerTest` 3（钉「按压计时器里不许出现 onRequestOcr」「onPress 先抬手后开」
+  「onLongPress 只武装不 invoke」）、`SearchViewerOcrCardTest` 2。
+- 门禁 **1719 / 0 / 8** + detekt **0** + lint **0 Error / 225 warning**。
+- 出货 `两清-r947-四个报障修复-0.62.71.apk`（134,735,788 B，md5 `ccce0141…`）。
+- ⚠️ **真机仍离线**（`adb devices` 空、mDNS 无广播），四条都**没上机**。拿到 S10e 后按这个顺序验：
+  ① 牌堆点开大图 → 轻点三下（应只切/退，不弹文字）；② 长按 → 抬手 → 文字浮层出现 → **第一次**下滑就能滚动；
+  ③ 搜索 → 点开命中图 → 顶部无白卡；④ 整理范围-时间 → 点「时间=今天」「类型=视频」→ 年份条应跟着变。
 
 ## r946（2026-12-01 12:0x–12:5x）—— 完成页三枚按钮：图标成列 + 三枚等高（出货 758，**真机未验**）
 

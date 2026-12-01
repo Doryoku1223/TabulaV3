@@ -130,6 +130,19 @@ internal object MonthDrillAgg {
     }
 }
 
+/**
+ * r947：年份条要画哪些年 = 「有照片的年份」∪「已选段所在年份」。
+ *
+ * 后半截是关键：用户先选了 2023-07，再把类型切成「视频」，2023 可能一个视频都没有 ⇒
+ * 聚合里没有这一年。若只画 `agg.keys`，这一行会消失，已选段就再也没有选中标记
+ * （与 `FilterDockSheet` 的「选中项必须保留」同一条规矩）。保留下来的空年显示「0 张」，
+ * 仍可从顶部 chips 的 ✕ 删掉。
+ */
+internal object MonthDrillYears {
+    fun of(aggYears: Collection<Int>, selectedYears: Collection<Int>): List<Int> =
+        (aggYears + selectedYears).distinct().sortedDescending()
+}
+
 // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报。
 // r549：两个根节点（已选摘要 Row + 日历 Column）。调用点都在 Column 里、实测垂直堆叠正确
 // （设置页标签区标题 1539–1592 / 描述 1603–1694 不重叠），为它重构 200 行日历收益低于风险，故抑制。
@@ -252,7 +265,8 @@ fun MonthDrilldownPicker(
     // 统一改为只渲染有照片的年份（空年点进去是空月历，没有引导价值）。
     // 展开态同步兜底：默认展开改为最新有照片的年份（原 currentYear 可能是空年）。
     PickerYearLayer(
-        years = agg.keys.sortedDescending(),
+        // r947：并上「已选段所在年份」—— 类型筛选把那一年筛空时，选中标记不能跟着消失。
+        years = MonthDrillYears.of(agg.keys, periods.map { it.year }),
         agg = agg,
         periods = periods,
         expandedYear = expandedYear,

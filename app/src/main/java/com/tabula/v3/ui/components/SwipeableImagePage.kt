@@ -145,6 +145,20 @@ internal fun SwipeableImagePage(
     var livePreparedDurationMs by remember { mutableIntStateOf(-1) }
     var isPressing by remember { mutableStateOf(false) }
     var wasLongPressing by remember { mutableStateOf(false) }
+    /**
+     * r947：长按只是「武装」，真正的弹层等抬手（见 `onPress`）。
+     *
+     * 原实现是按下 80ms 就在下面那个 `LaunchedEffect` 里直接 `onRequestOcr.invoke()`，
+     * 于是用户报的两个毛病：
+     *  ① 任何超过 80ms 的**轻点**都会把「图里的文字」弹出来（80ms 远低于系统长按阈值）；
+     *  ② 浮层是在**手势进行中**进树的 —— 这次手势的 hit path 里没有它，
+     *     它自己的 `pointerInput` 与 `verticalScroll` 都收不到 down，
+     *     表现就是「长按弹出文字后，第一次下滑划不动，第二次才行」。
+     */
+    var ocrArmedByLongPress by remember { mutableStateOf(false) }
+    // 手势块只创建一次（pointerInput 的 key 不含 onRequestOcr，它又每次重组都是新 lambda），
+    // 直接捕获会永远拿到首帧那个 null ⇒ 用 rememberUpdatedState 读实时值。
+    val currentOnRequestOcr = androidx.compose.runtime.rememberUpdatedState(onRequestOcr)
     val pressDelayMs = 80L
 
     // 高清图加载状态
@@ -184,12 +198,11 @@ internal fun SwipeableImagePage(
             } else if (isHdr) {
                 // 只有纯 HDR 图片（没有 Live Photo）才触发对比模式
                 isHdrComparePressed = true
-            } else if (onRequestOcr != null) {
-                // r873：长按既没有动态照片、也没有 HDR 可比 ⇒ 让位给「看文字」。
-                // 优先级是刻意的：动态照片/HDR 是这张图自身的呈现能力，OCR 只是附加信息，
-                // 抢了前两者的长按等于把主功能弄坏（用户 2026-11-26 提出的冲突点）。
-                onRequestOcr.invoke()
             }
+            // r947：OCR 不再在这里弹（原来按下 80ms 就 invoke）。两个原因：
+            //  · 80ms 不是长按，轻点也会误触；
+            //  · 浮层在手势进行中进树 ⇒ 收不到当次 down，第一次下滑划不动。
+            // 现在由 onLongPress 武装、onPress 在 tryAwaitRelease() 之后调用。
         }
     }
 
@@ -384,14 +397,27 @@ internal fun SwipeableImagePage(
                         onLongPress = {
                             wasLongPressing = true
                             isPressing = true
+                            // r947：优先级与 r873 一致 —— 实况 > HDR 对比 > 看文字；
+                            // 这里只「武装」，不弹层（弹层必须等手指全抬起，见 onPress）。
+                            ocrArmedByLongPress =
+                                motionInfo == null && !isHdr && currentOnRequestOcr.value != null
                         },
                         onPress = {
                             isPressing = true
+                            // r947：每次按下都清一次。长按之后 Compose 不会再回调 onTap，
+                            // 旧写法把这个标志留到下一次点击，于是「长按看完文字后第一次点图没反应」。
+                            // 放在按下时清，同一次手势内 HDR/实况/长按设置的 true 仍然有效。
+                            wasLongPressing = false
                             tryAwaitRelease()
                             if (isHdrComparePressed || isLivePressed) {
                                 wasLongPressing = true
                             }
+                            // r947：抬手之后才开浮层 —— 下一次手势是全新的 down，
+                            // hit path 完整，滚动/点「收起」都能正常拿到事件。
+                            val openOcr = ocrArmedByLongPress
+                            ocrArmedByLongPress = false
                             isPressing = false
+                            if (openOcr) currentOnRequestOcr.value?.invoke()
                         },
                         onDoubleTap = { tapOffset ->
                             // r756：这里必须读 Animatable 的**实时**值。这个 pointerInput 的 key 不含

@@ -96,6 +96,38 @@ object CleanupScopeFilter {
         }
     }
 
+    /**
+     * r947（用户报「整理范围-时间里点筛选的时间/类型，年份条不联动」）：
+     * 时间下钻（年横条 / 月柱 / 日热历）的**输入池**。
+     *
+     * 套「类型」与绝对时间预设（今天 / 往年今日 / 随机一天），让年份条跟着筛选走；
+     * 但**绝不套已选段（RANGE / periods）** —— 已选段是这一页的"选择结果"：
+     * 若参与过滤，用户选完一个月，其它年/月会整片消失，第二段永远加不上。
+     *
+     * 与 [apply] 的差别只有这一条；图集维度（bucketName）照旧保留（图集页另有自己的过滤，重复套是幂等的）。
+     */
+    fun applyForPicker(
+        images: List<ImageFile>,
+        scope: CleanupScope,
+        nowMillis: Long = System.currentTimeMillis(),
+        calendar: Calendar = Calendar.getInstance(),
+        features: MediaFeatureLookup = MediaFeatureLookup.NONE
+    ): List<ImageFile> {
+        // 默认范围零拷贝（三万条不复制），与 apply 的同款短路。
+        if (scope.isDefault) return images
+        val presetOnly = if (scope.time == TimePreset.RANGE) {
+            scope.copy(
+                time = TimePreset.ALL,
+                periods = emptyList(),
+                rangeStartMillis = 0L,
+                rangeEndMillis = 0L
+            )
+        } else {
+            scope
+        }
+        return apply(images, presetOnly, nowMillis, calendar, features)
+    }
+
     /** 只数数量，界面每选一次都要显示交集张数；不复用 apply 是为了少建中间 List。 */
     fun count(
         images: List<ImageFile>,

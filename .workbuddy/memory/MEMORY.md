@@ -61,6 +61,12 @@
 > 细则全在 `MEMORY-SUBSYSTEMS.md`：OCR 判据与索引池、`MAX(_id)` 回前台刷新、删死代码四条铁律、
 > `contentBandWidth` 与 Robolectric 量几何的做法 —— **动这四块前必读**。
 > 三条最硬的：① `/proc/pid/maps` 里 mlkit 计数不能判 OCR 没跑；② 删死代码禁用花括号脚本（会吞活函数），编译是唯一裁判；③ 护栏必须负向验证（改回旧写法要真红）。
+## 手势与「第一次没反应」（r947）
+- **弹层不许在「手势进行中」进树**：Compose 在 DOWN 那一刻就定好 hit path，中途挂进来的节点收不到 down ⇒ 它自己的 `pointerInput`/`verticalScroll` 整段失效（r947「长按出文字卡，第一次下滑划不动」就是这个）。凡是「按一下就弹」的 UI，一律改成**抬手后**再入场。
+- `pointerInput` 的 key 不含某个回调时，直接在块里捕获它会永远拿到**首帧**的值（常是 null）⇒ 用 `rememberUpdatedState` 读实时值。
+- 长按触发后 Compose **不再回调 `onTap`**，`wasLongPressing` 这类「消费一次」的标志要在**每次按下**清零，否则下一次点击被白白吞掉。
+- **别在查看器顶层加常显卡片**（r690 的搜索「命中片段」白卡，r947 已删）：那个位置留给照片，同一份 OCR 文字只保留长按浮层一个入口。
+
 ## 排查方法论
 - 「数据不更新」先 logcat 证明数据层；「点了没反应」先查 onClick 第二道判门再查 vm 静默 return。
 - 牌堆**方向语义**：向左滑 = 下一张；向右滑 = 上一张（第一张时 `hasPrev=false` 静默回弹，`dragEnd shuffle` 日志 `locked=HORIZONTAL dx=+N` 而 idx 不变）。用 `input swipe` 批量验手势前先确认方向，否则会把「设计如此」记成「漏飞」。
