@@ -70,3 +70,49 @@
 - NAS 牌堆与手机牌堆同源四条：卡片外观/`SwipeableViewerOverlay`（含 EXIF）/手势（含 `BackHandler`）/元数据「日期·地点」（`NasDeckPlace.kt` 拉头 256KB→`ExifGps`，只开关打开时跑，视频不给）。
 - 操作类按钮：界面 `onClick` 禁写 vm 已判的条件（`canCleanUp`/`canIsolateHere`）——拒绝回执发不出去；闸门只在 VM，每条分支给 `NasActionOutcome`，失败绝不提前摘项。清单页查看器按 `shown` 顺序构造（四页用 `viewingOrder`）。
 - 缓存态（`proposed==null` 是常态）不可隔离：`CacheOnlyNotice` 写原因+一键重扫；点隔离=记意图+立即补扫，`AutoIsolateResume.plan` 分续做/跳过，先落 Failed 再起扫描。
+
+## 响应式 / 页面几何（r783–r800；r946 从 MEMORY.md 迁入，内容未改）
+- 唯一来源 `LqResponsive.kt`，三档 COMPACT(<400)/REGULAR(400–599)/EXPANDED(≥600)：contentHorizontal 16/20/24、actionSize 40/44/44、actionGap 6/8/10、topBarSideGutter 40/52/52、rowValueMax 128/200/240、dialogWidth 280/320/360、**dialogCardMaxWidth 宽屏=360 其余 `Dp.Infinity`**；contentMaxWidth 仅 EXPANDED=640。
+- 宽屏补白**加在左右 padding 上**（天然对称，别套限宽 Box）：`wideSideGutter()=(屏宽−640)/2` 给文案页/卡片列表页/**整页式弹窗**；`deckSideGutter()=(屏宽−520)/2` 给牌堆顶栏（跟 `deckCardMaxWidth()` 走，**不用 640**）。
+- `widthIn(max).fillMaxWidth()` 顺序不能反（反了宽度被父约束钉死）；`Modifier.lqContentWidth()` 必须是**顶层扩展**。
+- 网格靠列数令牌铺满不算漏页：`photoGridColumns(user)` 宽屏只 +1 列、上限 8。
+- ⚠️ `albumGridColumns()` **没有活的消费方**（唯一调用点在零引用死件 `DraggableAlbumsGrid.kt`）。真渲染图集的是 `CategorizedAlbumsView.kt` 的 `DraggableAlbumsGridInternal`，**固定 3 列**，窄屏宽屏都是 3 —— r784 的「窄屏 2/宽屏 3」视觉上从未生效（720dp 瓦片 226dp 已目视合理）。改列数或删死件**都要拍板**。
+- **护栏要钉"容器/函数体"，不是"文件里出现过字符串"**：r796 的文件级 `contains("wideSideGutter")` 让
+  `NasSyncScreen.kt` 里的整页式弹窗被顺带算成已覆盖；r799 钉了零引用死件。现在有
+  `LqResponsiveTest.every screen file is classified`（枚举 `*Screen.kt`）+ `WideDialogGutterTest`（按函数体切片 +
+  要求符号在仓库出现 ≥2 次）。**r852 又暴露一层**：设置页四个二级页挤在同一文件里蹭主页那一处过关，
+  720dp 上其实一直只有 20dp 死边距 ⇒ 拆文件时必须为每个新 `*Screen.kt` 重新判分类语义（不是照抄原文件那一类）。
+- **拆 `*Screen.kt` 的两条固定工序**（r851/r852 连栽两次）：① 先建「区段内声明 × 区段外调用点」依赖表，
+  `private` 是文件级作用域、跨页共用件必须放宽 `internal` 并放进共享件文件；② detekt baseline 按「文件$函数」冻结，
+  搬移即失效 ⇒ 就地补 `@Suppress("ModifierMissing","ComposeModifierMissing")`，只删失效条目、不重建 baseline。
+- 已完成别重查：网格页 notice 条与铺满宫格同宽（别按 640 收窄）；全源码无 ≥300dp 写死宽度；`MonthDrilldownPicker` 靠 `AlbumCleanupScopePage` 外层 padding 继承补白。
+- 备用机 S10e 密度被覆盖成 540（物理 480）⇒ 1080/3.375=**320dp**，`<400` 覆盖 320/360/375/393。测完 `wm density 540`（`reset` 掉 480）。
+- 首启「使用前须知」的放行判据不许只看 `scrollState.maxValue > 0`（宽屏一屏装得下时恒 0 ⇒ 按钮永久灰着，
+  r800 已修成 `noticeFitsOnOneScreen`，护栏 `DisclaimerFitsOnOneScreenTest`）。
+
+## 索引与「没生效」类排查（r924）
+- **OCR/场景索引的池子不会自动跟着相册变**：`allImages` 只在「权限变化 / 显式刷新 / resume 且为空」重载。`LocalIndexRunner` 现已自带 `refreshPoolIfDirty`（观察者置脏 → 每轮开跑前 `getAllImages()` 换池），**但它不解决图库列表本身**（见 TODO P1-9）。
+- **`/proc/<pid>/maps | grep -c mlkit` 不能判「OCR 没跑」**：`OcrIndexer` 在 `finally` 里 `recognizer.close()`，跑完就卸载。可靠判据：native `Loading mlkit-google-ocr-models` 日志 / `LqIndex` 池刷新日志 / 重启后搜索命中。另外 `pending.isEmpty()` 时它在 `getClient(...)` **之前**就 return，所以「maps=0」往往只是没活干。
+- **新增中文字面量（连 `Log.w` 也算）会撞 `I18nBaselineTest`**：开发者日志用 ASCII；确需中文就显式写进 `docs/i18n-locked.txt`。日志要用 `Log.w`（release 只剥 v/d/i）。
+
+## 图库刷新时机（r925）
+- **`allImages` 不会自己跟着相册变**：只在「权限变化 / 显式刷新 / ON_RESUME 且为空」重载。现在 `MainActivity` 在非首次 ON_RESUME、池子非空时也会用 `MediaLibraryRefresh.read`（`MAX(_id)` LIMIT 1，毫秒级）对比 `lastMediaStamp`，变了才 `resumeReloadTick++`；加载前读代数、成功后落账（幂等）。**只在新增时触发**，系统相册里删除不改变 `MAX(_id)`。
+- 刻意**不**注册 ContentObserver 做前台实时刷新：本 App 自己的导入/复制也会触发，会把用户整理到一半的牌堆重排。
+- 图库**瓦片计数**（`AlbumManager.imageCount`）与相册页实物数可能不一致（r925 实测 Camera 瓦片 10 vs 相册 8 照片+3 视频=11，下拉刷新仍 10），是另一条计数路径，别误判成列表没刷新。
+
+## 删死代码（r945 补充）
+- **二次复核「疑似在用」时，`git log -S` 会漏「删调用 + 加同名注释」的提交**（净计数不变）⇒ 必须看 diff 或直接读注释语义。r945 的 `probeRecentPhotos` 就是这样被误判成「注释声称在用」。
+- KDoc 声称「界面在用」不等于在用：`isCacheStale` 的注释从 r70 起就是过期的，真实刷新链是另一条（间隔节流）。
+- 删完调用点后若该文件有中文字面量，i18n 基线会变松（`CardPlaceResolver` 34→29），要 `--write --file` 收紧。
+
+## 删死代码（r944）
+- **按「符号名 + 花括号配平」写脚本批量删，一定会吞相邻活函数**（r944 在 AlbumCleanupEngine / RoomMediaFeatureStore 各撞一次）。做法：删完立刻 `compileDebugKotlin`，报未解析引用就整文件 `git checkout --` 回滚，别手工补。
+- 删完必查副产品：空 `companion object`（detekt `EmptyClassBlock`）、只被删函数调用的私有函数（`UnusedPrivateMember`）、孤儿 data class。
+- 删除会让 i18n 基线「变松」（字符数下降），`I18nBaselineTest` 要求精确相等 ⇒ `python tools/lq_i18n_baseline.py --write --file <路径>` 收紧（会重写整份文件，但只有那行变）。
+- **Room `@TypeConverter` 是编译期契约，零引用也不能删**（r922 死代码文档在这里误判过两个）。
+
+## 完成页按钮与「几何类」验收（r946）
+- **`LqButton` 的 `contentBandWidth`**：传了 = 「图标+8dp+文字」放进固定宽内容带并左对齐（多枚共用同一值 ⇒ 图标与文字起点成列）；不传 = 原「wrap + 居中」，其余调用点像素不变。完成页带宽由 `rememberCompletionButtonBand` 按最长标签算出（28dp 图标槽 + 文字，按页宽−页内边距−构件 40dp 封顶），三枚共同 `heightIn(min = 带内 2 行最大实测高度)`。文字样式唯一来源 `lqButtonTextStyle()`，量宽必须再过 `LocalTextStyle.current.merge(...)`（Text 内部就这么合并）。
+- **Robolectric 能量几何**：`createComposeRule` + `@GraphicsMode(NATIVE)` + `Box(Modifier.requiredSize(w.dp,h.dp))`（窗口宽度会被 qualifiers 决定，用 requiredSize 才可控）+ 覆盖 `LocalDensity(Density(density, fontScale))` 模拟字号；`mainClock.autoAdvance=false` 后 `advanceTimeBy` + 若干 `advanceTimeByFrame`。`boundsInRoot` 在合并语义树里给的是**按钮**（MergeDescendants），文字要用 `useUnmergedTree = true`。
+- **无限动画会让 `waitForIdle` 与 `captureToImage()` 超时**（呼吸动画/礼花）。要截图就 `createAndroidComposeRule` + `activity.window.decorView.draw(Canvas(bmp))`，绕开 Compose 的 idle 等待。
+- **护栏要负向验证**：把修复临时改回旧写法，确认用例真的红（r946 得到 `expected:<505.0> but was:<520.0>`），再改回来 —— 否则不知道测的是不是空转。
