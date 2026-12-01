@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
@@ -73,5 +74,52 @@ class OcrSheetGestureTest {
         compose.waitForIdle()
 
         assertTrue("到顶下滑 96dp 应当收起浮层", dismissed)
+    }
+
+    @Test
+    fun `在标题行上滑也能滚动，不再有拖不动的死区`() {
+        // 用户报「第一次下滑划不动」三次；卡片顶部（标题行 + 12/16dp 内边距）约 60dp，
+        // 以前那里既不能滚也不能点 ⇒ 手指落在上面整块没反应。现在整张卡片都能拖。
+        val scroll = ScrollState(0)
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.fillMaxSize()) {
+                    OcrTextSheet(text = longText, onDismiss = {}, scrollState = scroll)
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Text in image").performTouchInput {
+            down(center)
+            moveBy(Offset(0f, -300f))
+            up()
+        }
+        compose.waitForIdle()
+
+        assertTrue("标题行上滑也应滚动正文（实测 ${scroll.value}）", scroll.value > 0)
+    }
+
+    @Test
+    fun `在标题行往下拖就收起`() {
+        val scroll = ScrollState(0)
+        var dismissed = false
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.fillMaxSize()) {
+                    OcrTextSheet(text = longText, onDismiss = { dismissed = true }, scrollState = scroll)
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Text in image").performTouchInput {
+            down(center)
+            moveBy(Offset(0f, 200f))
+            up()
+        }
+        compose.waitForIdle()
+
+        assertTrue("在顶部下拖 200px（≈76dp）应超过 32dp 门槛并收起", dismissed)
     }
 }

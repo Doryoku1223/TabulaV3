@@ -81,7 +81,9 @@ internal fun OcrTextSheet(
             // r948：到顶后继续往下拖 96dp = 收起（与详情抽屉同一条下滑关闭语义）。
             // 走 **Initial pass 且不消费**：只观察、不抢，正文滚动照旧（Main pass 更深节点先跑）。
             .pointerInput(Unit) {
-                val closeThreshold = 96.dp.toPx()
+                // r950：96dp 太钝 —— 用户往下拖一小段什么都不会发生（卡片已到顶，滚不动），
+                // 体感就是"划不动"。降到 32dp：任何有意的下拖都立刻收起。
+                val closeThreshold = 32.dp.toPx()
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     var pulled = 0f
@@ -101,7 +103,17 @@ internal fun OcrTextSheet(
                     awaitFirstDown(requireUnconsumed = false)
                     do {
                         val event = awaitPointerEvent()
-                        event.changes.forEach { it.consume() }
+                        event.changes.forEach { change ->
+                            // r950：**整张卡片**都能拖 —— 正文之外还有标题行 + 12/16dp 内边距，
+                            // 那一段（≈60dp）以前既不能滚也不能点，手指落在上面就是"划不动"。
+                            // 正文的 `verticalScroll` 是更深节点、同一轮 Main pass 先跑并消费，
+                            // 所以这里只在「没人消费」时补位移，不会翻倍。
+                            if (!change.isConsumed) {
+                                val dy = change.positionChange().y
+                                if (dy != 0f) scrollState.dispatchRawDelta(-dy)
+                            }
+                            change.consume()
+                        }
                     } while (event.changes.any { it.pressed })
                 }
             }

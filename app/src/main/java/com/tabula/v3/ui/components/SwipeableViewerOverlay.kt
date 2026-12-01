@@ -739,7 +739,7 @@ fun SwipeableViewerOverlay(
         // 卡片本身不在这层覆盖范围内（它声明在后面、画在上层），因此正文仍由自己滚动。
         if (showOcrSheet && !ocrText.isNullOrBlank()) {
             val ocrScope = rememberCoroutineScope()
-            val closeThreshold = with(density) { 96.dp.toPx() }
+            val closeThreshold = with(density) { 32.dp.toPx() }
             var pulledDown by remember { mutableFloatStateOf(0f) }
             Box(
                 modifier = Modifier
