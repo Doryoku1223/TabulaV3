@@ -25,6 +25,12 @@
 
 </div>
 
+## 推荐分支
+
+推荐试用 [ertutio/TabulaV3](https://github.com/ertutio/TabulaV3)。扫描还在进行时，你就可以开始整理已扫描的照片；批量操作也可以撤销。
+
+感谢 [ertutio](https://github.com/ertutio) 持续维护这个分支，并保留原项目 Doryoku1223/TabulaV3 的署名。
+
 ---
 
 ## 软件简介 (Introduction)
