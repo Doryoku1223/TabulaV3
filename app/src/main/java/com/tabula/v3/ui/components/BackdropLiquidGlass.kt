@@ -94,29 +94,3 @@ data class BackdropLiquidGlassConfig(
 fun isBackdropLiquidGlassSupported(): Boolean {
     return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 }
-
-/**
- * 液态玻璃容器
- * 
- * 使用物理液态玻璃 (PhysicalLiquidGlass) 实现真实的光学效果
- */
-@Composable
-fun BackdropLiquidGlassBox(
-    modifier: Modifier = Modifier,
-    shape: Shape? = null,
-    config: BackdropLiquidGlassConfig = BackdropLiquidGlassConfig.Default,
-    contentAlignment: Alignment = Alignment.Center,
-    content: @Composable BoxScope.() -> Unit
-) {
-    val actualShape = shape ?: RoundedCornerShape(config.cornerRadius)
-    val physicalConfig = config.toPhysicalConfig()
-    
-    PhysicalLiquidGlassBox(
-        modifier = modifier,
-        shape = actualShape,
-        config = physicalConfig,
-        enabled = isBackdropLiquidGlassSupported(),
-        contentAlignment = contentAlignment,
-        content = content
-    )
-}

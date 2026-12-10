@@ -214,11 +214,15 @@ fun AdaptiveGlass(
     val isLiquidGlassEnabled = LocalLiquidGlassEnabled.current
     
     if (isLiquidGlassEnabled) {
-        // 使用 Backdrop 库的液态玻璃效果
-        BackdropLiquidGlassBox(
+        // r954：原来这中间还有一层 `BackdropLiquidGlassBox`（只做 shape 兜底 + toPhysicalConfig 转发）。
+        // 它没有独立语义、也不是独立实现，压掉一层直接调物理玻璃核心，少一次函数跳转与一处参数复制。
+        // 行为逐字等价：`shape` 形参本身非空（默认值就是 16dp 圆角），旧包装里
+        // 「shape 为空则取 config 圆角」那一半永远走不到，所以直接传 shape。
+        PhysicalLiquidGlassBox(
             modifier = modifier,
             shape = shape,
-            config = backdropConfig,
+            config = backdropConfig.toPhysicalConfig(),
+            enabled = isBackdropLiquidGlassSupported(),
             contentAlignment = contentAlignment,
             content = content
         )

@@ -1,13 +1,13 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r953 交接快照 · 2026-12-10 21:3x · **UI 架构契约层**）
+## 🚨 换手第一屏（r954 交接快照 · 2026-12-10 22:0x · **玻璃已收口**）
 
 > **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近记账（r912–r922）在 `## r896` 之前；
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准。**代码基线 = r953**（UI 架构契约层：`LqDesignSpec` + 护栏 + 109 处收口），版本 **764 / 0.62.76-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **HEAD** 以 `git log -1` 为准。**代码基线 = r954**（玻璃去死链 + 压掉一层包装），版本 **765 / 0.62.77-liangqing**（`app/build.gradle.kts:34`），**未 push**。
 - 📱 **当前验机设备（2026-12-10 21:4x 起）**：**小米 14（`23127PN0CC` / houji）**，无线调试
   `adb-e152f205-LjxeRr._adb-tls-connect._tcp`（IP 会变，用 `adb mdns services` 现取）。
   Android **17**、1200×2670 / density 480（**400dp 宽**）、已解锁。**不再用 S10e 的假设**（那台 12 月起一直离线）。
@@ -15,10 +15,14 @@
 - 🔴 **装机现状（2026-12-02 06:4x 更正）**：r946–r948 三版我方都没能自动装机（S10e 一直离线），但**用户会手动装**——
   760 是他手动装的；760 上仍复现「第一次划不动」⇒ **r949 里「测的是旧包」的判断已被否定**，真因见 `## r950`。
   以后出货仍走 `python tools/lq_install.py`（装完回读版本）；但"用户没测新包"这条假设**不要再拿来当结论**。
-- **出货包**：`两清-r953-UI架构契约层-0.62.76.apk`（134,784,940 B，md5 `efa19e9fef03809ad8ec76514d67d31f`，debug，**等用户安装**）。
+- **出货包**：`两清-r954-玻璃去死链与压层-0.62.77.apk`（134,735,788 B，md5 `9d9f04214b885a2c019493129e542281`，debug，**已装小米 14 并像素验证**）。
   dex 19 个、最高 208 `NasDeckScreenKt`、`PASS (<255)`。
-- **GATE** = `testDebugUnitTest` **1729 / 0 失败 / 8 skipped**（r953；+2 条视觉基线护栏） + detekt **0** + lint **0 Error / 225 warning**。
+- **GATE** = `testDebugUnitTest` **1729 / 0 失败 / 8 skipped**（r954）+ detekt **0** + lint **0 Error / 225 warning**。
   ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
+- 🧊 **r954 玻璃收口（本轮）**：实际是「1 核心 + 4 包装 + 1 死链」，不是 6 套实现。
+  删死链 **−664 行**（`LiquidGlass` 6 个组件 + `LiquidGlassV2.kt` 整文件）、压掉 `BackdropLiquidGlassBox` 一层；
+  6 文件 → **5**、视觉字面量 352 → **334**、包 −49 KB。
+  **像素验证零观感**：顶栏 4 玻璃按钮 / 底部 ModeToggle（`AdaptiveGlass`）/ 计数行，与改动前 **0 像素**。
 - 🏗 **r953 UI 架构契约层（本轮）**：新增 `ui/theme/LqDesignSpec.kt` —— 20 个语义角色 + 5 个圆角档
   + 8 个字号的**可注入 spec**，`TabulaTheme(designVariant=…)` 是唯一开关；
   `LqColor` / `LqRadius` / `LqFont` 降级为转发门面（全仓引用自动跟随）。
@@ -241,6 +245,68 @@ r941 完成页常显胶囊；r942 大字号完成页紧凑版式 + 卡片元数�
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r954（2026-12-10 21:5x–22:0x）—— 玻璃「6 套」收口：去死链 + 压掉一层包装（出货 765）
+
+### 一、先纠正一个说法
+
+上一轮我写「6 套玻璃并存」，**不准确**。查完调用链，真实结构是：
+
+```
+页面 5 处 ──→ AdaptiveGlass ──→ BackdropLiquidGlassBox ──→ PhysicalLiquidGlassBox   ← 唯一渲染核心（1455 行）
+TopBar ────────────────────────────────────────────────→ PhysicalLiquidGlassBox
+GlassBottomSheet（2 处）────────────────────────────────→ PhysicalLiquidGlassBox
+QuickActionButton ──→ FrostedGlass（磨砂，材质不同）
+死链：LiquidGlassCard / Bar / Settings / Sheet / AdaptiveGlassBox ──→ LiquidGlassBox ──→ LiquidGlassBoxV2
+```
+
+**6 个文件是真的，实现只有一套。** 所以合并的收益不是"统一 6 个实现"，而是"删掉死代码 + 少一层转参数的包装"。
+
+### 二、删死链（−664 行）
+
+`LiquidGlass.kt` 416 → **168 行**：删 `LiquidGlassConfig` / `LiquidGlassBox` / `LiquidGlassCard` /
+`LiquidGlassBar` / `LiquidGlassSettings` / `LiquidGlassSheet` / `AdaptiveGlassBox` / `LiquidGlassColors`
+（全部零调用；`AdaptiveGlassBox` 唯一用处是调已经死掉的 `LiquidGlassBox`）。
+`LiquidGlassV2.kt` 整个删除（416 行，`LiquidGlassBoxV2` 只被死掉的 `LiquidGlassBox` 用）。
+
+**保留**：三个 `CompositionLocal`、`lqCardColor` / `lqSheetColor` / `sheetSurfaceColor`、
+`lqScreenBackground`（16 处）/ `liquidGlassBackdrop`（5 处）/ `settingsScreenBackground`（5 处）。
+
+### 三、压掉一层包装
+
+`AdaptiveGlass` 原本 `→ BackdropLiquidGlassBox → PhysicalLiquidGlassBox`。
+把 `toPhysicalConfig()` 内联、`shape` 直接透传，删掉 `BackdropLiquidGlassBox`。
+
+- **行为逐字等价**：`AdaptiveGlass` 的 `shape` 形参非空（默认 16dp 圆角），旧包装里「空则取 config 圆角」那一半永远走不到；
+- **`BackdropLiquidGlassConfig` 保留**：3 个页面（`AlbumDialogs` / `AlbumDropTarget` / `FilterDockSheet`）
+  仍拿它当参数类型，`toPhysicalConfig()` 也就留在它身上；
+- `isBackdropLiquidGlassSupported()` 保留（`AdaptiveGlass` 用它设 `enabled`）。
+
+### 四、验证：像素级零观感
+
+小米 14 上先截 764、再装 765 截同样页面，`ImageChops.difference`：
+
+| 区域 | 差异 |
+|---|---|
+| 顶栏 4 个玻璃按钮（`TopBar` → 物理玻璃） | **0 像素** |
+| 底部 ModeToggle（`AdaptiveGlass` 的真实消费者） | **0 像素** |
+| 计数文字行 | **0 像素** |
+
+（顶栏标题与卡片区有差异，原因是两次截图之间牌堆换了照片：11-05 → 12-06，月份标题从 `2026 Nov` 变 `2026 Dec`；
+与玻璃无关，已用上面三个"内容无关区域"排除。）
+
+其它：门禁 **1729 / 0 / 8** + detekt **0** + lint **0 Error / 225 warning**；
+视觉字面量基线 352 → **334**（删文件 + 收紧）；APK 134,784,940 → **134,735,788 B**（−49 KB）；dex 最高仍 208。
+
+### 五、没合并的：`FrostedGlass`
+
+它是**磨砂**（`renderEffect` 模糊 + 噪点）不是折射，`QuickActionButton` 在用且是 `AdaptiveGlass` 关闭玻璃开关时的回退路径。
+合并会改观感，**不属于"去重"范畴**。
+
+### 六、踩到的坑（护栏自己抓出来的）
+
+`VisualLiteralBaselineTest` 因为我**在注释里复述了 `RoundedCornerShape(16.dp)`** 而报红（基线 1 → 当前 2）。
+这正是项目记忆里的老坑：「源码锚点/护栏用字面量匹配时，注释里别复述那个字面量」。改成"16dp 圆角"的描述后转绿。
 
 ## r953（2026-12-10 21:2x–21:3x）—— UI 架构契约层：换界面不再改页面（出货 764）
 

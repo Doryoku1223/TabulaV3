@@ -152,6 +152,19 @@ fun specFor(variant: LqDesignVariant, dark: Boolean) = when (variant) {
 
 1. **`designVariant` 没有持久化**：`TabulaTheme` 已支持参数，但设置页还没有「外观风格」入口
    （现在只有一套风格，放个只有一项的选择器没意义）。加第二套风格时一起做 —— 链路本身已通、可测。
-2. **6 套玻璃没合并**：`LiquidGlass` / `LiquidGlassV2` / `PhysicalLiquidGlass` / `BackdropLiquidGlass` /
-   `Glassmorphism` / `GlassBottomSheet` 仍并存。合并要逐档真机比对（玻璃是观感核心，2026-12-10
-   已被否过一次），**不建议在没有设备的时候动**。`LqMaterial` 已把参数位备好，届时接上即可。
+2. **玻璃已收口（r954）**：原来是「1 套渲染核心 + 4 层包装 + 1 条死链」，现在：
+
+   ```
+   AdaptiveGlass ──┐
+   TopBar ─────────┼──→ PhysicalLiquidGlassBox（唯一渲染核心）
+   GlassBottomSheet┘
+   FrostedGlass（磨砂，独立材质，QuickActionButton 用）
+   ```
+
+   - 删掉死链：`LiquidGlassConfig` / `LiquidGlassBox` / `Card` / `Bar` / `Settings` / `Sheet` /
+     `AdaptiveGlassBox` / `LiquidGlassColors`（−248 行）+ 整个 `LiquidGlassV2.kt`（−416 行）
+   - 压掉一层：`AdaptiveGlass` 直接调 `PhysicalLiquidGlassBox`，删 `BackdropLiquidGlassBox`
+     （`toPhysicalConfig()` 内联；`BackdropLiquidGlassConfig` **保留**，3 个页面还在拿它当参数类型）
+   - **像素验证**：顶栏 4 个玻璃按钮、底部 ModeToggle（`AdaptiveGlass`）、计数行 —— 与改动前 **0 像素差异**
+
+   `FrostedGlass` 没合并：它是**磨砂**不是折射，换掉会改观感（`QuickActionButton` 在用）。

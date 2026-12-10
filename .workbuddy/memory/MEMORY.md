@@ -53,6 +53,7 @@
 - **被 lint baseline 压住的问题不会因代码变好而消失，挪行号就翻出来报错**。撞上按规则真修（如 `ComposableParamOrder` 把无默认值参数排前面），**不重建 baseline 吸收**。
 - detekt：@Composable 不许转发 VM（传 `urlFor`/`authHeader`）；回调进 `LaunchedEffect` 前 `rememberUpdatedState`。
 ## UI 架构（r953 起，改界面必读）
+- **玻璃只有一套渲染核心**：`PhysicalLiquidGlassBox`。入口是 `AdaptiveGlass`（折射）/ `FrostedGlass`（磨砂回退）/ `GlassBottomSheet`。r954 删掉了死链（`LiquidGlass*` 组件、`LiquidGlassV2.kt`）并压掉 `BackdropLiquidGlassBox` 一层；`BackdropLiquidGlassConfig` 仍被 3 个页面当参数类型用，别删。
 - **唯一入口**：`docs/ARCHITECTURE-UI.md`。换界面 = 换 `LqDesignSpec`（`ui/theme/LqDesignSpec.kt`），`TabulaTheme(designVariant=…)` 是开关；**页面一行不改**。`LqColor/LqRadius/LqFont` 是转发门面，新代码直接用 `LqTheme.color/shape/type`。
 - **护栏**：`VisualLiteralBaselineTest` —— 页面里新增 `Color(0x…)` / `RoundedCornerShape(数字.dp)` 立刻红。清完存量跑 `python tools/lq_visual_baseline.py --write` 收紧，**不许手改基线**。
 - **不该 token 化的**：`Color.Black/White.copy(alpha=…)` 这类效果叠加（阴影、照片压暗、渐变遮罩）——它们表达「在基色上叠一层」，token 化会把设计细节抹平。判断口诀：问「这个值在别处是不是同一个角色」。
