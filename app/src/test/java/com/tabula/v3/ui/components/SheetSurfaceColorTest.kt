@@ -4,7 +4,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import com.tabula.v3.ui.theme.LqColor
-import com.tabula.v3.ui.theme.NativeDesign
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -54,7 +53,7 @@ class SheetSurfaceColorTest {
 
     @Test
     fun darkSheetWithGlassOffFallsBackToCardColor() {
-        assertEquals(NativeDesign.glassOpaque(true), sheetSurfaceColor(isDark = true, glassEnabled = false))
+        assertEquals(Color(0xFF1C1C1E), sheetSurfaceColor(isDark = true, glassEnabled = false))
     }
 
     @Test

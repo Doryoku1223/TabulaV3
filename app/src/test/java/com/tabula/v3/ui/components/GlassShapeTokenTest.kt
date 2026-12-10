@@ -24,7 +24,7 @@ class GlassShapeTokenTest {
         val token = source("com/tabula/v3/ui/components/GlassShape.kt")
         assertTrue("Pill 必须是 CircleShape（半径由 min 边钳死）", token.contains("val Pill: Shape = CircleShape"))
         assertTrue("不许用 RoundedCornerShape(100) 这种哨兵写法", !token.contains("RoundedCornerShape(100"))
-        assertTrue("顶栏动作按钮 r951 起是圆形（Native）", token.contains("val IconButton: Shape = CircleShape"))
+        assertTrue("顶栏 12dp 独立档要留名", token.contains("val IconButton: Shape = RoundedCornerShape(12.dp)"))
         assertTrue("全宽贴边要留名", token.contains("val FullBleed: Shape = RectangleShape"))
     }
 

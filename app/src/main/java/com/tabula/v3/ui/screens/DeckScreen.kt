@@ -1,7 +1,6 @@
 package com.tabula.v3.ui.screens
 
 import com.tabula.v3.ui.theme.LqColor
-import com.tabula.v3.ui.theme.nativeAtmosphere
 import com.tabula.v3.ui.components.imageOrNull
 import com.tabula.v3.ui.components.asViewerItem
 import androidx.compose.material.icons.outlined.CloudQueue
@@ -1198,7 +1197,8 @@ private fun DeckScreenContent(p: DeckScreenParams) {
     var hasEverEnteredAlbumMode by remember { mutableStateOf(p.isAlbumMode) }
     if (p.isAlbumMode) hasEverEnteredAlbumMode = true
     
-    // r952：牌堆页不再按玻璃开关切底（改回纯画布），这个标志只留给上面两枚记录层用。
+    // 液态玻璃开启时让出整屏渐变给玻璃组件折射；其余主题维持原底色。
+    val liquidGlassOn = com.tabula.v3.ui.components.LocalLiquidGlassEnabled.current
     // r449：底部胶囊的真 backdrop —— 卡片区 / 图集区各录一张，胶囊按当前模式取。
     // 直接挂在**已有的**容器上（不新增包裹层）：DeckScreen 的寄存器一直贴着 ART 的 255 上限，
     // 多包一层就会 VerifyError（详见 docs/GLASS-VERIFY-2026-11-12.md §7）。
@@ -1207,9 +1207,7 @@ private fun DeckScreenContent(p: DeckScreenParams) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            // r952（用户拍板）：牌堆页**不套氛围光** —— 右上那颗暖光圆点压在照片卡旁边像"太阳"，
-            // 与卡片内容抢视线。牌堆是照片优先的页面，只保留暖白画布这一层。
-            .background(backgroundColor)
+            .background(if (liquidGlassOn) Color.Transparent else backgroundColor)
     ) {
         // 卡片上滑与查看器里上滑都走这里：提交待确认的删除、记撤销、移除、判断批次完成。
         fun removeFromViewer(image: ImageFile) {

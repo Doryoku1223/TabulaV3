@@ -20,8 +20,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.tabula.v3.ui.theme.NativeDesign
-import com.tabula.v3.ui.theme.nativeAtmosphere
 
 /**
  * CompositionLocal 用于判断是否启用液态玻璃主题
@@ -323,7 +321,7 @@ fun lqSheetColor(isDark: Boolean): Color =
  */
 fun sheetSurfaceColor(isDark: Boolean, glassEnabled: Boolean): Color = when {
     !glassEnabled -> com.tabula.v3.ui.theme.LqColor.card(isDark)
-    isDark -> Color(0xFF2C2C30).copy(alpha = 0.90f)
+    isDark -> Color(0xFF1C1C1E).copy(alpha = 0.90f)
     else -> Color.White.copy(alpha = 0.84f)
 }
 
@@ -333,12 +331,9 @@ fun sheetSurfaceColor(isDark: Boolean, glassEnabled: Boolean): Color = when {
  * 全屏页面统一走这里，避免「有的页有渐变、有的页还是白底」的半成品观感。
  */
 @Composable
-@Suppress("UNUSED_PARAMETER", "UnusedParameter")
 fun lqScreenBackground(isDark: Boolean, fallback: Color): Modifier =
-    // r951（Native）：每一屏都必须有氛围 —— 画布 + 顶部冷雾 + 一处暖光。
-    // `fallback` 保留只为签名兼容（老调用点传的是 LqColor.background），实际不再使用：
-    // 平底色是这套风格最典型的丢失方式（DESIGN.md §4「Atmosphere Backdrop」）。
-    Modifier.nativeAtmosphere(isDark, NativeDesign.Atmosphere.Quiet)
+    if (LocalLiquidGlassEnabled.current) Modifier.liquidGlassBackdrop(isDark)
+    else Modifier.background(fallback)
 
 /**
  * 设置页族专用底色（r433）：纯色底始终铺着，玻璃渐变按 alpha 淡入/淡出。
@@ -350,7 +345,6 @@ fun lqScreenBackground(isDark: Boolean, fallback: Color): Modifier =
  * 布局零变化：仍是同一个背景层，只是绘制方式从「二选一」改成「叠一层」。
  */
 @Composable
-@Suppress("UNUSED_PARAMETER", "UnusedParameter")
 fun Modifier.settingsScreenBackground(isDark: Boolean, fallback: Color): Modifier {
     val glass = LocalLiquidGlassEnabled.current
     val alpha by animateFloatAsState(
@@ -359,8 +353,8 @@ fun Modifier.settingsScreenBackground(isDark: Boolean, fallback: Color): Modifie
         label = "settingsScreenBg"
     )
     return this
-        .background(NativeDesign.canvas(isDark))
-        .nativeAtmosphere(isDark, NativeDesign.Atmosphere.Quiet, alpha)
+        .background(fallback)
+        .liquidGlassBackdrop(isDark, alpha)
 }
 
 /**
@@ -369,7 +363,54 @@ fun Modifier.settingsScreenBackground(isDark: Boolean, fallback: Color): Modifie
  * 纯 Compose 绘制，不依赖 RenderEffect / AGSL，所有设备都不会黑屏。
  * 玻璃面板靠这层渐变提供可读的明暗差；普通主题不要用。
  */
-fun Modifier.liquidGlassBackdrop(isDark: Boolean, alpha: Float = 1f): Modifier =
-    // r951（Native）：原来的蓝紫/无彩明度流动底退役，统一改画 Native 氛围（画布 + 冷雾 + 暖光）。
-    // alpha 保留给设置页的「开关淡入」用。
-    this.nativeAtmosphere(isDark, NativeDesign.Atmosphere.Quiet, alpha)
+fun Modifier.liquidGlassBackdrop(isDark: Boolean, alpha: Float = 1f): Modifier = drawBehind {
+    // r433：alpha 供「玻璃开/关」过渡用 —— 设置页底层始终铺纯色，渐变按 alpha 淡入，
+    // 避免开关一拨底色从纯灰「啪」地跳成渐变。默认 1f，其余页面零变化。
+    if (alpha <= 0.001f) return@drawBehind
+    // r391：底色去饱和。之前是蓝紫渐变（#6D7FE8→#A8C0FF）+ 强光斑，
+    // 玻璃面板只有 10% 白，底下的蓝紫整片透上来，观感就成了「发蓝、发花」。
+    // 现在浅色用近白冷灰、只留一点点紫；深色压成低饱和藏青。
+    //
+    // r413（用户报「玻璃/非玻璃混杂、板块大面积不透明」拍板方案 A 修正版）：
+    // 本质 = 浅色底下（近白）+ 面板白填充叠一起，玻璃的「透」无从体现。
+    // 用户要求底色**保持无彩** ⇒ 改用「明度流动」：底面用白→中灰的大起伏
+    // （明度差 ~10%，肉眼可见的流动），面板叠上去才有「透到底面不同区域」的可感性。
+    // 左上光斑改纯白强、右下光斑改中性灰（原暖紫去掉——无彩要求）。
+    val base = if (isDark) {
+        listOf(Color(0xFF0A0D14), Color(0xFF121828), Color(0xFF191C2E))
+    } else {
+        // r436（用户报「底色偏灰发脏」）：末档 CDD1D9 → DDE1E8，把最暗处提亮约 6%。
+        // 明度流动仍在（白 → DDE1E8，跨度约 13%），但不再一路压到中灰，
+        // 设置页无框列表落上去才不显脏。⚠️ 这是全局底色，13 个玻璃页会一起变干净。
+        listOf(Color(0xFFFFFFFF), Color(0xFFE9ECF1), Color(0xFFDDE1E8))
+    }
+    drawRect(Brush.linearGradient(base), alpha = alpha)
+
+    // 左上高光：纯白，明度流动的主光源
+    drawRect(
+        Brush.radialGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (isDark) 0.08f else 0.9f),
+                Color.Transparent
+            ),
+            center = Offset(size.width * 0.18f, size.height * 0.06f),
+            radius = size.maxDimension * 0.85f
+        ),
+        alpha = alpha
+    )
+
+    // 右下暗部：与左上白形成明暗对流（无彩，无暖紫）
+    // r441（用户报「玻璃脏脏的、带点灰」）：原来 #9FA3AD @0.35 把页面底部压到 **216**，
+    // 下 2/3 全在发灰。改为 #C4C8D0 @0.15 —— 保留一点明暗对流，但不再把底压脏。
+    drawRect(
+        Brush.radialGradient(
+            colors = listOf(
+                Color(0xFFC4C8D0).copy(alpha = if (isDark) 0.10f else 0.15f),
+                Color.Transparent
+            ),
+            center = Offset(size.width * 0.92f, size.height * 0.92f),
+            radius = size.maxDimension * 0.95f
+        ),
+        alpha = alpha
+    )
+}

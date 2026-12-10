@@ -11,23 +11,17 @@ import androidx.compose.ui.unit.dp
  */
 object LqRadius {
 
-    /** 行内标签：胶囊（上游：chip 一律做成 full）。 */
-    val Chip = NativeDesign.RadiusFull
+    /** 行内标签：整理范围的 ScopeChip、重复清单底部的动作胶囊。 */
+    val Chip = 10.dp
 
-    /** 宫格瓦片封面 —— 归入「行内图片」档 8dp（上游硬规则：8 与 24 之间不许出现任何圆角）。 */
-    val Tile = NativeDesign.RadiusRibbon
+    /** 宫格瓦片封面（相册页、图库、回收站、四清单同一档）。 */
+    val Tile = 12.dp
 
     /** 浮在画面上的胶囊外壳：信息胶囊、分享胶囊。 */
-    val Pill = NativeDesign.RadiusFull
+    val Pill = 22.dp
 
-    /** 列表面板 / 卡片。 */
-    val Panel = NativeDesign.RadiusPanel
-
-    /** hero / 图表面板。 */
-    val HeroPanel = NativeDesign.RadiusHero
-
-    /** 弹层：对话框、底部抽屉。 */
-    val Sheet = NativeDesign.RadiusHero
+    /** 弹层：对话框、底部抽屉、设置里的卡片。 */
+    val Sheet = 24.dp
 
     fun shape(radius: Dp) = androidx.compose.foundation.shape.RoundedCornerShape(radius)
 }

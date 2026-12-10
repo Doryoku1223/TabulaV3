@@ -27,22 +27,21 @@ class LqColorOnboardingTest {
     fun `浅色并入全 App 口径_灰底白卡片黑字`() {
         assertEquals(LqColor.background(dark = false), LqColor.onboardingBackground(dark = false))
         assertEquals(LqColor.card(dark = false), LqColor.onboardingSheet(dark = false))
-        // r951（Native）：暖白画布 + 玻璃面 + ink 主文字
-        assertEquals(Color(0xFFF6F6F4), LqColor.onboardingBackground(dark = false))
-        assertEquals(Color(0xFFFBFBFA), LqColor.onboardingSheet(dark = false))
-        assertEquals(Color(0xFF111113), LqColor.onboardingTextPrimary(dark = false))
+        assertEquals(Color(0xFFF2F2F7), LqColor.onboardingBackground(dark = false))
+        assertEquals(Color(0xFFFFFFFF), LqColor.onboardingSheet(dark = false))
+        assertEquals(Color(0xFF000000), LqColor.onboardingTextPrimary(dark = false))
         assertEquals(LqColor.SecondaryTextLight, LqColor.onboardingTextSecondary(dark = false))
     }
 
     @Test
-    fun `深色整页一起换_底色 0B0B0D 卡片 1E1E22_不再是自成一套的 1A1A1A 2D2D2D`() {
+    fun `深色整页一起换_底色纯黑卡片 1C1C1E_不再是自成一套的 1A1A1A 2D2D2D`() {
         assertEquals(LqColor.background(dark = true), LqColor.onboardingBackground(dark = true))
         assertEquals(LqColor.card(dark = true), LqColor.onboardingSheet(dark = true))
-        assertEquals(Color(0xFF0B0B0D), LqColor.onboardingBackground(dark = true))
-        assertEquals(Color(0xFF1E1E22), LqColor.onboardingSheet(dark = true))
+        assertEquals(Color.Black, LqColor.onboardingBackground(dark = true))
+        assertEquals(Color(0xFF1C1C1E), LqColor.onboardingSheet(dark = true))
         assertNotEquals(Color(0xFF1A1A1A), LqColor.onboardingBackground(dark = true))
         assertNotEquals(Color(0xFF2D2D2D), LqColor.onboardingSheet(dark = true))
-        assertEquals(Color(0xFFF5F5F7), LqColor.onboardingTextPrimary(dark = true))
+        assertEquals(Color.White, LqColor.onboardingTextPrimary(dark = true))
         assertEquals(LqColor.SecondaryTextDark, LqColor.onboardingTextSecondary(dark = true))
 
         // 这条最针对 #81：只改文字不改背景会白底白字，必须四个角色深浅都不同。

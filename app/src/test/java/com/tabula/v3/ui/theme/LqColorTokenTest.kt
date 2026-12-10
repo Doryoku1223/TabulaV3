@@ -6,134 +6,111 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 /**
- * 把「页面级配色 token」的取值钉死在测试里。
+ * r305：把「页面级配色 token」的取值钉死在测试里。
  *
- * r305 立这条的初衷：同一角色在各页散着三档黑、两档浅背景，靠肉眼翻遍全 App 才发现漂移 ——
- * 所以用断言锁住，**改 token 就必须同时改测试**，等于强制过一遍「你是故意的吗」。
+ * 为什么值得为此写单测：2026-11-08 审计发现同一角色在各页散着三档黑（纯黑 / `CatBlack` #1A1A1A /
+ * `#1C1C1E`）与两档浅背景（`#F2F2F7` / `WarmWhite` #FAF9F7）。用户 22:0x 拍板**「以多数页为准」**
+ * 之后，本轮把 143 处三元式换成了 token。取值一旦被人手滑改动，满屏都会跟着变，
+ * 而这种漂移只有肉眼翻遍全 App 才发现 —— 所以用断言把它锁住，改这里就必须同时改测试，
+ * 等于强制过一遍「你是故意的吗」。
  *
- * **r951（Native 风格重构）**：取值整体切换到 `NativeDesign`（DESIGN.md §0）。这是一次**有意的**换肤：
- * - 画布从冷灰 `#F2F2F7` 换成暖白 `#F6F6F4`；深色从纯黑换成 `#0B0B0D`
- * - 主文字从纯黑/纯白换成 `#111113 / #F5F5F7`（纯黑压在暖白上会发硬）
- * - 强调色从系统蓝 `#007AFF` 换成唯一琥珀 `#B4791F`（上游「一个色相」硬规则）
- * - 主按钮从「浅色黑底白字」换成「glow 底 + ink 字」（两种外观一致）
- *
- * 断言仍然钉**具体值**，不是「等于 NativeDesign.xxx」——否则 token 被改错时测试会跟着一起错。
+ * 注意：`Color` 在 JVM 单测里可用（inline value class，不依赖 Android 运行时）。
  */
 class LqColorTokenTest {
 
-    // ===== 画布与文字 =====
+    // ===== 拍板归一的两档：这两条是「少数派改成多数派」的落点 =====
 
     @Test
-    fun `页面底色_浅色暖白 F6F6F4_深色 0B0B0D`() {
-        assertEquals(Color(0xFFF6F6F4), LqColor.background(dark = false))
-        assertEquals(Color(0xFF0B0B0D), LqColor.background(dark = true))
+    fun `页面底色_浅色是 F2F2F7_深色是纯黑`() {
+        assertEquals(Color(0xFFF2F2F7), LqColor.background(dark = false))
+        assertEquals(Color.Black, LqColor.background(dark = true))
     }
 
     @Test
-    fun `页面底色不再用旧的两档冷灰与纯黑`() {
-        assertNotEquals(Color(0xFFF2F2F7), LqColor.background(dark = false))
-        assertNotEquals(Color.Black, LqColor.background(dark = true))
+    fun `页面底色不再用 WarmWhite_FAF9F7`() {
+        assertNotEquals(Color(0xFFFAF9F7), LqColor.background(dark = false))
     }
 
     @Test
-    fun `主文字_浅色 111113_深色 F5F5F7`() {
-        assertEquals(Color(0xFF111113), LqColor.primaryText(dark = false))
-        assertEquals(Color(0xFFF5F5F7), LqColor.primaryText(dark = true))
+    fun `主文字_浅色纯黑_深色纯白`() {
+        assertEquals(Color.Black, LqColor.primaryText(dark = false))
+        assertEquals(Color.White, LqColor.primaryText(dark = true))
     }
 
     @Test
-    fun `主文字不再用纯黑或纯白`() {
-        assertNotEquals(Color.Black, LqColor.primaryText(dark = false))
-        assertNotEquals(Color.White, LqColor.primaryText(dark = true))
+    fun `主文字不再用 CatBlack_1A1A1A 或 1C1C1E`() {
+        assertNotEquals(Color(0xFF1A1A1A), LqColor.primaryText(dark = false))
+        assertNotEquals(Color(0xFF1C1C1E), LqColor.primaryText(dark = false))
+    }
+
+    // ===== 逐位沿用替换前取值的角色：改动即代表一次有意的观感调整 =====
+
+    @Test
+    fun `卡片_浅色纯白_深色 1C1C1E`() {
+        assertEquals(Color.White, LqColor.card(dark = false))
+        assertEquals(Color(0xFF1C1C1E), LqColor.card(dark = true))
     }
 
     @Test
-    fun `次要文字_浅色 6E6E73_深色 98989F`() {
-        assertEquals(Color(0xFF6E6E73), LqColor.secondaryText(dark = false))
-        assertEquals(Color(0xFF98989F), LqColor.secondaryText(dark = true))
-        assertEquals(LqColor.secondaryText(dark = false), LqColor.SecondaryTextLight)
-        assertEquals(LqColor.secondaryText(dark = true), LqColor.SecondaryTextDark)
-    }
-
-    // ===== 面板与填充 =====
-
-    @Test
-    fun `卡片_浅色是玻璃压画布的读色 FBFBFA_深色 1E1E22`() {
-        assertEquals(Color(0xFFFBFBFA), LqColor.card(dark = false))
-        assertEquals(Color(0xFF1E1E22), LqColor.card(dark = true))
+    fun `抬升卡片_深色比卡片亮一档_2C2C2E`() {
+        assertEquals(Color.White, LqColor.cardElevated(dark = false))
+        assertEquals(Color(0xFF2C2C2E), LqColor.cardElevated(dark = true))
     }
 
     @Test
-    fun `抬升卡片与卡片同值_不再多一档深灰`() {
-        assertEquals(LqColor.card(dark = false), LqColor.cardElevated(dark = false))
-        assertEquals(LqColor.card(dark = true), LqColor.cardElevated(dark = true))
+    fun `卡内填充与深色抬升卡片同值_浅色回落 F2F2F7`() {
+        assertEquals(Color(0xFFF2F2F7), LqColor.fillOnCard(dark = false))
+        assertEquals(Color(0xFF2C2C2E), LqColor.fillOnCard(dark = true))
     }
 
     @Test
-    fun `卡内填充走 well_浅色 ECECE9_深色 2A2A2E`() {
-        assertEquals(Color(0xFFECECE9), LqColor.fillOnCard(dark = false))
-        assertEquals(Color(0xFF2A2A2E), LqColor.fillOnCard(dark = true))
-        assertEquals(LqColor.fillOnCard(dark = false), LqColor.controlTrack(dark = false))
-        assertEquals(LqColor.fillOnCard(dark = true), LqColor.controlTrack(dark = true))
-        assertEquals(LqColor.fillOnCard(dark = false), LqColor.inputFill(dark = false))
-        assertEquals(LqColor.fillOnCard(dark = true), LqColor.inputFill(dark = true))
+    fun `强填充_浅色比卡内填充再深一档 E5E5EA`() {
+        assertEquals(Color(0xFFE5E5EA), LqColor.fillStrong(dark = false))
+        assertEquals(Color(0xFF2C2C2E), LqColor.fillStrong(dark = true))
     }
 
+    /** r596：搜索框描边必须比自己的填充再深一档，且比页面底色深 —— 否则「框」看不见。 */
     @Test
-    fun `强填充比 well 再深一档`() {
-        assertEquals(Color(0xFFE4E4E0), LqColor.fillStrong(dark = false))
-        assertEquals(Color(0xFF323236), LqColor.fillStrong(dark = true))
-        assertNotEquals(LqColor.fillOnCard(dark = false), LqColor.fillStrong(dark = false))
-    }
-
-    @Test
-    fun `搜索框描边取 hairline_比填充深`() {
-        assertEquals(Color(0xFFDCDCD8), LqColor.fieldBorder(dark = false))
-        assertEquals(Color(0xFF303034), LqColor.fieldBorder(dark = true))
+    fun `搜索框描边_比填充与页面底都深一档`() {
+        assertEquals(Color(0xFFD1D1D6), LqColor.fieldBorder(dark = false))
+        assertEquals(Color(0xFF3A3A3C), LqColor.fieldBorder(dark = true))
+        // 浅色：描边必须比填充（E5E5EA）深，否则描边等于没画
         assertNotEquals(LqColor.fillStrong(dark = false), LqColor.fieldBorder(dark = false))
+        // 深色：描边必须比填充（2C2C2E）亮，否则画在深底上同样看不见
         assertNotEquals(LqColor.fillStrong(dark = true), LqColor.fieldBorder(dark = true))
     }
 
     @Test
-    fun `分隔线取 hairline`() {
-        assertEquals(Color(0xFFDCDCD8), LqColor.divider(dark = false))
-        assertEquals(Color(0xFF303034), LqColor.divider(dark = true))
+    fun `分隔线与开关轨道在浅色不同档_深色同属灰阶`() {
+        assertEquals(Color(0xFFE5E5EA), LqColor.divider(dark = false))
+        assertEquals(Color(0xFF38383A), LqColor.divider(dark = true))
+        assertEquals(Color(0xFFE5E5EA), LqColor.controlTrack(dark = false))
+        assertEquals(Color(0xFF3A3A3C), LqColor.controlTrack(dark = true))
+        assertEquals(Color(0xFFF2F2F7), LqColor.inputFill(dark = false))
+        assertEquals(Color(0xFF3A3A3C), LqColor.inputFill(dark = true))
     }
 
-    // ===== 强调色与主按钮 =====
+    // ===== 成对的前景／背景：两档必须互相反色，否则会出现白底白字 =====
 
     @Test
-    fun `强调色是唯一琥珀_不再是系统蓝`() {
-        assertEquals(Color(0xFFB4791F), LqColor.AccentBlue)
-        assertNotEquals(Color(0xFF007AFF), LqColor.AccentBlue)
+    fun `反色按钮底与前景始终互为对比色`() {
+        assertEquals(Color.White, LqColor.elevatedControl(dark = false))
+        assertEquals(Color(0xFF1A1A1A), LqColor.onElevatedControl(dark = false))
+        assertEquals(Color(0xFF2D2D2D), LqColor.elevatedControl(dark = true))
+        assertEquals(Color.White, LqColor.onElevatedControl(dark = true))
     }
 
     @Test
-    fun `主按钮底是 glow_两种外观都一样`() {
-        assertEquals(Color(0xFFF2C97A), LqColor.actionSurface(dark = false))
-        assertEquals(Color(0xFFF3CB84), LqColor.actionSurface(dark = true))
-    }
-
-    @Test
-    fun `主按钮上的字是 ink_不在琥珀上写白字`() {
-        assertEquals(Color(0xFF111113), LqColor.onActionSurface(dark = false))
-        assertEquals(Color(0xFF111113), LqColor.onActionSurface(dark = true))
-        assertNotEquals(Color.White, LqColor.onActionSurface(dark = false))
-    }
-
-    // ===== 成对的前景／背景 =====
-
-    @Test
-    fun `反色按钮底是玻璃面_前景是 ink`() {
-        assertEquals(LqColor.card(dark = false), LqColor.elevatedControl(dark = false))
-        assertEquals(LqColor.card(dark = true), LqColor.elevatedControl(dark = true))
-        assertEquals(LqColor.primaryText(dark = false), LqColor.onElevatedControl(dark = false))
-        assertEquals(LqColor.primaryText(dark = true), LqColor.onElevatedControl(dark = true))
+    fun `金黄主按钮深色用金底黑字_浅色用黑底白字`() {
+        assertEquals(Color(0xFF1A1A1A), LqColor.actionSurface(dark = false))
+        assertEquals(Color.White, LqColor.onActionSurface(dark = false))
+        assertEquals(Color(0xFFFFD54F), LqColor.actionSurface(dark = true))
+        assertEquals(Color(0xFF1A1A1A), LqColor.onActionSurface(dark = true))
     }
 
     @Test
     fun `反色浮层_浅色主题下是深底`() {
-        assertEquals(Color(0xFF111113), LqColor.inverseSurface(dark = false))
-        assertEquals(Color(0xFF26262A), LqColor.inverseSurface(dark = true))
+        assertEquals(Color(0xFF1C1C1E), LqColor.inverseSurface(dark = false))
+        assertEquals(Color(0xFF2C2C2E), LqColor.inverseSurface(dark = true))
     }
 }

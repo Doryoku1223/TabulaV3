@@ -15,7 +15,6 @@
     <string name="nas_deck_preview_unavailable">Preview unavailable</string>
 
     <!-- DeckTagModeArea: remaining count and gesture hint -->
-    <string name="deck_remaining_unit">left to sort</string>
     <string name="deck_tag_remaining_pending">%1$d left to sort</string>
     <string name="deck_tag_videos_loading">Loading videos…</string>
     <string name="deck_tag_swipe_down_pick">↓ Swipe down to pick a collection</string>

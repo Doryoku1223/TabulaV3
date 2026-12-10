@@ -16,7 +16,6 @@
     <string name="nas_deck_preview_unavailable">无法预览</string>
 
     <!-- DeckTagModeArea：剩余提示与手势提示 -->
-        <string name="deck_remaining_unit">张待整理</string>
     <string name="deck_tag_remaining_pending">%1$d 张待整理</string>
     <string name="deck_tag_videos_loading">视频后台装载中…</string>
     <string name="deck_tag_swipe_down_pick">↓ 下滑选择图集</string>
