@@ -147,29 +147,31 @@ private fun rememberPairColors(): PairColors {
     return remember(dark) {
         if (dark) {
             PairColors(
-                pageBg = Color(0xFF1C1C1E),
-                windowBg = Color(0xFF1C1C1E),
-                infoBg = Color(0xFF2C2C2E),
+                pageBg = LqColor.background(dark),
+                windowBg = LqColor.background(dark),
+                infoBg = LqColor.cardElevated(dark),
+                // r953：下面两档是这一页**刻意设计过的暖灰**（不是 ink / ink2 的取值），
+                // 换成语义 token 会改观感，所以保留字面量，只把「与全 App 重复的角色」收口。
                 infoText = Color(0xFFF2F2F7),
                 infoSecondary = Color(0xFFB4B2A9),
-                divider = Color(0xFF3A3A3C),
-                topBar = Color(0xFF1C1C1E),
-                textColor = Color.White,
+                divider = LqColor.divider(dark),
+                topBar = LqColor.background(dark),
+                textColor = LqColor.primaryText(dark),
                 secondaryText = LqColor.secondaryText(dark),
-                chipBg = Color(0xFF3A3A3C)
+                chipBg = LqColor.controlTrack(dark)
             )
         } else {
             PairColors(
-                pageBg = Color(0xFFF2F2F7),
-                windowBg = Color(0xFFF2F2F7),
-                infoBg = Color.White,
+                pageBg = LqColor.background(dark),
+                windowBg = LqColor.background(dark),
+                infoBg = LqColor.cardElevated(dark),
                 infoText = Color(0xFF2C2C2A),
                 infoSecondary = Color(0xFF888780),
-                divider = Color(0xFFE5E5EA),
-                topBar = Color(0xFFF2F2F7),
-                textColor = Color.Black,
+                divider = LqColor.divider(dark),
+                topBar = LqColor.background(dark),
+                textColor = LqColor.primaryText(dark),
                 secondaryText = LqColor.secondaryText(dark),
-                chipBg = Color(0xFFE5E5EA)
+                chipBg = LqColor.controlTrack(dark)
             )
         }
     }
@@ -950,7 +952,7 @@ private fun HandledRecordsDialog(
                             Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp, vertical = 5.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(LqRadius.Tile))
                                 .background(colors.infoBg)
                                 .padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically

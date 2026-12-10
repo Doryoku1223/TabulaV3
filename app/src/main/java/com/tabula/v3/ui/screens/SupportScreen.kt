@@ -44,6 +44,7 @@ import com.tabula.v3.ui.components.LqTopBar
 import com.tabula.v3.ui.components.LqDocPage
 import com.tabula.v3.ui.components.lqDocBodyStyle
 import com.tabula.v3.ui.components.lqDocHeadingStyle
+import com.tabula.v3.ui.theme.LqRadius
 
 /**
  * 支持开发者页面
@@ -249,7 +250,7 @@ fun SupportScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(120.dp)
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .clip(RoundedCornerShape(LqRadius.Tile))
                                         .background(Color.White),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -280,7 +281,7 @@ fun SupportScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(120.dp)
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .clip(RoundedCornerShape(LqRadius.Tile))
                                         .background(Color.White),
                                     contentAlignment = Alignment.Center
                                 ) {

@@ -51,6 +51,7 @@ import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.components.LqTopBar
+import com.tabula.v3.ui.theme.LqRadius
 
 /**
  * "其他图集"页面
@@ -171,7 +172,7 @@ private fun OtherAlbumRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 3.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(LqRadius.Tile))
             .background(cardColor)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                 HapticFeedback.lightTap(context)

@@ -44,6 +44,8 @@ import com.tabula.v3.ui.components.LqTopBar
 import com.tabula.v3.ui.components.settingsScreenBackground
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.util.HapticFeedback
+import com.tabula.v3.ui.theme.LqRadius
+import com.tabula.v3.ui.theme.LqIconTint
 
 /**
  * r854（P1-02 第五块）：从 `SettingsScreen.kt` 原样搬出（纯搬移，未改逻辑）。
@@ -161,7 +163,7 @@ private class ReminderSectionSpec(
 private val REMINDER_DELETE_CONFIRM = ReminderSectionSpec(
     headerRes = R.string.reminder_delete_confirm_section,
     icon = Icons.Outlined.Delete,
-    iconTint = Color(0xFFFF453A), // Red
+    iconTint = LqIconTint.Red, // Red
     switchTitleRes = R.string.reminder_delete_confirm_title,
     noteRes = R.string.reminder_delete_confirm_note
 )
@@ -169,7 +171,7 @@ private val REMINDER_DELETE_CONFIRM = ReminderSectionSpec(
 private val REMINDER_ARCHIVE_NOTICE = ReminderSectionSpec(
     headerRes = R.string.reminder_archive_section,
     icon = Icons.Outlined.Collections,
-    iconTint = Color(0xFFFF9F0A), // Orange
+    iconTint = LqIconTint.Orange, // Orange
     switchTitleRes = R.string.reminder_archive_switch_title,
     noteRes = R.string.reminder_archive_note
 )
@@ -178,7 +180,7 @@ private val REMINDER_ARCHIVE_NOTICE = ReminderSectionSpec(
 private val REMINDER_WEEKLY = ReminderSectionSpec(
     headerRes = R.string.reminder_weekly_section,
     icon = Icons.Outlined.NotificationsActive,
-    iconTint = Color(0xFF64D2FF), // Light Blue
+    iconTint = LqIconTint.Sky, // Light Blue
     switchTitleRes = R.string.reminder_weekly_switch_title,
     noteRes = R.string.reminder_weekly_note
 )
@@ -232,7 +234,7 @@ private fun ReminderSafetyNote(colors: SettingsColors) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(LqRadius.Tile))
             .background(warn.copy(alpha = 0.1f))
             .padding(16.dp)
     ) {

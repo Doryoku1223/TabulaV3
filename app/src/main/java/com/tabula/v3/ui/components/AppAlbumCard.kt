@@ -53,6 +53,7 @@ import com.tabula.v3.data.preferences.rememberAppPreferences
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
+import com.tabula.v3.ui.theme.LqRadius
 
 @Composable
 internal fun AppAlbumCard(
@@ -241,10 +242,10 @@ internal fun AppAlbumGridCard(
                 .graphicsLayer {
                     // 抬起时阴影只跟封面方块的圆角。
                     // 放在外层（整列 = 封面+名称+张数）会在浅色模式画成一个罩住文字的灰色矩形框（r166）。
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(LqRadius.Tile)
                     shadowElevation = if (isDragging) 16f else 0f
                 }
-                .clip(RoundedCornerShape(12.dp))  // 3???????????
+                .clip(RoundedCornerShape(LqRadius.Tile))  // 3???????????
                 .background(LqColor.card(isDarkTheme))
         ) {
             if (disableImageLoading) {
@@ -356,7 +357,7 @@ internal fun NasGalleryTile(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(LqRadius.Tile))
                 .background(LqColor.fillStrong(isDarkTheme))
         ) {
             val coverLocalUri = row.coverLocalUri

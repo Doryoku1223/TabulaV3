@@ -63,6 +63,7 @@ import com.tabula.v3.ui.components.LocalGlassIntensityChange
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.theme.LqColor
 import androidx.compose.ui.text.style.TextOverflow
+import com.tabula.v3.ui.theme.LqIconTint
 
 /**
  * r862（P1-02 第九块）：设置页「外观与显示」「整理与手势」两组的行构造搬出 [SettingsScreen]。
@@ -122,7 +123,7 @@ internal fun buildAppearanceRows(env: SettingsRowEnv, query: String): List<Setti
                 add(SettingsRowSpec(env.context.getString(R.string.settings_row_theme), listOf("主题", "深色", "浅色", "跟随系统", "外观", "夜间")) {
                     SettingsItem(
                         icon = Icons.Outlined.DarkMode,
-                        iconTint = Color(0xFF5E5CE6), // Indigo
+                        iconTint = LqIconTint.Indigo, // Indigo
                         title = env.context.getString(R.string.settings_row_theme),
                         value = when (currentTheme) {
                             ThemeMode.SYSTEM -> context.getString(R.string.settings_env_theme_system)
@@ -142,7 +143,7 @@ internal fun buildAppearanceRows(env: SettingsRowEnv, query: String): List<Setti
                 add(SettingsRowSpec(env.context.getString(R.string.settings_row_top_bar), listOf("顶栏", "索引", "日期", "状态栏")) {
                     SettingsItem(
                         icon = Icons.Outlined.TextFormat,
-                        iconTint = Color(0xFFFF9F0A), // Orange
+                        iconTint = LqIconTint.Orange, // Orange
                         title = env.context.getString(R.string.settings_row_top_bar),
                         value = when (currentTopBarMode) {
                             TopBarDisplayMode.INDEX -> context.getString(R.string.settings_env_top_bar_index)
@@ -176,7 +177,7 @@ internal fun buildAppearanceRows(env: SettingsRowEnv, query: String): List<Setti
                 add(SettingsRowSpec(env.context.getString(R.string.settings_row_liquid_glass), listOf("玻璃", "模糊", "强度", "透明", "实验")) {
                     SettingsSwitchItem(
                         icon = Icons.Outlined.Science,
-                        iconTint = Color(0xFF667EEA), // 靛蓝紫
+                        iconTint = LqIconTint.IndigoPurple, // 靛蓝紫
                         title = env.context.getString(R.string.settings_row_liquid_glass),
                         badge = context.getString(R.string.settings_env_badge_experimental),
                         textColor = textColor,
@@ -265,7 +266,7 @@ internal fun buildAppearanceRows(env: SettingsRowEnv, query: String): List<Setti
                     val isWidgetAdded = widgetIds.isNotEmpty()
                     SettingsItem(
                         icon = Icons.Outlined.Widgets,
-                        iconTint = Color(0xFF30D158), // Green
+                        iconTint = LqIconTint.Green, // Green
                         title = env.context.getString(R.string.settings_row_widget),
                         value = if (isWidgetAdded) {
                             context.getString(R.string.settings_env_widget_added, widgetIds.size)
@@ -319,7 +320,7 @@ internal fun buildGestureRows(env: SettingsRowEnv, query: String): List<Settings
                 add(SettingsRowSpec(env.context.getString(R.string.settings_row_tag_organize), listOf("标签", "下滑", "弹层", "牌堆", "收纳")) {
                     SettingsItem(
                         icon = Icons.Outlined.SwipeRight,
-                        iconTint = Color(0xFF5E5CE6), // Indigo
+                        iconTint = LqIconTint.Indigo, // Indigo
                         title = env.context.getString(R.string.settings_row_tag_organize),
                         value = when (display.tagSelectionMode) {
                             TagSelectionMode.SWIPE_AUTO -> context.getString(R.string.settings_env_tag_mode_swipe_auto)
@@ -337,7 +338,7 @@ internal fun buildGestureRows(env: SettingsRowEnv, query: String): List<Settings
                 add(SettingsRowSpec(env.context.getString(R.string.settings_row_quick_action), listOf("快捷", "按钮", "上一张", "下一张", "长按", "拖动")) {
                     SettingsSwitchItem(
                         icon = Icons.Outlined.TouchApp,
-                        iconTint = Color(0xFF30D158), // Green
+                        iconTint = LqIconTint.Green, // Green
                         title = env.context.getString(R.string.settings_row_quick_action),
                         textColor = textColor,
                         checked = display.quickActionEnabled,
@@ -365,7 +366,7 @@ internal fun buildGestureRows(env: SettingsRowEnv, query: String): List<Settings
                     add(SettingsRowSpec(env.context.getString(R.string.settings_row_reset_button), listOf("重置", "位置", "按钮", "拖动")) {
                         SettingsItem(
                             icon = Icons.Outlined.Refresh,
-                            iconTint = Color(0xFFFF9F0A), // Orange
+                            iconTint = LqIconTint.Orange, // Orange
                             title = env.context.getString(R.string.settings_row_reset_button),
                             value = "",
                             textColor = textColor,
@@ -385,7 +386,7 @@ internal fun buildGestureRows(env: SettingsRowEnv, query: String): List<Settings
                 add(SettingsRowSpec(env.context.getString(R.string.settings_row_vibration), listOf("振动", "声音", "静音", "触感", "音效")) {
                     SettingsItem(
                         icon = Icons.AutoMirrored.Outlined.VolumeUp,
-                        iconTint = Color(0xFF64D2FF), // Light Blue
+                        iconTint = LqIconTint.Sky, // Light Blue
                         title = env.context.getString(R.string.settings_row_vibration),
                         value = "",
                         textColor = textColor,
@@ -399,7 +400,7 @@ internal fun buildGestureRows(env: SettingsRowEnv, query: String): List<Settings
                 add(SettingsRowSpec(env.context.getString(R.string.settings_row_album_tags), listOf("图集", "标签", "隐藏", "排除", "相册")) {
                     SettingsItem(
                         icon = Icons.Outlined.VisibilityOff,
-                        iconTint = Color(0xFFFF9500), // Orange-yellow
+                        iconTint = LqIconTint.Amber, // Orange-yellow
                         title = env.context.getString(R.string.settings_row_album_tags),
                         value = run {
                             val total = display.hiddenAlbumCount + display.excludedAlbumCount
@@ -430,7 +431,7 @@ internal fun buildDataRows(env: SettingsRowEnv, query: String): List<SettingsRow
                 add(SettingsRowSpec(env.context.getString(R.string.settings_row_statistics), listOf("统计", "累计", "整理量", "数字")) {
                     SettingsItem(
                         icon = Icons.Outlined.Analytics,
-                        iconTint = Color(0xFFBF5AF2), // Purple
+                        iconTint = LqIconTint.Purple, // Purple
                         title = env.context.getString(R.string.settings_row_statistics),
                         value = "",
                         textColor = textColor,
@@ -461,7 +462,7 @@ internal fun buildDataRows(env: SettingsRowEnv, query: String): List<SettingsRow
                 add(SettingsRowSpec(env.context.getString(R.string.settings_row_recycle_bin), listOf("回收站", "删除", "清除", "恢复")) {
                     SettingsItem(
                         icon = Icons.Outlined.Delete,
-                        iconTint = Color(0xFFFF9F0A), // Orange
+                        iconTint = LqIconTint.Orange, // Orange
                         title = env.context.getString(R.string.settings_row_recycle_bin),
                         value = context.resources.getQuantityString(R.plurals.settings_env_recycle_bin_count, display.trashCount, display.trashCount),
                         textColor = textColor,
@@ -505,7 +506,7 @@ internal fun buildAboutRows(env: SettingsRowEnv, query: String): List<SettingsRo
                 add(SettingsRowSpec(env.context.getString(R.string.settings_row_tutorial), listOf("教程", "怎么用", "帮助", "说明")) {
                     SettingsItem(
                         icon = Icons.AutoMirrored.Outlined.MenuBook,
-                        iconTint = Color(0xFF30D158), // Green
+                        iconTint = LqIconTint.Green, // Green
                         title = env.context.getString(R.string.settings_row_tutorial),
                         value = "",
                         textColor = textColor,
@@ -519,7 +520,7 @@ internal fun buildAboutRows(env: SettingsRowEnv, query: String): List<SettingsRo
                 add(SettingsRowSpec(env.context.getString(R.string.settings_row_onboarding), listOf("引导", "新手", "重看", "欢迎页")) {
                     SettingsItem(
                         icon = Icons.Outlined.Replay,
-                        iconTint = Color(0xFF5E5CE6), // Indigo
+                        iconTint = LqIconTint.Indigo, // Indigo
                         title = env.context.getString(R.string.settings_row_onboarding),
                         value = "",
                         textColor = textColor,
@@ -533,7 +534,7 @@ internal fun buildAboutRows(env: SettingsRowEnv, query: String): List<SettingsRo
                 add(SettingsRowSpec(env.context.getString(R.string.settings_row_support), listOf("支持", "捐赠", "打赏", "开发者")) {
                     SettingsItem(
                         icon = Icons.Outlined.Favorite,
-                        iconTint = Color(0xFFFF2D55), // 粉红
+                        iconTint = LqIconTint.Pink, // 粉红
                         title = env.context.getString(R.string.settings_row_support),
                         value = "",
                         textColor = textColor,
@@ -568,7 +569,7 @@ internal fun buildIndexRows(env: SettingsRowEnv, query: String): List<SettingsRo
                 add(SettingsRowSpec(env.context.getString(R.string.settings_row_local_index), listOf("索引", "文字", "场景", "识别", "OCR", "搜索")) {
                     SettingsItem(
                         icon = Icons.Outlined.TextFormat,
-                        iconTint = Color(0xFF5E5CE6), // Indigo
+                        iconTint = LqIconTint.Indigo, // Indigo
                         title = env.context.getString(R.string.settings_row_local_index),
                         // r584：长文案会把标题挤出屏幕，只给百分比短格式。
                         value = when {
@@ -595,7 +596,7 @@ internal fun buildIndexRows(env: SettingsRowEnv, query: String): List<SettingsRo
                 add(SettingsRowSpec(env.context.getString(R.string.settings_row_recommend_mode), listOf("推荐", "随机", "漫步", "相似", "排序", "新到旧")) {
                     SettingsItem(
                         icon = Icons.Outlined.Shuffle,
-                        iconTint = Color(0xFFBF5AF2), // Purple
+                        iconTint = LqIconTint.Purple, // Purple
                         title = env.context.getString(R.string.settings_row_recommend_mode),
                         value = when (currentRecommendMode) {
                             RecommendMode.RANDOM_WALK -> context.getString(R.string.settings_env_recommend_random_walk)
@@ -618,7 +619,7 @@ internal fun buildIndexRows(env: SettingsRowEnv, query: String): List<SettingsRo
                 add(SettingsRowSpec(env.context.getString(R.string.settings_row_seen_photos), listOf("看过", "已浏览", "重置", "冷却", "排除")) {
                     SettingsItem(
                         icon = Icons.Outlined.Refresh,
-                        iconTint = Color(0xFF30D158),
+                        iconTint = LqIconTint.Green,
                         title = env.context.getString(R.string.settings_row_seen_photos),
                         value = context.getString(R.string.settings_env_seen_photos_value, seenCountShown),
                         textColor = textColor,
@@ -668,7 +669,7 @@ internal fun buildBackupRows(env: SettingsRowEnv, query: String): List<SettingsR
                 add(SettingsRowSpec(env.context.getString(R.string.settings_row_reminders), listOf("提醒", "通知", "每日", "每周")) {
                     SettingsItem(
                         icon = Icons.Outlined.Notifications,
-                        iconTint = Color(0xFFFF9F0A), // Orange
+                        iconTint = LqIconTint.Orange, // Orange
                         title = env.context.getString(R.string.settings_row_reminders),
                         value = "",
                         textColor = textColor,
@@ -702,7 +703,7 @@ internal fun buildBackupRows(env: SettingsRowEnv, query: String): List<SettingsR
                 add(SettingsRowSpec(env.context.getString(R.string.settings_row_progress_reminder), listOf("通知", "状态栏", "剩余", "张数", "进度", "提醒")) {
                     SettingsSwitchItem(
                         icon = Icons.Outlined.Speed,
-                        iconTint = Color(0xFF5E5CE6), // Indigo
+                        iconTint = LqIconTint.Indigo, // Indigo
                         title = env.context.getString(R.string.settings_row_progress_reminder),
                         textColor = textColor,
                         checked = display.fluidCloudEnabled,

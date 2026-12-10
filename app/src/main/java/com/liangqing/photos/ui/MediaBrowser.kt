@@ -79,6 +79,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import com.tabula.v3.ui.components.rememberReduceMotion
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqRadius
 
 private val EDGE_SCROLL_ZONE = 64.dp
 private val EDGE_SCROLL_MAX = 18.dp
@@ -531,7 +532,7 @@ fun MediaBrowser(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(LqRadius.Tile))
                             .background(tileColor)
                             .onGloballyPositioned { itemCoords = it }
                             .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, 

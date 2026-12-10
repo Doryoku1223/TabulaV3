@@ -64,6 +64,7 @@ import com.tabula.v3.ui.theme.LqFont
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Calendar
+import com.tabula.v3.ui.theme.LqRadius
 
 /**
  * r222 第 2 轮：月份 Tab 三级下钻选择器（用户确认的原型形态）。
@@ -492,7 +493,7 @@ private fun PickerYearLayerContent(p: PickerYearLayerParams) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 3.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(LqRadius.Tile))
                     .background(if (expanded) p.accentColor.copy(alpha = 0.12f) else p.cardColor)
                     .clickable(
                         indication = null,
@@ -920,7 +921,7 @@ private fun YearMonthPanelContent(p: YearMonthPanelParams) {
                 Modifier
                     .fillMaxWidth()
                     .padding(top = 4.dp, bottom = 6.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(LqRadius.Tile))
                     .background(p.cardColor)
                     .padding(6.dp)
             ) {
@@ -936,7 +937,7 @@ private fun YearMonthPanelContent(p: YearMonthPanelParams) {
                                     modifier = Modifier
                                         .weight(1f)
                                         .aspectRatio(1f / 1.12f)
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .clip(RoundedCornerShape(LqRadius.Chip))
                                         .background(
                                             when {
                                                 selected -> p.accentColor

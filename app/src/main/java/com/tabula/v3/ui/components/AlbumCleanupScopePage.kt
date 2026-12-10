@@ -113,6 +113,7 @@ import java.text.SimpleDateFormat
 import com.tabula.v3.ui.components.lqScreenBackground
 import com.tabula.v3.ui.components.rememberReduceMotion
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqRadius
 
 /**
  * 清理模式枚举
@@ -676,7 +677,7 @@ fun AlbumCleanupScopePage(
                         containerColor = accentColor,
                         disabledContainerColor = accentColor.copy(alpha = 0.5f)
                     ),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(LqRadius.Tile),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp)
@@ -1096,7 +1097,7 @@ private fun CleanupModeToggle(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(LqRadius.Chip))
                 .background(containerColor)
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp)

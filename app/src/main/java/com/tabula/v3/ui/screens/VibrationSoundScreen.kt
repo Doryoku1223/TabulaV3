@@ -29,6 +29,7 @@ import com.tabula.v3.ui.components.LqTopBar
 import com.tabula.v3.ui.components.settingsScreenBackground
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.util.HapticFeedback
+import com.tabula.v3.ui.theme.LqIconTint
 
 /**
  * r852（P1-02 第二块）：从 `SettingsScreen.kt` 原样搬出（纯搬移，未改逻辑）。
@@ -97,7 +98,7 @@ fun VibrationSoundScreen(
                     // Live 声音开关
                     BeautifulSwitchItem(
                         icon = Icons.Outlined.Movie,
-                        iconTint = Color(0xFF30D158),
+                        iconTint = LqIconTint.Green,
                         title = stringResource(R.string.vibration_live_sound_title),
                         subtitle = stringResource(R.string.vibration_live_sound_desc),
                         textColor = textColor,
@@ -112,13 +113,13 @@ fun VibrationSoundScreen(
                     // 音量滑块
                     BeautifulSliderItem(
                         icon = Icons.AutoMirrored.Outlined.VolumeUp,
-                        iconTint = Color(0xFF64D2FF),
+                        iconTint = LqIconTint.Sky,
                         title = stringResource(R.string.vibration_live_volume_title),
                         value = motionSoundVolume,
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
                         enabled = showMotionBadges && playMotionSound,
-                        accentColor = Color(0xFF64D2FF),
+                        accentColor = LqIconTint.Sky,
                         onValueChange = onMotionSoundVolumeChange
                     )
                 }
@@ -137,7 +138,7 @@ fun VibrationSoundScreen(
                     // 启用振动开关
                     BeautifulSwitchItem(
                         icon = Icons.Outlined.Vibration,
-                        iconTint = Color(0xFFFF9F0A),
+                        iconTint = LqIconTint.Orange,
                         title = stringResource(R.string.vibration_enable_title),
                         subtitle = stringResource(R.string.vibration_enable_desc),
                         textColor = textColor,
@@ -151,13 +152,13 @@ fun VibrationSoundScreen(
                     // 振动强度滑块
                     BeautifulSliderItem(
                         icon = Icons.Outlined.Speed,
-                        iconTint = Color(0xFFFF9F0A),
+                        iconTint = LqIconTint.Orange,
                         title = stringResource(R.string.vibration_strength_title),
                         value = hapticStrength,
                         textColor = textColor,
                         secondaryTextColor = secondaryTextColor,
                         enabled = hapticEnabled,
-                        accentColor = Color(0xFFFF9F0A),
+                        accentColor = LqIconTint.Orange,
                         onValueChange = onHapticStrengthChange,
                         previewHaptics = true,
                         previewStep = 5,
@@ -172,7 +173,7 @@ fun VibrationSoundScreen(
                     // 滑动卡片振动开关
                     BeautifulSwitchItem(
                         icon = Icons.Outlined.SwipeRight,
-                        iconTint = Color(0xFFFF6B35),
+                        iconTint = LqIconTint.Coral,
                         title = stringResource(R.string.vibration_swipe_title),
                         subtitle = stringResource(R.string.vibration_swipe_desc),
                         textColor = textColor,

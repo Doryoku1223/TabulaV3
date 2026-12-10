@@ -57,6 +57,7 @@ import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.theme.LqColor
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import com.tabula.v3.ui.theme.LqRadius
 
 /**
  * 图集名称验证规则
@@ -184,9 +185,9 @@ fun AlbumEditDialog(
                     .fillMaxWidth()
                     .shadow(
                         elevation = 24.dp,
-                        shape = RoundedCornerShape(24.dp)
+                        shape = RoundedCornerShape(LqRadius.Sheet)
                     )
-                    .clip(RoundedCornerShape(24.dp))
+                    .clip(RoundedCornerShape(LqRadius.Sheet))
                     .background(effectiveBgColor)
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally

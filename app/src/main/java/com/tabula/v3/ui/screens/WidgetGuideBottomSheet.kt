@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import com.tabula.v3.ui.components.LocalLiquidGlassEnabled
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.util.HapticFeedback
+import com.tabula.v3.ui.theme.LqRadius
+import com.tabula.v3.ui.theme.LqIconTint
 
 /**
  * 小组件添加引导底部弹窗
@@ -118,7 +120,7 @@ internal fun WidgetGuideBottomSheet(
                 WidgetGuideButton(
                     title = stringResource(R.string.wg_open_picker_title),
                     subtitle = stringResource(R.string.wg_open_picker_subtitle),
-                    accentColor = Color(0xFF5E5CE6),
+                    accentColor = LqIconTint.Indigo,
                     textColor = textColor,
                     onClick = {
                         HapticFeedback.lightTap(context)
@@ -179,7 +181,7 @@ internal fun WidgetGuideBottomSheet(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(LqRadius.Tile))
                     .background(accentColor.copy(alpha = 0.15f))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                         HapticFeedback.lightTap(context)
@@ -214,7 +216,7 @@ private fun WidgetGuideButton(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(LqRadius.Tile))
             .background(accentColor.copy(alpha = 0.15f))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),

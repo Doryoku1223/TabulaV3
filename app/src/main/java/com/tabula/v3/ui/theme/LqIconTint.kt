@@ -1,0 +1,76 @@
+package com.tabula.v3.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+/**
+ * r953：图标 / 强调色的**唯一色板**（iOS 系统色系）。
+ *
+ * ## 为什么单独一个对象，而不是并进 LqPalette
+ *
+ * [LqPalette] 回答的是「这一屏的**面**和**字**是什么颜色」（canvas / surface / ink…），
+ * 每个角色全 App 只有一个值。而这套是**分类色**：设置页每行图标各有一种色相
+ * （网络=橙、存储=绿、隐私=靛蓝…），合并成一个值会让 12 类图标全变同色。
+ *
+ * 所以它们是「并列的多值」而不是「角色」，单独成表 —— 但**仍然集中一处**：
+ * 改色相、调饱和度、或者将来做「单色模式」，只动这个文件。
+ *
+ * ## 现在只做了归档，没改任何取值
+ *
+ * 12 个值都是从 `SettingsRowEnv` 等处原样搬来的，逐值相同 ⇒ 零观感变化。
+ * 页面上原来写 `iconTint = Color(0xFF5E5CE6) // Indigo`，现在写
+ * `iconTint = LqIconTint.Indigo`，注释里那个色名变成了代码。
+ */
+object LqIconTint {
+    /** iOS 系统靛蓝（网络、隐私、小组件引导）。 */
+    val Indigo = Color(0xFF5E5CE6)
+
+    /** iOS 系统靛蓝紫（与 [Indigo] 不同值，是另一档，保留原值）。 */
+    val IndigoPurple = Color(0xFF667EEA)
+
+    /** iOS 系统橙（通知、通用）。 */
+    val Orange = Color(0xFFFF9F0A)
+
+    /** iOS 系统橙黄（比 [Orange] 更红一档）。 */
+    val Amber = Color(0xFFFF9500)
+
+    /** iOS 系统绿（存储、备份）。 */
+    val Green = Color(0xFF30D158)
+
+    /** iOS 浅色档绿（与 [Green] 不同值，历史遗留两档，保留原值）。 */
+    val GreenAlt = Color(0xFF34C759)
+
+    /** iOS 系统天蓝（外观、显示）。 */
+    val Sky = Color(0xFF64D2FF)
+
+    /** iOS 系统紫（高级功能）。 */
+    val Purple = Color(0xFFBF5AF2)
+
+    /** 珊瑚橙（品牌强调，非 iOS 标准色）。 */
+    val Coral = Color(0xFFFF6B35)
+
+    /** iOS 深色档红（危险动作）。 */
+    val Red = Color(0xFFFF453A)
+
+    /** iOS 浅色档红（危险动作）。 */
+    val RedAlt = Color(0xFFFF3B30)
+
+    /** iOS 洋红（极少用，保留原值）。 */
+    val Pink = Color(0xFFFF2D55)
+}
+
+/** 值为 0xRRGGBB → 色板成员的映射（供源码迁移脚本与测试核对用）。 */
+internal val LqIconTint.byHex: Map<Long, String>
+    get() = mapOf(
+        0xFF5E5CE6 to "Indigo",
+        0xFF667EEA to "IndigoPurple",
+        0xFFFF9F0A to "Orange",
+        0xFFFF9500 to "Amber",
+        0xFF30D158 to "Green",
+        0xFF34C759 to "GreenAlt",
+        0xFF64D2FF to "Sky",
+        0xFFBF5AF2 to "Purple",
+        0xFFFF6B35 to "Coral",
+        0xFFFF453A to "Red",
+        0xFFFF3B30 to "RedAlt",
+        0xFFFF2D55 to "Pink"
+    )

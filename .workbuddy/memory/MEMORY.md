@@ -49,6 +49,12 @@
 - `AlbumEditDialog.existingAlbumNames` 已 ImmutableList；内部 `remember(name, existingAlbumNames)` 两个 key 都不能少。`DeckScreen.kt` 那处只转了类型，`remember` 待有设备补。
 - **被 lint baseline 压住的问题不会因代码变好而消失，挪行号就翻出来报错**。撞上按规则真修（如 `ComposableParamOrder` 把无默认值参数排前面），**不重建 baseline 吸收**。
 - detekt：@Composable 不许转发 VM（传 `urlFor`/`authHeader`）；回调进 `LaunchedEffect` 前 `rememberUpdatedState`。
+## UI 架构（r953 起，改界面必读）
+- **唯一入口**：`docs/ARCHITECTURE-UI.md`。换界面 = 换 `LqDesignSpec`（`ui/theme/LqDesignSpec.kt`），`TabulaTheme(designVariant=…)` 是开关；**页面一行不改**。`LqColor/LqRadius/LqFont` 是转发门面，新代码直接用 `LqTheme.color/shape/type`。
+- **护栏**：`VisualLiteralBaselineTest` —— 页面里新增 `Color(0x…)` / `RoundedCornerShape(数字.dp)` 立刻红。清完存量跑 `python tools/lq_visual_baseline.py --write` 收紧，**不许手改基线**。
+- **不该 token 化的**：`Color.Black/White.copy(alpha=…)` 这类效果叠加（阴影、照片压暗、渐变遮罩）——它们表达「在基色上叠一层」，token 化会把设计细节抹平。判断口诀：问「这个值在别处是不是同一个角色」。
+- 加新风格三步：写 `XxxDesign` object → 加 `LqDesignVariant` 枚举值并在 `specFor` 接上 → 设置页自动多一项。
+- 源码护栏别钉视觉字面量（`GalleryGridUnifiedTest` 踩过）：钉「同一档」，否则每次 token 化都误红。
 ## 视觉与文案
 - **Native/iOS 风格重构已被用户否决（2026-12-10）**：暖白画布 / 琥珀强调色 / 玻璃面板 / 大号 figure 数字 / 氛围光的整套重构（r951，`DESIGN.md` + `NativeDesign.kt`）做了之后用户说"不好看，恢复之前"，已 `git revert`（r952）。**不要再主动提这套方向**；现有视觉（#F2F2F7 浅底 / 纯黑深底 / 系统蓝 / 10-24 圆角）就是用户认可的基线。若要重做先问被否的原因，别直接重放 `git show 046a1d81`。
 - `LqColor.xxx(isDark)`；新角色先定义并同步 `LqColorTokenTest`。浅底 #F2F2F7/深底纯黑/卡片白与 #1C1C1E。⚠️ 批量替换脚本**跳过 `LqColor.kt`**。

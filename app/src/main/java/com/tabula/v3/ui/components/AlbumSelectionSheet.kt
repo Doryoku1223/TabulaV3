@@ -58,6 +58,7 @@ import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqRadius
 
 /**
  * 图集选择弹层
@@ -222,7 +223,7 @@ private fun CreateNewAlbumRow(
         Box(
             modifier = Modifier
                 .size(56.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(LqRadius.Chip))
                 .background(iconBgColor),
             contentAlignment = Alignment.Center
         ) {
@@ -301,7 +302,7 @@ private fun AlbumSelectionRow(
         Box(
             modifier = Modifier
                 .size(56.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(LqRadius.Chip))
                 .background(LqColor.fillOnCard(isDarkTheme))
         ) {
             if (coverUri != null && !loadFailed) {

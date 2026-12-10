@@ -203,6 +203,14 @@ fun TabulaTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     liquidGlassEnabled: Boolean = false,
     dynamicColor: Boolean = false,  // 默认关闭动态取色，保持品牌一致性
+    /**
+     * r953：界面风格变体。默认经典。
+     *
+     * **这是"随时切换 UI"的唯一入口** —— 只要这里换一个值（未来由设置页持久化驱动），
+     * 所有读 `LqTheme.xxx` 的页面与构件整套跟着换，页面代码一行不改。
+     * 加一套新风格见 `LqDesignSpec.kt` 顶部说明。
+     */
+    designVariant: LqDesignVariant = LqDesignVariant.CLASSIC,
     glassIntensity: Int = 50,
     onGlassIntensityChange: (Int) -> Unit = {},
     content: @Composable () -> Unit
@@ -234,6 +242,8 @@ fun TabulaTheme(
         }.getOrDefault(false)
     }
     CompositionLocalProvider(
+        // r953：设计契约注入。页面读 LqTheme.color/shape/type 即得当前变体的具体值。
+        LocalDesignSpec provides specFor(designVariant, darkTheme),
         LocalIsDarkTheme provides darkTheme,
         LocalLiquidGlassEnabled provides (liquidGlassEnabled && !highTextContrast),
         LocalLiquidGlassIntensity provides glassIntensity,

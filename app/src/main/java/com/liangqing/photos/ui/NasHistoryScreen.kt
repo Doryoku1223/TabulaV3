@@ -55,6 +55,7 @@ import com.tabula.v3.ui.theme.TabulaColors
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqRadius
 
 /**
  * 「同步历史报告」（spec 198，方案 A）。
@@ -78,7 +79,7 @@ fun NasHistoryScreen(onBack: () -> Unit) {
     }
     val textColor = when {
         // 液态玻璃深色档是深色渐变底，必须白字。
-        LocalLiquidGlassEnabled.current -> if (isDarkTheme) Color.White else Color.Black
+        LocalLiquidGlassEnabled.current -> LqColor.primaryText(isDarkTheme)
         isDarkTheme -> Color.White
         else -> Color.Black
     }
@@ -150,7 +151,7 @@ private fun ReportCard(
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(LqRadius.Tile))
                 .clickable(interactionSource = interaction, indication = null) { expanded = !expanded }
                 .padding(16.dp),
             Arrangement.spacedBy(4.dp)

@@ -103,6 +103,8 @@ import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.components.LqTopBar
 import com.tabula.v3.ui.components.LqButton
 import com.tabula.v3.ui.components.LqButtonTone
+import com.tabula.v3.ui.theme.LqRadius
+import com.tabula.v3.ui.theme.LqIconTint
 
 /**
  * 综合统计页面
@@ -1056,7 +1058,7 @@ private fun OpportunityRowsContent(
         // 与设置页图标底块的取色习惯一致（回收站橙 / 隔离区蓝 / 重复照片紫 / 视频青 / 大图绿）。
         OpportunityRow(
             icon = Icons.Outlined.Delete,
-            iconTint = Color(0xFFFF9F0A),
+            iconTint = LqIconTint.Orange,
             title = stringResource(R.string.statistics_row_recycle_bin),
             hint = stringResource(
                 R.string.statistics_row_recycle_bin_hint,
@@ -1097,7 +1099,7 @@ private fun OpportunityRowsContent(
 
         OpportunityRow(
             icon = Icons.Outlined.Collections,
-            iconTint = Color(0xFF5E5CE6),
+            iconTint = LqIconTint.Indigo,
             title = stringResource(R.string.statistics_row_duplicates),
             hint = when {
                 duplicateComputing -> stringResource(R.string.statistics_row_duplicates_computing)
@@ -1141,7 +1143,7 @@ private fun OpportunityRowsContent(
         if (topLargeFilesBytes > 0L) {
             OpportunityRow(
                 icon = Icons.Outlined.PhotoLibrary,
-                iconTint = Color(0xFF34C759),
+                iconTint = LqIconTint.GreenAlt,
                 title = stringResource(R.string.statistics_row_large_files),
                 hint = stringResource(
                     R.string.statistics_row_large_files_hint,
@@ -1212,7 +1214,7 @@ private fun OpportunityRow(
         Box(
             modifier = Modifier
                 .size(36.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(LqRadius.Chip))
                 .background(if (LocalIsDarkTheme.current) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)),
             contentAlignment = Alignment.Center
         ) {
@@ -1311,7 +1313,7 @@ private fun StorageInfoItem(
             Box(
                 modifier = Modifier
                     .size(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(LqRadius.Chip))
                     .background(accentColor.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {

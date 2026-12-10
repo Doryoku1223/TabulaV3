@@ -1,20 +1,26 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r952 交接快照 · 2026-12-10 21:1x · **Native 风格已回滚**）
+## 🚨 换手第一屏（r953 交接快照 · 2026-12-10 21:3x · **UI 架构契约层**）
 
 > **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近记账（r912–r922）在 `## r896` 之前；
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准。**代码基线 = r952**（回滚 r951 的 Native 风格重构，界面回到 r950），版本 **763 / 0.62.75-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **HEAD** 以 `git log -1` 为准。**代码基线 = r953**（UI 架构契约层：`LqDesignSpec` + 护栏 + 109 处收口），版本 **764 / 0.62.76-liangqing**（`app/build.gradle.kts:34`），**未 push**。
 - 🔴 **装机现状（2026-12-02 06:4x 更正）**：r946–r948 三版我方都没能自动装机（S10e 一直离线），但**用户会手动装**——
   760 是他手动装的；760 上仍复现「第一次划不动」⇒ **r949 里「测的是旧包」的判断已被否定**，真因见 `## r950`。
   以后出货仍走 `python tools/lq_install.py`（装完回读版本）；但"用户没测新包"这条假设**不要再拿来当结论**。
-- **出货包**：`两清-r952-回滚Native风格-0.62.75.apk`（134,752,172 B，md5 `04c22068e3b94ecdc1647505fc5edd35`，debug，**等用户安装**）。
-  dex 19 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`。
-- **GATE** = `testDebugUnitTest` **1727 / 0 失败 / 8 skipped**（r952，与 r950 逐条一致 —— 回滚干净的证据） + detekt **0** + lint **0 Error / 225 warning**。
+- **出货包**：`两清-r953-UI架构契约层-0.62.76.apk`（134,784,940 B，md5 `efa19e9fef03809ad8ec76514d67d31f`，debug，**等用户安装**）。
+  dex 19 个、最高 208 `NasDeckScreenKt`、`PASS (<255)`。
+- **GATE** = `testDebugUnitTest` **1729 / 0 失败 / 8 skipped**（r953；+2 条视觉基线护栏） + detekt **0** + lint **0 Error / 225 warning**。
   ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
+- 🏗 **r953 UI 架构契约层（本轮）**：新增 `ui/theme/LqDesignSpec.kt` —— 20 个语义角色 + 5 个圆角档
+  + 8 个字号的**可注入 spec**，`TabulaTheme(designVariant=…)` 是唯一开关；
+  `LqColor` / `LqRadius` / `LqFont` 降级为转发门面（全仓引用自动跟随）。
+  护栏 `VisualLiteralBaselineTest`（视觉字面量**只许降不许升**，负向验证过）；
+  存量 461 → **352 处**（圆角等值替换 56 / 图标色归档 42 / 重复清单配色 16→4）。
+  **界面零观感变化**（token 测试 34 条全绿，取值逐位未改）。详见 `docs/ARCHITECTURE-UI.md`。
 - 🔙 **r951 Native（iOS）风格重构已被回滚（r952，用户 2026-12-10 21:0x 拍板「不好看，恢复之前」）**：
   `git revert 046a1d81` 整体撤销（19 文件 / −1046 +200）—— 暖白画布、琥珀强调色、玻璃面板色、
   8/24/26/28 圆角、Native 氛围背景、44pt 圆形顶栏按钮、figure 计数**全部回到 r950 的实现**；
@@ -231,6 +237,80 @@ r941 完成页常显胶囊；r942 大字号完成页紧凑版式 + 卡片元数�
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r953（2026-12-10 21:2x–21:3x）—— UI 架构契约层：换界面不再改页面（出货 764）
+
+### 一、要解决的问题
+
+用户 21:19 提出「把 App 架构优化一下，方便后面能随时切换 UI 或者改 UI」。
+上一轮（r951→r952）正好是反面教材：整轮重构铺了 **19 个文件**才被否。根因不是审美，是架构：
+
+| 事实 | 数字 |
+|---|---|
+| 主题层总代码 | 仅 664 行（`LqColor` 175 / `Theme` 288 / `Type` 104 …） |
+| 页面里的 `Color(0x…)` | 238 处 |
+| 页面里的 `RoundedCornerShape(数字)` | 215 处 |
+| `LqColor.xxx(dark)` 是静态函数 | 想换视觉只能改函数体 |
+| 并存的玻璃实现 | **6 套** |
+
+### 二、做了什么
+
+**① 设计契约层（`ui/theme/LqDesignSpec.kt`，新 364→现在约 300 行）**
+
+```
+页面/构件 → LqTheme.color / shape / type → LocalDesignSpec → LqDesignSpec
+                                                             ├ ClassicDesign.Light / .Dark（现行视觉，逐值搬入）
+                                                             └ 未来任意 spec（新增 1 个 object + 1 个枚举值）
+```
+
+- 20 个语义角色（canvas / surface / well / ink / ink2 / accent / danger …）、5 个圆角档、8 个字号的**可注入实例**；
+- `TabulaTheme(designVariant = …)` 是唯一开关 —— 换一个值，所有读 `LqTheme.xxx` 的页面整套跟着换；
+- `LqColor` / `LqRadius` / `LqFont` **降级为转发门面**，签名不变 ⇒ 全仓上千处引用自动跟随；
+- detekt `CompositionLocalAllowlist` 与 lint `ComposeCompositionLocalUsage` 各加一条白名单/抑制，
+  都写明了「主题层注入点是正当用法」。
+
+**② 护栏：视觉字面量只许降不许升**（`VisualLiteralBaselineTest` + `tools/lq_visual_baseline.py`）
+
+- 基线 `docs/visual-literal-baseline.txt`，当前 **352 处 / 67 文件**；
+- 新增一处 `Color(0x…)` / `RoundedCornerShape(数字.dp)` 立刻红，报错给出「基线 N → 当前 M」；
+- **负向验证做过**：往 `GlassDivider.kt` 加一行 `Color(0xFF123456)`，用例转红并指出该文件；
+- 豁免两类（token 的家）：`ui/theme/`、`components/GlassShape.kt`。
+
+**③ 存量收口 109 处（461 → 352），全部零观感**
+
+| 做法 | 数量 | 为什么零观感 |
+|---|---|---|
+| 圆角**等值**替换（`RoundedCornerShape(12.dp)` → `LqRadius.Tile`） | 56 处 / 31 文件 | 值完全相同，只换成语义名 |
+| 图标色归档到 `LqIconTint`（12 色板） | 42 处 / 7 文件 | 逐值搬入，`iconTint = Color(0xFF5E5CE6) // Indigo` 变成 `LqIconTint.Indigo` |
+| `DuplicateListScreen` 自造配色收口 | 16 → 4 | 只换等价角色；两档刻意设计的暖灰（`#2C2C2A`/`#888780`）**保留** |
+| `if (isDark) White else Black` → `primaryText` | 4 处 | 语义完全等价 |
+
+**没动的 352 处里，约 258 处是「效果叠加」**（`Color.Black.copy(alpha=0.25f)` 阴影 / 照片压暗 / 渐变遮罩）——
+它们表达「在基色上叠一层」，token 化会把设计细节抹平（`ImageCard` 的 0.72 渐变盖就是例子）。
+**这是判断而不是偷懒**，写进了 `docs/ARCHITECTURE-UI.md` §4 的三分类口诀。
+
+### 三、验证
+
+- token 护栏 34 条全绿（`LqColorTokenTest` 13 / `LqDesignTokensTest` 4 / `LqColorOnboardingTest` 4 /
+  `FontSizeTokenTest` / `FontScalePolicyTest` / `GlassShapeTokenTest` / `SheetSurfaceColorTest`）
+  ⇒ 证明转发后取值**逐位未变**；
+- 门禁 **1729 / 0 / 8** + detekt **0** + lint **0 Error / 225 warning**；
+- 修测试时踩到一类：源码护栏钉**字面量**（`GalleryGridUnifiedTest` 要求文里出现 `RoundedCornerShape(12.dp)`），
+  token 化后误红 ⇒ 改成钉「同一档」（接受 `LqRadius.Tile`），并写进注释「否则每次 token 化都要改测试」。
+
+### 四、没做的两件（都有理由）
+
+1. **`designVariant` 未持久化**：参数已通、可测，但设置页还没「外观风格」入口 ——
+   现在只有一套风格，放个只有一项的选择器没意义。**加第二套风格时一起做**。
+2. **6 套玻璃没合并**：`LiquidGlass` / `V2` / `Physical` / `Backdrop` / `Glassmorphism` / `GlassBottomSheet` 仍并存。
+   合并要逐档**真机**比对，而玻璃是观感核心、2026-12-10 已被否过一次 —— **无设备时不该动**。
+   `LqMaterial` 已把参数位备好（blurRadius / refractionCenter / edgePeak / ringWidth / falloff / alpha）。
+
+### 五、给下一手
+
+- **改 UI 只读 `docs/ARCHITECTURE-UI.md`**（角色表、加新风格三步、什么不该 token 化）；
+- 清零存按 §6 的页面族分批，每批「编译 + 门禁 + 浅深两档截图逐像素比对」；
+- 清完跑 `python tools/lq_visual_baseline.py --write` 收紧 —— **不许手改基线**。
 
 ## r952（2026-12-10 21:0x–21:1x）—— 回滚 r951 的 Native 风格重构（出货 763，**无代码新增**）
 

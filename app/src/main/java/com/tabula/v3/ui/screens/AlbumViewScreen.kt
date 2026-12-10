@@ -112,6 +112,7 @@ import com.tabula.v3.ui.util.ItemBounds
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import com.tabula.v3.ui.components.liquidglass.recordBackdrop
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqRadius
 
 /**
  * 相册视图屏幕
@@ -1217,7 +1218,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                                         )
                                     )
                                 }
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(LqRadius.Tile))
                                 .background(LqColor.card(p.isDarkTheme))
                                 .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, 
                                     onClick = {

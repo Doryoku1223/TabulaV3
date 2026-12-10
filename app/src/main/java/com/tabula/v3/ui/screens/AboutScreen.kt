@@ -82,6 +82,7 @@ import com.tabula.v3.ui.components.LqTopBar
 import com.tabula.v3.ui.components.LqDocPage
 import com.tabula.v3.ui.components.lqDocBodyStyle
 import com.tabula.v3.ui.components.lqDocHeadingStyle
+import com.tabula.v3.ui.theme.LqRadius
 
 /**
  * 关于 Tabula 页面
@@ -393,7 +394,7 @@ fun AboutScreen(
                     contentDescription = stringResource(R.string.about_brand),
                     modifier = Modifier
                         .size(120.dp)
-                        .clip(RoundedCornerShape(24.dp))
+                        .clip(RoundedCornerShape(LqRadius.Sheet))
                 )
                 
                 Spacer(modifier = Modifier.height(24.dp))
@@ -795,7 +796,7 @@ private fun UpdateDialog(
 
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(LqRadius.Sheet),
             color = backgroundColor,
             tonalElevation = 6.dp,
             modifier = Modifier

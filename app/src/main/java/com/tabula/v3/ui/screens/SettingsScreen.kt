@@ -105,6 +105,7 @@ import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.components.LqTopBar
+import com.tabula.v3.ui.theme.LqRadius
 
 /**
  * 设置屏幕 - 极简主义设计风格
@@ -156,7 +157,7 @@ fun SettingsScreen(
     }
     val textColor = when {
         // 液态玻璃深色档下底色是深色渐变，必须用白字，否则黑字糊在深色玻璃上。
-        isLiquidGlass -> if (isDarkTheme) Color.White else Color.Black
+        isLiquidGlass -> LqColor.primaryText(isDarkTheme)
         isDarkTheme -> Color.White
         else -> Color.Black
     }
@@ -513,10 +514,10 @@ private fun SettingsSearchField(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(LqRadius.Tile))
             // r596：填充 + 描边，两档主题都能一眼看出这是个可点的框。
             .background(LqColor.fillStrong(isDarkTheme))
-            .border(1.dp, LqColor.fieldBorder(isDarkTheme), RoundedCornerShape(12.dp))
+            .border(1.dp, LqColor.fieldBorder(isDarkTheme), RoundedCornerShape(LqRadius.Tile))
             .padding(start = 10.dp, end = 6.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

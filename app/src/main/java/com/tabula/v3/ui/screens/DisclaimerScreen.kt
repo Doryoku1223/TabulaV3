@@ -55,6 +55,7 @@ import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.LqRadius
 
 // iOS 18 风格颜色（与引导页/个性化页保持一致）
 private val iOS18Blue = LqColor.AccentBlue
@@ -301,7 +302,7 @@ private fun DisclaimerCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(LqRadius.Tile))
             .background(iOS18SheetBackground)
             .padding(16.dp)
     ) {

@@ -108,7 +108,7 @@ internal fun CleanupScopeSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(LqRadius.Chip))
                 .background(chipBackground)
                 .clickable(
                     indication = null,

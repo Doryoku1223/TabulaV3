@@ -76,6 +76,7 @@ import com.tabula.v3.ui.util.LqDateFormat
 import kotlinx.coroutines.launch
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.LqRadius
 
 // iOS 18 风格颜色
 private val iOS18Blue = LqColor.AccentBlue
@@ -409,7 +410,7 @@ private fun TopBarPreviewBox(displayText: String) {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(12.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(LqRadius.Chip))
                 .background(Color.White),
             contentAlignment = Alignment.Center
         ) {
@@ -851,7 +852,7 @@ private fun iOS18OptionCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(LqRadius.Tile))
             .background(iOS18SheetBackground)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -867,7 +868,7 @@ private fun iOS18OptionCard(
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(LqRadius.Chip))
                     .background(iOS18Blue.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -949,7 +950,7 @@ private fun BadgesAndQuickActionPage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(LqRadius.Tile))
                 .background(iOS18SheetBackground)
         ) {
             iOS18ToggleItem(

@@ -42,6 +42,7 @@ import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 import kotlin.math.roundToInt
 import com.tabula.v3.ui.components.rememberReduceMotion
+import com.tabula.v3.ui.theme.LqRadius
 
 /**
  * 快捷操作按钮 - 双向版本
@@ -171,7 +172,7 @@ fun QuickActionButton(
         // 高斯模糊毛玻璃容器
         FrostedGlass(
             modifier = Modifier,
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(LqRadius.Sheet),
             blurRadius = 20.dp,
             tintGradient = glassGradient,
             noiseAlpha = 0.04f,

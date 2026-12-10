@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.ui.theme.LqFont
+import com.tabula.v3.ui.theme.LqRadius
 
 /**
  * 批量选择底栏的动作项：28dp 彩色图标 + 12sp 文字纵排。
@@ -51,7 +52,7 @@ fun androidx.compose.foundation.layout.RowScope.BatchActionItem(
         // 四项总宽超屏，「删除」被顶出右缘文字竖排截断——用户实机截图实锤）。
         modifier = modifier
             .weight(1f)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(LqRadius.Tile))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 onClick()

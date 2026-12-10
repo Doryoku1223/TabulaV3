@@ -16,27 +16,29 @@ import androidx.compose.ui.unit.sp
  * 收敛映射见 spec 101；新增字号档位需要先改这张表，不要在调用点写字面量。
  */
 object LqFont {
+
+    // r953：取值转发 [ClassicDesign] 的 spec（单一事实源）。新代码请用 `LqTheme.type.xxx`。
     /** 11sp 角标、徽标、极小注释（原 8 / 10 / 10.5 / 11 / 11.5） */
-    val Micro: TextUnit = 11.sp
+    val Micro: TextUnit get() = ClassicDesign.Light.type.micro
 
     /** 13sp 次要文字、说明、时间戳（原 12 / 12.5 / 13） */
-    val Caption: TextUnit = 13.sp
+    val Caption: TextUnit get() = ClassicDesign.Light.type.caption
 
     /** 15sp 正文默认档（原 14 / 14.5 / 15） */
-    val Body: TextUnit = 15.sp
+    val Body: TextUnit get() = ClassicDesign.Light.type.body
 
     /** 17sp 强调正文、列表主文字（原 16 / 17） */
-    val Callout: TextUnit = 17.sp
+    val Callout: TextUnit get() = ClassicDesign.Light.type.callout
 
     /** 20sp 卡片与页面标题（原 18 / 20） */
-    val Title: TextUnit = 20.sp
+    val Title: TextUnit get() = ClassicDesign.Light.type.title
 
     /** 24sp 大标题（原 22 / 24） */
-    val Headline: TextUnit = 24.sp
+    val Headline: TextUnit get() = ClassicDesign.Light.type.headline
 
     /** 28sp 超大标题，如月份标题（原 28 / 32） */
-    val Display: TextUnit = 28.sp
+    val Display: TextUnit get() = ClassicDesign.Light.type.display
 
     /** 40sp 首屏大数字，如牌堆计数器（原 36 / 40 / 42 / 48 / 56） */
-    val Hero: TextUnit = 40.sp
+    val Hero: TextUnit get() = ClassicDesign.Light.type.hero
 }

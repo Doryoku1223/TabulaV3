@@ -664,6 +664,30 @@ r715/r716 把「简介 + 衍生署名」合并成一张卡时把这里原有的 
 - **r941 追加（用户拍板「胶囊要一直在」）**：完成页也不再收起 —— 直接删掉 `deckState` 那一条，
   `BatchCompletionScreen` 内容改为「够高居中、不够可滚动」并给胶囊留 `deckToggleClearance()` 的底部空隙。
 
+### 🟡 P1-16 UI 视觉字面量分批清理（r953 建好机制，剩 352 处）
+
+**现状**：`LqDesignSpec` 契约层已通（换界面不再改页面），护栏 `VisualLiteralBaselineTest`
+锁住增长（只许降不许升，负向验证过）。存量 **461 → 352 处 / 67 文件**。
+
+**为什么不是"一次清完"**：352 处里约 258 处是**效果叠加**（`Color.Black.copy(alpha=…)` 阴影 /
+照片压暗 / 渐变遮罩），token 化会把设计细节抹平；另有约 60 处是**独特局部设计**
+（重复清单的暖灰 `#2C2C2A/#888780`、月历区间高亮 `#123A5E/#E6F1FB`）。真正该收口的约 **90 处**。
+
+**怎么做**（详见 `docs/ARCHITECTURE-UI.md` §4/§6）：按页面族分批，每批
+「编译 + 门禁 + 该页浅/深两档截图逐像素比对」，清完跑 `python tools/lq_visual_baseline.py --write`。
+
+| 批次 | 范围 | 预估 |
+|---|---|---|
+| 已做 | 圆角等值替换 56 / 图标色 42 / 重复清单 16→4 | −109 |
+| 待做 1 | 设置族（SettingsRowEnv / SettingsComponents / PersonalizationScreen） | ~40 |
+| 待做 2 | 图集族（CategorizedAlbumsView / AlbumViewScreen / 图库网格） | ~50 |
+| 待做 3 | 查看器族（SwipeableImagePage / ViewerViewChrome / MediaInfoSheet） | ~30 |
+| 待做 4 | NAS 族（NasSyncScreen / NasHistoryScreen） | ~35 |
+
+**判断口诀**：问「这个值在别处是不是也有同一个角色？」有 → 收口；没有 → 它是这一处的设计决定，留着。
+
+**别做**：为了"清干净"把 258 处效果叠加也 token 化 —— 那是把设计抹平，不是架构优化。
+
 ## P2 · 记下来，别现在动
 
 | 项 | 说明 |

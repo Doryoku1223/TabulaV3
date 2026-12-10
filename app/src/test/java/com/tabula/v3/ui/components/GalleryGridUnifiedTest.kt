@@ -211,7 +211,12 @@ class GalleryGridUnifiedTest {
         val s = source()
         val body = s.substringAfter("internal fun NasGalleryTile(")
             .substringBefore("Spacer(modifier = Modifier.height(8.dp))")
-        assertTrue("NAS 瓦片圆角必须与图集卡同为 12dp", body.contains("RoundedCornerShape(12.dp)"))
+        // r953：页面里的 12dp 换成同值的语义档 LqRadius.Tile（值相同、零观感）。
+        // 断言钉「同一档」而不是「那个字面量」，否则每次 token 化都要改测试。
+        assertTrue(
+            "NAS 瓦片圆角必须与图集卡同为 12dp（LqRadius.Tile）",
+            body.contains("RoundedCornerShape(12.dp)") || body.contains("RoundedCornerShape(LqRadius.Tile)")
+        )
         assertTrue("NAS 瓦片不许再留 16dp 圆角", !body.contains("RoundedCornerShape(16.dp)"))
     }
 }

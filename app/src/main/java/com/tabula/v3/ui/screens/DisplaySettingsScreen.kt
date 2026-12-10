@@ -47,6 +47,7 @@ import com.tabula.v3.ui.components.settingsScreenBackground
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.util.HapticFeedback
+import com.tabula.v3.ui.theme.LqIconTint
 
 /**
  * r852（P1-02 第二块）：从 `SettingsScreen.kt` 原样搬出（纯搬移，未改逻辑）。
@@ -139,7 +140,7 @@ fun DisplaySettingsScreen(
             SettingsGroup(cardColor) {
                 SettingsItem(
                     icon = Icons.Outlined.Numbers,
-                    iconTint = Color(0xFF30D158), // Green
+                    iconTint = LqIconTint.Green, // Green
                     title = stringResource(R.string.display_batch_size_title),
                     // task: plurals
                     value = pluralStringResource(R.plurals.display_batch_size_value, batchSize, batchSize),
@@ -251,7 +252,7 @@ fun DisplaySettingsScreen(
 
                 SettingsSwitchItem(
                     icon = Icons.Outlined.Movie,
-                    iconTint = Color(0xFF30D158), // Green
+                    iconTint = LqIconTint.Green, // Green
                     title = stringResource(R.string.display_badge_live),
                     textColor = textColor,
                     checked = showMotionBadges,
@@ -290,7 +291,7 @@ fun DisplaySettingsScreen(
 
                 SettingsSwitchItem(
                     icon = Icons.Outlined.LocationOn,
-                    iconTint = Color(0xFFFF9500), // Orange
+                    iconTint = LqIconTint.Amber, // Orange
                     title = stringResource(R.string.display_meta_location_title),
                     textColor = textColor,
                     checked = showCardLocation,

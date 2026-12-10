@@ -63,6 +63,7 @@ import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqRadius
 
 /**
  * 引导弹窗 - 首次使用时展示
@@ -316,7 +317,7 @@ private fun GesturePage(
             Box(
                 modifier = Modifier
                     .size(70.dp, 90.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(LqRadius.Tile))
                     .background(
                         Brush.linearGradient(
                             colors = if (isDarkTheme) {

@@ -111,6 +111,7 @@ import com.tabula.v3.ui.screens.SettingsItem
 import com.tabula.v3.ui.screens.SettingsSwitchItem
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqIconTint
 
 /**
  * 外观完全复用应用既有设置页的构件（SectionHeader / SettingsGroup / Divider / SettingsSwitchItem），
@@ -157,7 +158,7 @@ fun NasSyncScreen(
     }
     val textColor = when {
         // 液态玻璃深色档是深色渐变底，必须白字。
-        isLiquidGlass -> if (isDarkTheme) Color.White else Color.Black
+        isLiquidGlass -> LqColor.primaryText(isDarkTheme)
         isDarkTheme -> Color.White
         else -> Color.Black
     }
@@ -295,7 +296,7 @@ fun NasSyncScreen(
                     SettingsGroup(cardColor) {
                         SettingsSwitchItem(
                             icon = Icons.Outlined.CloudOff,
-                            iconTint = Color(0xFFFF9500),
+                            iconTint = LqIconTint.Amber,
                             title = stringResource(R.string.nas_sync_phone_delete_mirror_title),
                             textColor = textColor,
                             checked = mirrorPhone,
@@ -331,7 +332,7 @@ fun NasSyncScreen(
 
                         SettingsSwitchItem(
                             icon = Icons.Outlined.RuleFolder,
-                            iconTint = Color(0xFFFF3B30),
+                            iconTint = LqIconTint.RedAlt,
                             title = stringResource(R.string.nas_sync_bulk_mirror_title),
                             textColor = textColor,
                             checked = policy.allowBulkMirror,
@@ -370,7 +371,7 @@ fun NasSyncScreen(
                         SettingsGroup(cardColor) {
                             SettingsItem(
                                 icon = Icons.Outlined.History,
-                                iconTint = Color(0xFFFF9500),
+                                iconTint = LqIconTint.Amber,
                                 title = com.liangqing.photos.sync.ExecutionCheckpointPolicy.progressLabel(vm.checkpoint)
                                     // 同 NasBacklogConvergenceActions：占位符数量不定，只能展开。
                                     .let { label ->
@@ -415,7 +416,7 @@ fun NasSyncScreen(
                         Divider(isDarkTheme)
                         SettingsSwitchItem(
                             icon = Icons.Outlined.Cloud,
-                            iconTint = Color(0xFF34C759),
+                            iconTint = LqIconTint.GreenAlt,
                             title = stringResource(R.string.nas_sync_require_charging),
                             textColor = textColor,
                             checked = vm.schedule.requireCharging,
@@ -424,7 +425,7 @@ fun NasSyncScreen(
                         Divider(isDarkTheme)
                         SettingsSwitchItem(
                             icon = Icons.Outlined.Cloud,
-                            iconTint = Color(0xFF34C759),
+                            iconTint = LqIconTint.GreenAlt,
                             title = stringResource(R.string.nas_sync_require_unmetered),
                             textColor = textColor,
                             checked = vm.schedule.requireUnmetered,
@@ -832,7 +833,7 @@ private fun NasCommonCard(
     SettingsGroup(cardColor) {
         SettingsItem(
             icon = Icons.Outlined.Image,
-            iconTint = Color(0xFF34C759),
+            iconTint = LqIconTint.GreenAlt,
             title = stringResource(R.string.nas_sync_open_in_gallery),
             value = if (vm.quarantineCount > 0) stringResource(R.string.nas_sync_quarantine_count, vm.quarantineCount) else "",
             textColor = textColor,

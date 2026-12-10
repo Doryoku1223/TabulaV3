@@ -88,6 +88,7 @@ import com.tabula.v3.ui.theme.TabulaColors
 import java.time.Instant
 import java.time.ZoneId
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqRadius
 
 /**
  * 三份「同步差异」清单的全屏页。它们共用 [CollectionScreen] 的外壳，
@@ -232,7 +233,7 @@ fun NasOnlyCollectionScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 4.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(LqRadius.Chip))
                         .background(MaterialTheme.colorScheme.errorContainer)
                         .padding(horizontal = 10.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -256,7 +257,7 @@ fun NasOnlyCollectionScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 4.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(LqRadius.Chip))
                         .background(MaterialTheme.colorScheme.errorContainer)
                         .padding(horizontal = 10.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically

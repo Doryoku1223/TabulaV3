@@ -11,17 +11,19 @@ import androidx.compose.ui.unit.dp
  */
 object LqRadius {
 
+    // r953：取值转发 [ClassicDesign] 的 spec（单一事实源）。新代码请用 `LqTheme.shape.xxx`。
+
     /** 行内标签：整理范围的 ScopeChip、重复清单底部的动作胶囊。 */
-    val Chip = 10.dp
+    val Chip: Dp get() = ClassicDesign.Light.shapes.chip
 
     /** 宫格瓦片封面（相册页、图库、回收站、四清单同一档）。 */
-    val Tile = 12.dp
+    val Tile: Dp get() = ClassicDesign.Light.shapes.tile
 
     /** 浮在画面上的胶囊外壳：信息胶囊、分享胶囊。 */
-    val Pill = 22.dp
+    val Pill: Dp get() = ClassicDesign.Light.shapes.pill
 
     /** 弹层：对话框、底部抽屉、设置里的卡片。 */
-    val Sheet = 24.dp
+    val Sheet: Dp get() = ClassicDesign.Light.shapes.sheet
 
     fun shape(radius: Dp) = androidx.compose.foundation.shape.RoundedCornerShape(radius)
 }

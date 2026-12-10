@@ -79,6 +79,7 @@ import com.tabula.v3.ui.components.LqTopBar
 import com.tabula.v3.ui.components.LqResponsive
 import com.tabula.v3.ui.components.LqWidthClass
 import kotlinx.coroutines.launch
+import com.tabula.v3.ui.theme.LqRadius
 
 /**
  * 使用教程屏幕 - 包含各个界面和功能的使用教程
@@ -112,7 +113,7 @@ fun TutorialScreen(
     }
     val textColor = when {
         // 液态玻璃深色档是深色渐变底，必须白字。
-        isLiquidGlass -> if (isDarkTheme) Color.White else Color.Black
+        isLiquidGlass -> LqColor.primaryText(isDarkTheme)
         isDarkTheme -> Color.White
         else -> Color.Black
     }
@@ -484,7 +485,7 @@ private fun SwipeGestureAnimationDemo(
         Box(
             modifier = Modifier
                 .size(80.dp, 100.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(LqRadius.Tile))
                 .background(cardBgColor),
             contentAlignment = Alignment.Center
         ) {
@@ -597,7 +598,7 @@ private fun GestureExplanationItem(
         Box(
             modifier = Modifier
                 .size(44.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(LqRadius.Tile))
                 .background(iconColor.copy(alpha = 0.15f)),
             contentAlignment = Alignment.Center
         ) {
@@ -820,7 +821,7 @@ private fun AlbumGridDemo(
                     Box(
                         modifier = Modifier
                             .size(50.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(LqRadius.Tile))
                             .background(
                                 albumColors[index].copy(
                                     alpha = if (index == 1) highlightAlpha else 0.2f
@@ -1187,7 +1188,7 @@ private fun SettingsDemoItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(LqRadius.Chip))
             .background(LqColor.fillOnCard(isDarkTheme))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1204,7 +1205,7 @@ private fun SettingsDemoItem(
             modifier = Modifier
                 .width(40.dp)
                 .height(24.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(LqRadius.Tile))
                 .background(if (isToggled) toggleColor else Color(0xFF787880).copy(alpha = 0.3f))
         ) {
             val offset by animateFloatAsState(

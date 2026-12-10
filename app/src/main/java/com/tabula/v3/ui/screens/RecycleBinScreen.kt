@@ -147,6 +147,7 @@ import kotlinx.coroutines.launch
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.components.LqTopBar
 import com.tabula.v3.ui.components.LqTopBarTitleAlignment
+import com.tabula.v3.ui.theme.LqRadius
 
 /**
  * 回收站屏幕 - 增强版 (重设计选中样式与弹窗)
@@ -980,7 +981,7 @@ private fun RecycleViewerActions(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(LqRadius.Tile))
                 .background(Color.White.copy(alpha = 0.15f))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                     HapticFeedback.lightTap(context)
@@ -1004,7 +1005,7 @@ private fun RecycleViewerActions(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(LqRadius.Tile))
                 .background(Color.White.copy(alpha = 0.15f))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                     HapticFeedback.lightTap(context)

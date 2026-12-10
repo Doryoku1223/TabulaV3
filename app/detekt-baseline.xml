@@ -48,6 +48,7 @@
     <ID>CompositionLocalAllowlist:LiquidGlass.kt$LocalGlassIntensityChange</ID>
     <ID>CompositionLocalAllowlist:LiquidGlass.kt$LocalLiquidGlassEnabled</ID>
     <ID>CompositionLocalAllowlist:LiquidGlass.kt$LocalLiquidGlassIntensity</ID>
+    <ID>CompositionLocalAllowlist:LqDesignSpec.kt$LocalDesignSpec</ID>
     <ID>CompositionLocalAllowlist:Theme.kt$LocalIsDarkTheme</ID>
     <ID>LambdaParameterEventTrailing:NasSyncScreen.kt$onClick</ID>
     <ID>ModifierMissing:AboutScreen.kt$AboutScreen</ID>

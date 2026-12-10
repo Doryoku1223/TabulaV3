@@ -69,6 +69,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqFont
+import com.tabula.v3.ui.theme.LqRadius
 
 /** 手机端恢复请求的 requestCode（系统弹窗自己完成，这里不读结果）。 */
 const val PHONE_RESTORE_REQUEST = 4021
@@ -241,7 +242,7 @@ fun QuarantineScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 4.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(LqRadius.Chip))
                         .background(MaterialTheme.colorScheme.errorContainer)
                         .padding(horizontal = 10.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically

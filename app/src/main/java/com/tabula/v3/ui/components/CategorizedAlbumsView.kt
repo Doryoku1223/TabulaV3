@@ -92,6 +92,7 @@ import com.tabula.v3.ui.util.toggleSelection
 import kotlin.math.roundToInt
 import com.tabula.v3.ui.components.rememberReduceMotion
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqRadius
 
 /**
  * 图库页的分类相册视图。
@@ -901,7 +902,7 @@ private fun CreateAlbumCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(LqRadius.Tile))
                 .background(LqColor.fillStrong(isDarkTheme)),
             contentAlignment = Alignment.Center
         ) {
@@ -1017,7 +1018,7 @@ internal fun OtherAlbumsCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(LqRadius.Tile))
             .background(LqColor.card(isDarkTheme))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -1055,11 +1056,11 @@ internal fun OtherAlbumsCard(
                             .align(Alignment.CenterStart)
                             .offset(x = 28.dp * index)
                             .size(44.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(LqRadius.Chip))
                             .border(
                                 2.dp,
                                 LqColor.card(isDarkTheme),
-                                RoundedCornerShape(10.dp)
+                                RoundedCornerShape(LqRadius.Chip)
                             )
                     )
                 }

@@ -85,6 +85,7 @@ import com.tabula.v3.ui.theme.LqColor
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.tabula.v3.ui.theme.LqRadius
 
 /**
  * 「NAS 多 / 手机多 / 大小不同 / 隔离区」四份清单共用的整理页。
@@ -1056,7 +1057,7 @@ private fun FilterChipsRow(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(LqRadius.Chip))
                     .background(cardColor)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },

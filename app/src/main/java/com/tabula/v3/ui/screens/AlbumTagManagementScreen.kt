@@ -98,6 +98,7 @@ import kotlin.math.roundToInt
 import com.tabula.v3.ui.components.rememberReduceMotion
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.components.LqTopBar
+import com.tabula.v3.ui.theme.LqRadius
 
 /**
  * 图集标签管理页面
@@ -474,7 +475,7 @@ fun AlbumTagManagementScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(LqRadius.Tile))
                             .background(
                                 if (isSelected) accentBlue.copy(alpha = 0.12f) else Color.Transparent
                             )
