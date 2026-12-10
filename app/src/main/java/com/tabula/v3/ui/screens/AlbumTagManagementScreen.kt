@@ -99,6 +99,7 @@ import com.tabula.v3.ui.components.rememberReduceMotion
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.components.LqTopBar
 import com.tabula.v3.ui.theme.LqRadius
+import com.tabula.v3.ui.components.LqSwitch
 
 /**
  * 图集标签管理页面
@@ -923,19 +924,13 @@ private fun ExcludeAlbumItem(
         }
 
         // 屏蔽开关
-        Box(
-            modifier = Modifier.size(40.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Switch(
-                checked = isExcluded,
-                onCheckedChange = { onToggleExcluded() },
-                colors = lqGlassSwitchColors(TabulaColors.EyeGold),
-                modifier = Modifier
-                    .height(20.dp)
-                    .scale(0.85f)
-            )
-        }
+        // r956：原来这里 height(20.dp) + 40dp 容器 ⇒ 触摸区只有 20dp（低于 Material 的 48dp 下限）。
+        // 统一走 LqSwitch 后触摸区恢复 48dp，视觉大小由组件内缩放控制。
+        LqSwitch(
+            checked = isExcluded,
+            onCheckedChange = { onToggleExcluded() },
+            accent = TabulaColors.EyeGold
+        )
     }
 }
 

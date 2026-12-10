@@ -54,7 +54,10 @@
 - detekt：@Composable 不许转发 VM（传 `urlFor`/`authHeader`）；回调进 `LaunchedEffect` 前 `rememberUpdatedState`。
 ## 代码架构（r955 起，加功能前必读）
 - **唯一入口 `docs/ARCHITECTURE-BLOCKS.md`**。真实瓶颈不是 `when`（只 37 行），是 `MainActivity` 里 **65 个 remember + 12 个局部业务函数**。
-- **页面层已达标**（`VibrationSoundScreen` 是标准形态：收参数/发回调/零状态）。缺的是**状态持有者**层。
+- **一致性台账在 `docs/ARCHITECTURE-BLOCKS.md` §6.5**：空态/顶栏/确认框/尺寸格式化/开关已统一；加载态与输入框待审计。新增控件前先看它，别再写第五个空态。
+- **查重复要看函数体，不能只看函数名**（r956 把 5 个「转发到 EmptyStateView 的包装函数」误判成 5 套实现）。
+- 控件统一的正确做法：**触摸区固定（48dp）+ 视觉缩放走 graphicsLayer + 差异（颜色）作参数**，不要为了"看起来小"去压 `height`。
+（`VibrationSoundScreen` 是标准形态：收参数/发回调/零状态）。缺的是**状态持有者**层。
 - StateHolder 用普通 `@Stable class` + `remember`，**不是 ViewModel**（本仓无 DI）；跨配置变更才升级。
 - 三条规矩：只持 applicationContext（活过 Activity）、状态 `private set` 改走方法、并发保护进类。
 - 分域顺序按**数据风险从低到高**：索引（已做）→ 图集 → 媒体池 → 牌堆会话 → 媒体操作。**删除与手感最后动**。

@@ -71,6 +71,7 @@ import com.tabula.v3.ui.util.HapticFeedback
 import kotlin.math.roundToInt
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqRadius
+import com.tabula.v3.ui.components.LqSwitch
 
 /**
  * r595：行内徽标（「实验」）——实验室页面取消后，真正实验性的功能靠它标注。
@@ -395,14 +396,12 @@ fun SettingsSwitchItem(
             modifier = Modifier.size(48.dp),
             contentAlignment = Alignment.Center
         ) {
-            Switch(
+            // r956：统一走 LqSwitch（触摸区 48dp 由组件保证，这里只保留外层居中容器）。
+            LqSwitch(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 enabled = enabled,
-                colors = lqGlassSwitchColors(TabulaColors.EyeGold),
-                // 只保留视觉缩放（graphicsLayer，不改布局），去掉原先的 height(20.dp) ——
-                // 那个把布局高度硬压到 20dp，把 Material 的 48dp 最小触摸区顶掉了。
-                modifier = Modifier.scale(0.85f)
+                accent = TabulaColors.EyeGold
             )
         }
     }
@@ -844,17 +843,14 @@ internal fun BeautifulSwitchItem(
         Spacer(modifier = Modifier.width(8.dp))
         
         // 开关 - 带触觉反馈
-        Switch(
+        // r956：统一走 LqSwitch。原来的 height(24.dp) 会把 48dp 触摸区压成 24dp，
+        // 视觉大小改由组件内的 graphicsLayer 缩放控制（点起来仍然是 48dp）。
+        LqSwitch(
             checked = checked,
-            onCheckedChange = { newValue ->
-                HapticFeedback.lightTap(context)
-                onCheckedChange(newValue)
-            },
+            onCheckedChange = onCheckedChange,
             enabled = enabled,
-            colors = lqGlassSwitchColors(TabulaColors.EyeGold),
-            modifier = Modifier
-                .height(24.dp)
-                .scale(0.9f)
+            accent = TabulaColors.EyeGold,
+            hapticOnToggle = true
         )
     }
 }

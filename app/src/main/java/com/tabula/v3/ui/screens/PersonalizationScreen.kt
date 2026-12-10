@@ -77,6 +77,7 @@ import kotlinx.coroutines.launch
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqRadius
+import com.tabula.v3.ui.components.LqSwitch
 
 // iOS 18 风格颜色
 private val iOS18Blue = LqColor.AccentBlue
@@ -1027,11 +1028,11 @@ private fun iOS18ToggleItem(
         
         Spacer(modifier = Modifier.width(12.dp))
         
-        Switch(
+        // r956：统一走 LqSwitch；颜色差异是有意保留的（本页演示 iOS 18 蓝）。
+        LqSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = lqGlassSwitchColors(iOS18Blue),
-            modifier = Modifier.scale(0.9f)
+            accent = iOS18Blue
         )
     }
 }

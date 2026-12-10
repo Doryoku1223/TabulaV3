@@ -133,6 +133,33 @@ val featureVersion = featureScanController.version
 
 ---
 
+## 6.5 一致性台账（哪些已经统一、哪些还是散落的）
+
+「能共用就共用」这件事，**大部分已经做过了**，但没有人记下来，于是每次都要重新审计一遍。
+这张表就是那份台账 —— **新增功能时先看这里，别再写第五个空态。**
+
+| 类别 | 唯一实现 | 散落情况 | 结论 |
+|---|---|---|---|
+| **空态** | `EmptyStateView`（components） | 6 处在用；`DeckScreenStates.EmptyState`、`DuplicateListScreen.EmptyState` 等都是**转发**，不是各自实现 | ✅ 已统一（r755） |
+| **顶栏** | `LqTopBar` | 21 处调用；Material3 `TopAppBar` **0 处** | ✅ 已统一 |
+| **确认框** | `LqConfirmDialog` | 17 处调用；`AlertDialog` 直接调用 **0 处** | ✅ 已统一（有护栏） |
+| **尺寸格式化** | `LqSizeFormat` | `DuplicateInventory.formatBytes` / `MediaInfo.formatBytes` 都转发到它 | ✅ 已统一 |
+| **开关** | `LqSwitch`（r956 新增） | 改造前 4 处各写参数：缩放 0.85/0.9 两档、高度 `height(20.dp)`/`height(24.dp)` 两档、金色/蓝两色 | ✅ r956 已统一（颜色仍作参数） |
+| **抽屉 / 弹层底色** | `lqSheetColor` | 7 处；有 `SheetSurfaceColorTest` | ✅ 已统一 |
+| **加载态** | ❌ 无 | 7 处原始指示器：`size(22.dp)` / `size(28.dp)` / 无尺寸混用 | 🟡 **待统一**（尺寸至少两档不一致） |
+| **输入框** | ❌ 无 | `TextField` 12 处 + `OutlinedTextField` 8 处 | 🟡 待审计（是否是同一类语义） |
+| **卡片** | `ImageCard` / `NasDeckCard` / `AppAlbumCard` | Material3 `Card(` 71 处直接调用 | ⚠️ **不要一刀切**：容器 vs 内容卡语义不同，需按用途判断 |
+| **开关触觉** | `HapticFeedback.lightTap` | 原来只有 1 处给触觉，其余 3 处没有 | ✅ r956 由 `hapticOnToggle` 统一 |
+
+**判断口诀（与视觉字面量那条同源）**：问「这个控件在别处是不是同一个角色？」
+是 → 抽一份，参数化差异（颜色/尺寸）；
+否 → 它是这一处的设计决定，留着，但在注释里写明**为什么不同**。
+
+**已知的"看起来重复但其实不是"**（别去合并）：
+- `ImageCard` / `NasDeckCard` / `AppAlbumCard`：数据源与元数据行不同，共用会拉进一堆可选参数；
+- `ModeToggle` 与 `ViewModeToggle`：前者是页面级分段、后者是列表视图切换，语义不同（r943 已定案不合并）；
+- `GlassShape.Pill` 与 `LqRadius.Pill`：一个是 Shape 对象、一个是 Dp 数值，分层不同。
+
 ## 7. 每步的验收标准（统一口径）
 
 1. **编译**：`compileDebugKotlin` 过（编译器是搬移的唯一裁判）；
