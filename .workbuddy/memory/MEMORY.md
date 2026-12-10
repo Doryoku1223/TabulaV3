@@ -17,6 +17,9 @@
   （r800 撞过：我的在途改动被另一进程当"上轮被打断"接手 → 3 个同版本号包 + 文档小节号重复）。
   撞上就只读+写文档，别抢 commit/出货。
 ## 环境与工具
+- **2026-12-10 起验机设备换成小米 14（`23127PN0CC` / houji）**：Android 17、1200×2670 / density 480（400dp）、已解锁；无线调试名 `adb-e152f205-LjxeRr._adb-tls-connect._tcp`（IP 端口会变，`adb mdns services` 现取）。**S10e 自 12 月起一直离线，不要再当默认设备**。主力机只做只读/安装，**别往相册推测试图**。
+- **纯重构/换 token 的验收**：同状态截图 + `PIL ImageChops.difference` 裁掉状态栏与导航条后 `getbbox()` 返 `None` ⇒ 逐像素零差异。r953 用它证明架构改造零观感。
+
 - 模拟器：`-no-window -no-audio -no-snapshot-load -no-boot-anim -gpu host`；进程须当前会话持有（别 `&`/Popen）。起来后三连（`adb devices`+`sys.boot_completed`+`service check package`），冷启动等 ≥15s。**绝不 `-wipe-data`**。
 - 宽屏目视的廉价路线：**模拟器** `wm density 240`（1080×2400 ⇒ 720dp）；测完 `wm density reset`。
 - adb server 会被回收 ⇒ 一条命令内自带 `adb start-server`；带 `/sdcard` 或 `/data` 的 shell 命令要 `MSYS_NO_PATHCONV=1`；串名带 `(2)`+空格（`adb -s "adb-xxx (2)._adb-tls-connect._tcp"` 可以，禁 `awk $1`）。真机无线 `adb connect ip:port`，10061 拒绝用 `adb mdns services` 现取端口。
