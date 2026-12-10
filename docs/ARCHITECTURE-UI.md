@@ -102,13 +102,16 @@ fun specFor(variant: LqDesignVariant, dark: Boolean) = when (variant) {
 
 ## 4. 什么**不该** token 化（重要，别误清）
 
-`docs/visual-literal-baseline.txt` 里剩下的 352 处**不是都该清**。按性质分三类：
+`docs/visual-literal-baseline.txt` 记的是 **352 处**（护栏口径 = `Color(0x…)` + `RoundedCornerShape(数字.dp)`，
+实测约 178 色 + 149 圆角）。**它们不是都该清**，而且口径之外还有 252 处是另一类。
+
+按性质分四类：
 
 | 类别 | 例子 | 处置 |
 |---|---|---|
 | **角色色重复** | 某页自建 `pageBg/infoBg/divider` 一整套 | ✅ 必须收口（`DuplicateListScreen` 已示范 16→4） |
 | **分类 / 品牌色** | `iconTint = Color(0xFF5E5CE6) // Indigo` | ✅ 收进 `LqIconTint`（零观感） |
-| **效果叠加** | `Color.Black.copy(alpha = 0.25f)` 阴影、照片上压暗、渐变遮罩 | ❌ **不动**。它表达「在基色上叠一层」，token 化会把设计细节抹平（`ImageCard` 里 0.72 的渐变盖就是例子） |
+| **效果叠加**（**252 处，不在护栏口径内**） | `Color.Black.copy(alpha = 0.25f)` 阴影、照片上压暗、渐变遮罩 | ❌ **不动**，也不必记进基线。它表达「在基色上叠一层」，token 化会把设计细节抹平（`ImageCard` 里 0.72 的渐变盖就是例子） |
 | **独特局部设计** | 重复清单的暖灰 `#2C2C2A / #888780`、月历的区间高亮 `#123A5E / #E6F1FB` | ❌ 不动，但要写明「为什么是独特值」 |
 
 **判断口诀**：问「这个值是不是在别处也有同一个角色？」有 → 收口；没有 → 它是这一处的设计决定，留着。
@@ -138,7 +141,8 @@ fun specFor(variant: LqDesignVariant, dark: Boolean) = when (variant) {
 | 待做 2 | 图集族（`CategorizedAlbumsView` / `AlbumViewScreen` / 图库网格） | ~50 |
 | 待做 3 | 查看器族（`SwipeableImagePage` / `ViewerViewChrome` / `MediaInfoSheet`） | ~30 |
 | 待做 4 | NAS 族（`NasSyncScreen` / `NasHistoryScreen`） | ~35 |
-| 保留 | 效果叠加（258 处，不动） | — |
+| 保留 | 独特设计值（重复清单暖灰、月历区间高亮等） | ~140 |
+| 口径外 | 效果叠加 `White/Black.copy(alpha)`（252 处，不动、不入基线） | — |
 
 **每批的验收**：`compileDebugKotlin` 过 + 全量门禁过 + 该页浅/深各一张截图与改前逐像素一致。
 
