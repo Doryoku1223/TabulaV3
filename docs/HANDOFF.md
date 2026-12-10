@@ -1,13 +1,13 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r954 交接快照 · 2026-12-10 22:0x · **玻璃已收口**）
+## 🚨 换手第一屏（r955 交接快照 · 2026-12-10 22:2x · **状态持有者第一块**）
 
 > **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近记账（r912–r922）在 `## r896` 之前；
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准。**代码基线 = r954**（玻璃去死链 + 压掉一层包装），版本 **765 / 0.62.77-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **HEAD** 以 `git log -1` 为准。**代码基线 = r955**（索引域抽成 `FeatureScanController`），版本 **766 / 0.62.78-liangqing**（`app/build.gradle.kts:34`），**未 push**。
 - 📱 **当前验机设备（2026-12-10 21:4x 起）**：**小米 14（`23127PN0CC` / houji）**，无线调试
   `adb-e152f205-LjxeRr._adb-tls-connect._tcp`（IP 会变，用 `adb mdns services` 现取）。
   Android **17**、1200×2670 / density 480（**400dp 宽**）、已解锁。**不再用 S10e 的假设**（那台 12 月起一直离线）。
@@ -15,11 +15,15 @@
 - 🔴 **装机现状（2026-12-02 06:4x 更正）**：r946–r948 三版我方都没能自动装机（S10e 一直离线），但**用户会手动装**——
   760 是他手动装的；760 上仍复现「第一次划不动」⇒ **r949 里「测的是旧包」的判断已被否定**，真因见 `## r950`。
   以后出货仍走 `python tools/lq_install.py`（装完回读版本）；但"用户没测新包"这条假设**不要再拿来当结论**。
-- **出货包**：`两清-r954-玻璃去死链与压层-0.62.77.apk`（134,735,788 B，md5 `9d9f04214b885a2c019493129e542281`，debug，**已装小米 14 并像素验证**）。
+- **出货包**：`两清-r955-索引域状态持有者-0.62.78.apk`（134,752,235 B，md5 `8488453c487af9fb5b8446a1e9ac4c8d`，debug，已装小米 14）。
   dex 19 个、最高 208 `NasDeckScreenKt`、`PASS (<255)`。
-- **GATE** = `testDebugUnitTest` **1729 / 0 失败 / 8 skipped**（r954）+ detekt **0** + lint **0 Error / 225 warning**。
+- **GATE** = `testDebugUnitTest` **1732 / 0 失败 / 8 skipped**（r955；+3 条 Controller 单测） + detekt **0** + lint **0 Error / 225 warning**。
   ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
-- 🧊 **r954 玻璃收口（本轮）**：实际是「1 核心 + 4 包装 + 1 死链」，不是 6 套实现。
+- 🧱 **r955 架构：第一个状态持有者（本轮）**：`MainActivity` 的 65 个 `remember` + 12 个局部业务函数
+  是真实瓶颈（不是 `when`）。本轮把**索引域**整块搬到 `ui/state/FeatureScanController.kt`：
+  `featureScan` / `featureVersion` + `scanMediaFeatures` 62 行逻辑（逐字未改）+ 冷启动读 meta。
+  `MainActivity` 净减約 35 行，逻辑可单测（新 3 条）。**分域路线与"加功能/页面/控件"步骤见 `docs/ARCHITECTURE-BLOCKS.md`。**
+- 🧊 **r954 玻璃收口**：实际是「1 核心 + 4 包装 + 1 死链」，不是 6 套实现。
   删死链 **−664 行**（`LiquidGlass` 6 个组件 + `LiquidGlassV2.kt` 整文件）、压掉 `BackdropLiquidGlassBox` 一层；
   6 文件 → **5**、视觉字面量 352 → **334**、包 −49 KB。
   **像素验证零观感**：顶栏 4 玻璃按钮 / 底部 ModeToggle（`AdaptiveGlass`）/ 计数行，与改动前 **0 像素**。
@@ -245,6 +249,59 @@ r941 完成页常显胶囊；r942 大字号完成页紧凑版式 + 卡片元数�
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r955（2026-12-10 22:0x–22:2x）—— 架构「搭积木」第一块：索引域抽成状态持有者（出货 766）
+
+### 一、先说我改了三遍的判断（这段对下一手最有价值）
+
+用户问「代码结构还能怎么优化，让功能/UI/控件都像搭积木」。我先给了三个方案，**都被自己的数据否掉了**：
+
+| 我一开始的判断 | 实测后 |
+|---|---|
+| 「6 套玻璃并存」→ 已在那轮修正 | 1 核心 + 4 包装 + 1 死链 |
+| 「把 37 分支 `when` 搬进注册表，MainActivity 降到 ~1500 行」 | **错**。`when` 只有 37 行；真正的大块是 26 个内联 content lambda（1190 行） |
+| 「把 26 个 content 搬出去就能瘦身」 | **错**。其中 21 个只有 4–17 行，只是"传参接线"，搬走收益 < 风险 |
+| 「业务逻辑抽出来就行」 | **不完整**。`restoreSoftDeleted` 直接读写 `deletedImages` / `allImages` / `deckRestorePush` —— **逻辑与 Compose 状态是同一团** |
+
+**最终结论（有数据支撑）**：`MainActivity` 2705 行里，真正的病根是
+**65 个 `remember` + 12 个局部业务函数（约 500–700 行）**。页面层其实已经达标
+——`VibrationSoundScreen` 早就是「收参数、发回调、内部零状态」的标准形态。
+**缺的是中间那层：状态 + 业务逻辑的家。**
+
+### 二、这一轮做的（第一个样板）
+
+新增 `app/src/main/java/com/tabula/v3/ui/state/FeatureScanController.kt`：
+
+- 从 `MainActivity` 原样搬入（**逻辑逐字未改**）：`featureScan` / `featureVersion` 两个状态、
+  `scanMediaFeatures(auto)` 全过程（进度回调 / 日志 / 空池提示 / 并发保护）、冷启动读缓存 meta；
+- `MainActivity` 只留三行接线（`remember` 一次 + 两个只读别名），11 处读取点一行未改；
+- 三条规矩写进类注释：**只持 applicationContext**（活过 Activity）、**状态 `private set`**、
+  **并发保护进类**（原先是"靠调用点自觉"）。
+
+**留在 MainActivity 的**：`featurePoolVersion` / `featureMetaReady` ——
+那是跨域的触发条件（照片+视频两段都落地才扫），不属于索引域。
+
+### 三、验证
+
+- 新 `FeatureScanControllerTest` **3 条**（空池给提示 / 初始状态干净 / 状态只读），全绿；
+- 门禁 **1732 / 0 / 8** + detekt **0** + lint **0 Error / 225 warning**；
+- 真机（小米 14）装 766 后冷启动日志：`FeatureAutoScan: cold-start pool=28008 meta=28008@… shouldScan=false`
+  ⇒ 搬走后的 `loadCachedMeta()` 正常工作，读到了 28008 项缓存；0 次 FATAL。
+
+### 四、下一手从哪接
+
+**唯一入口：`docs/ARCHITECTURE-BLOCKS.md`**。里面写了：
+
+1. 诊断数据表（哪个文件多大、哪些是真的病根）；
+2. 三层目标形状 + **为什么 StateHolder 用普通 `@Stable` class 而不是 ViewModel**（本仓无 DI，迁移成本）；
+3. **分域方案**：索引（已做）→ 图集 → 媒体池 → 牌堆会话 → 媒体操作，**按数据风险从低到高**；
+4. 「加一个功能 / 加一个页面 / 换一个控件」各自的实操步骤；
+5. **五条反例**（一次性全拆 / 先做多模块 / 引入 Hilt / 逻辑进 VM 但状态留 Compose / 为变短搬接线块）。
+
+**推荐下一刀是「图集域」**（`albums` / `selectedAlbumId` / `isAlbumMode` / `refreshAlbumCleanupInfos()`）：
+数据风险中低、无删除路径、且它自动刷新那条逻辑（r925 的媒体代数）已有测试基础。
+
+⚠️ **不要碰「媒体操作域」和「牌堆会话域」直到前三个域都稳** —— 那是删除与手感，一改就是数据安全事件。
 
 ## r954（2026-12-10 21:5x–22:0x）—— 玻璃「6 套」收口：去死链 + 压掉一层包装（出货 765）
 

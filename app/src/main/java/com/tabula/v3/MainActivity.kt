@@ -607,8 +607,17 @@ fun TabulaApp(
     val deletePipeline = remember { com.liangqing.photos.di.SyncGraph.deletePipeline(context) }
     // 深扫缓存：实况 / 屏幕录制没有系统列，只能扫一遍存下来
     val mediaFeatures = remember { com.tabula.v3.data.media.MediaFeatureRepository.get(context) }
-    var featureScan by remember { mutableStateOf(com.tabula.v3.data.media.FeatureScanUiState()) }
-    var featureVersion by remember { mutableIntStateOf(0) }
+    // r955：索引域状态与逻辑已抽到 FeatureScanController（本仓「状态持有者」样板）。
+    // 这里只留一个只读别名，11 处读取点不用改。
+    val featureScanController = remember {
+        com.tabula.v3.ui.state.FeatureScanController(
+            appContext = context.applicationContext,
+            features = mediaFeatures,
+            scope = scope
+        )
+    }
+    val featureScan = featureScanController.ui
+    val featureVersion = featureScanController.version
     /**
      * r201：全量媒体池就绪的代数。照片先到、视频后台补入，只有两段都落地才 +1 ——
      * 早半步触发自动深扫会把「屏幕录制」这类全视频类型整批漏掉。
@@ -621,64 +630,13 @@ fun TabulaApp(
         // r243「一次性补存量」：冷启动排一次后台指纹补算。页面只读已有指纹立刻出结果，
         // 不再像 r242 那样在聚类前同步等 25 秒；重复排队由 Worker 的 running 标记挡住。
         com.liangqing.photos.hash.HashBackfillScheduler.enqueueIfNeeded(context)
-        val meta = withContext(Dispatchers.IO) {
-            mediaFeatures.warmUp()
-            mediaFeatures.meta()
-        }
-        if (meta != null) {
-            featureScan = featureScan.copy(
-                scannedItems = meta.scannedItems,
-                hits = meta.hits,
-                scanVersion = featureScan.scanVersion + 1
-            )
-        }
+        // r955：读缓存 meta 并入 FeatureScanController（逻辑逐字搬移）。
+        featureScanController.loadCachedMeta()
         featureMetaReady = true
     }
 
-    /** 手动按钮与冷启动自动扫描共用的主体；[auto] 只影响日志与提示文案。 */
-    fun scanMediaFeatures(auto: Boolean = false) {
-        if (featureScan.isScanning) return
-        val pool = allImages
-        if (pool.isEmpty()) {
-            // 以前这里是静默 return：按钮点了没反应，用户分不清"没扫"还是"扫不了"。
-            // task: shell-i18n
-            featureScan = featureScan.copy(note = context.getString(R.string.shell_feature_scan_not_ready))
-            return
-        }
-        android.util.Log.i(
-            "FeatureAutoScan",
-            "start auto=$auto items=${pool.size} cached=${featureScan.scannedItems}"
-        )
-        featureScan = featureScan.copy(
-            isScanning = true,
-            done = 0,
-            total = pool.size,
-            // task: shell-i18n
-            note = if (auto) context.getString(R.string.shell_feature_scan_auto_note) else null
-        )
-        scope.launch {
-            val outcome = withContext(Dispatchers.IO) {
-                mediaFeatures.scan(pool) { progress ->
-                    featureScan = featureScan.copy(done = progress.done, total = progress.total)
-                }
-            }
-            featureScan = featureScan.copy(
-                isScanning = false,
-                done = outcome.scanned,
-                total = outcome.total,
-                scannedItems = outcome.scanned,
-                hits = outcome.hits,
-                scanVersion = featureScan.scanVersion + 1,
-                note = null
-            )
-            // 缓存变了，池子的筛选结果要重算
-            featureVersion++
-            android.util.Log.i(
-                "FeatureAutoScan",
-                "done auto=$auto items=${outcome.scanned} hits=${outcome.hits}"
-            )
-        }
-    }
+    // r955：`scanMediaFeatures` 已搬进 FeatureScanController.scan()，调用点直接用它。
+
 
     // r201：一开 App 就在后台把本机全库扫一遍（缓存够新就跳过，纯本地、不联网）。
     // 触发点挂在"照片 + 视频都落地"的代数上，而不是 isLoading —— 照片就绪时视频还没进池。
@@ -694,7 +652,7 @@ fun TabulaApp(
             "FeatureAutoScan",
             "cold-start pool=${pool.size} meta=${meta?.scannedItems ?: 0}@${meta?.scannedAt ?: 0} shouldScan=$shouldScan"
         )
-        if (shouldScan) scanMediaFeatures(auto = true)
+        if (shouldScan) featureScanController.scan(allImages, auto = true)
     }
 
     // 只登记"确认删掉了"的那些：权限分支里成功与否要等 verifyDeletion，提前记账会在用户拒绝授权时误删 NAS 副本。
@@ -1409,7 +1367,7 @@ fun TabulaApp(
                 mediaFeatures = mediaFeatures.lookupInterface,
                 featureScan = featureScan,
                 featureVersion = featureVersion,
-                onScanFeatures = { scanMediaFeatures() },
+                onScanFeatures = { featureScanController.scan(allImages) },
                 videosBlockedByPermission = !canReadVideos,
                 // r666：NAS 牌堆与手机牌堆共用「保留过的照片不再出现」名单（设置页可重置）。
                 seenKeysProvider = { preferences.getSeenKeys() },
