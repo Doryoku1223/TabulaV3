@@ -1,25 +1,34 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r957 交接快照 · 2026-12-10 22:4x · **加载态已统一**）
+## 🚨 换手第一屏（r958 交接快照 · 2026-12-10 23:3x · **输入框已收口**）
 
 > **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近记账（r912–r922）在 `## r896` 之前；
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准。**代码基线 = r957**（统一加载态），版本 **768 / 0.62.80-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **HEAD** 以 `git log -1` 为准。**代码基线 = r958**（输入框收口），版本 **769 / 0.62.81-liangqing**（`app/build.gradle.kts:34`），**未 push**。
 - 📱 **当前验机设备（2026-12-10 21:4x 起）**：**小米 14（`23127PN0CC` / houji）**，无线调试
   `adb-e152f205-LjxeRr._adb-tls-connect._tcp`（IP 会变，用 `adb mdns services` 现取）。
-  Android **17**、1200×2670 / density 480（**400dp 宽**）、已解锁。**不再用 S10e 的假设**（那台 12 月起一直离线）。
+  Android **17**、1200×2670 / density 480（**400dp 宽**）。⚠️ **2026-12-10 23:2x 实测已锁屏（`deviceLocked=1`），PIN 未知**
+  ⇒ 夜里只能装机 + 启动冒烟，做不了目视/截图；需要截图时先请用户解锁，别假设随时可用。
+  **不再用 S10e 的假设**（那台 12 月起一直离线）。
   主力机只做只读/安装，别往相册里推测试图（会污染用户照片）。
 - 🔴 **装机现状（2026-12-02 06:4x 更正）**：r946–r948 三版我方都没能自动装机（S10e 一直离线），但**用户会手动装**——
   760 是他手动装的；760 上仍复现「第一次划不动」⇒ **r949 里「测的是旧包」的判断已被否定**，真因见 `## r950`。
   以后出货仍走 `python tools/lq_install.py`（装完回读版本）；但"用户没测新包"这条假设**不要再拿来当结论**。
-- **出货包**：`两清-r957-统一加载态-0.62.80.apk`（134,752,231 B，debug，已装小米 14）。
-  dex 19 个、最高 208 `NasDeckScreenKt`、`PASS (<255)`。
-- **GATE** = `testDebugUnitTest` **1732 / 0 失败 / 8 skipped**（r957）+ detekt **0** + lint **0 Error / 225 warning**。
+- **出货包**：`两清-r958-输入框收口-0.62.81.apk`（134,752,231 B，debug，md5 `2af40205eff8ca3c83feaae5ee507232`，**已装小米 14 并回读 769**）。
+  dex 20 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`（连接页抽组件后 `ConnectionFields` 寄存器下降）。
+- **GATE** = `testDebugUnitTest` **1736 / 0 失败 / 8 skipped**（r958，比 r957 多 4 条新护栏）+ detekt **0** + lint **0 Error / 225 warning**。
   ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
-- ⏳ **r957 一致性：统一加载态（本轮）**：7 处指示器四档尺寸（圆形 16/20/22/28、进度条 4/6）
+- 🟦 **r958 一致性：输入框收口（本轮）**：审计 21 处 → **四种语义只合两种**：
+  清单页搜索行 2 处（`AlbumTopBarArea.AlbumSearchRow` 与 `CollectionScreen` 内联，字都抄过）→ `components/LqSearchRow`；
+  NAS 连接设置 6 个字段（label/singleLine/colors/fillMaxWidth 四件套逐处手写）→ `components/LqFormField`；
+  搜索页 38dp 胶囊 / 设置页灰底描边框（r596 为解决浅色看不见）/ 相册命名居中输入 **保留**（各自的页面设计决定，理由在组件 KDoc）。
+  验收：Robolectric 同尺寸并排出图 + `PIL ImageChops.difference` ⇒ 搜索行、表单字段两组均 `bbox = None`；
+  护栏 `InputFieldOnlyTest` 4 条（故意加一处 `OutlinedTextField` 立刻红，负向验证过）。
+  ⚠️ **真机没目视**（23:2x 设备锁屏、PIN 未知）：只做了启动冒烟 —— `MainActivity` resumed、logcat 0 FATAL。
+- ✅ **r957 一致性：统一加载态**：7 处指示器四档尺寸（圆形 16/20/22/28、进度条 4/6）
   ⇒ 新增 `LqLoading`（页内 24dp）/ `LqButtonLoading`（按钮内 16dp，颜色随内容色）/ `LqLinearProgress`（6dp，track 可 null 走 Material 原值）。
   真机验证：文字索引页两条进度条正常铺满、无裁切；0 次 FATAL。
 - 🔘 **r956 一致性：统一开关**：4 处 `Switch` 各自写参数（缩放 0.85/0.9、高度 `20dp`/`24dp`、金/蓝两色）
@@ -256,6 +265,47 @@ r941 完成页常显胶囊；r942 大字号完成页紧凑版式 + 卡片元数�
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r958（2026-12-10 22:5x–23:4x）—— 一致性：输入框审计 + 只合该合的两类（出货 769）
+
+### 一、为什么先审计再动手
+
+台账里输入框那行的原话是「`TextField` 12 + `OutlinedTextField` 8，🟡 待审计（是否是同一类语义）」。
+诱惑是"一刀切成一个万能输入框"，但输入框的语义全藏在边框与排列里：同一个 `OutlinedTextField`
+在 NAS 页是表单字段，在清单页是搜索行；硬合就得给它开一堆"这次不用"的参数（`LqLoading` 那条同理）。
+
+### 二、审计结果：21 处 = 四种语义，只合两种
+
+| 语义 | 处数 | 差别 | 结论 |
+|---|---|---|---|
+| 清单页搜索行（放大镜 18dp + 8dp + 单行框） | 2 | 只有占位文案资源 id 不同；`AlbumTopBarArea.AlbumSearchRow` 与 `CollectionScreen` 内联两份，字都抄过 | 合 → `components/LqSearchRow` |
+| 表单字段（浮动标签 + 单行 + 全宽 + 统一配色） | 6 | 四件套逐处手写，口令那处多 `visualTransformation` + `trailingIcon` | 合 → `components/LqFormField` |
+| 搜索页顶栏胶囊 | 1 | 38dp 高 + `ImeAction.Search` + 右侧清除键 | 保留（独立页面的主导航控件） |
+| 设置页灰底搜索框 | 1 | `fillStrong` + 1dp 描边，r596 为解决「浅色下搜索框看不见」 | 保留（填充式 ≠ 浮在底上的一条线） |
+| 相册命名弹窗居中输入 | 1 | 居中、垫在玻璃标签预览下 | 保留（那一处的设计决定） |
+
+### 三、两个组件
+
+- `LqSearchRow(value, onValueChange, placeholderRes, textColor, secondaryTextColor, modifier, horizontalPadding)`
+  —— 左右内边距默认取 `PageInsets.CONTENT_HORIZONTAL`（20dp）：原来一处写 `20.dp`、一处写常量，同值。
+- `LqFormField(labelRes, value, onValueChange, modifier, colors = LqFormFieldDefaults.colors(), trailingIcon, visualTransformation, keyboardOptions)`
+  —— `LqFormFieldDefaults.colors()` 是**纯 token** 默认色（`primaryText` / `fieldBorder` / `AccentBlue`）；
+  NAS 页仍显式传它自己的 `fieldColors`（r614 为浅色玻璃卡片单独定的透明白/实灰），**值一个没改**。
+- `AlbumSearchRow` 函数**故意删除、不留空转发** —— 留一层转发会让下一个人以为还有两份实现。
+
+### 四、验收
+
+- **零像素差异（Robolectric 替代真机）**：当晚 23:2x 设备已锁屏、PIN 未知 ⇒ 做不了同状态真机截图。
+  改为把 r957 的实现逐字复制进一次性测试、与 r958 组件**同一行并排**（避免竖向堆叠的半像素偏移）
+  出图，再用 PIL `ImageChops.difference(...).getbbox()` 复核：搜索行、表单字段两组均 **`None`**。
+  测试跑完即删（不留永久重复实现）；跑法见 `.shots` 之外的 commit message 与 `docs/TODO.md` P1-17。
+- **护栏** `InputFieldOnlyTest`（`app/src/test/java/com/tabula/v3/ui/components/`）：
+  ① 全库扫描 `OutlinedTextField(` 只允许出现在两个组件文件里；② `LqSearchRow` 恰好 2 个调用点、
+  `LqFormField` 恰好 6 个；③ 老名字 `AlbumSearchRow` 不许复活；④ 三处"保留"的 `BasicTextField` 各 1 处。
+  **负向验证**：临时新建一个用 `OutlinedTextField` 的探针文件 ⇒ 测试立刻红；删掉 ⇒ 绿。
+- **启动冒烟**：新包装机后 `monkey` 拉 `MainActivity` 至 `ResumedActivity`，logcat **0 FATAL / 0 ANR**。
+- **门禁**：1736 / 0 失败 / 8 skipped（+4 条新护栏）、detekt 0、lint 0 Error / 225 warning；
+  dex 20 个、最高 **207**（原 208，`ConnectionFields` 抽组件后寄存器下降）。
 
 ## r957（2026-12-10 22:3x–22:4x）—— 一致性：统一加载态（出货 768）
 

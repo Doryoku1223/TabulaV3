@@ -147,7 +147,7 @@ val featureVersion = featureScanController.version
 | **开关** | `LqSwitch`（r956 新增） | 改造前 4 处各写参数：缩放 0.85/0.9 两档、高度 `height(20.dp)`/`height(24.dp)` 两档、金色/蓝两色 | ✅ r956 已统一（颜色仍作参数） |
 | **抽屉 / 弹层底色** | `lqSheetColor` | 7 处；有 `SheetSurfaceColorTest` | ✅ 已统一 |
 | **加载态** | `LqLoading` / `LqButtonLoading` / `LqLinearProgress`（r957） | 改造前 7 处：圆形 16/20/22/28 四档、进度条 4/6 两档 | ✅ r957 已统一（页内 24dp、按钮内 16dp、进度条 6dp） |
-| **输入框** | ❌ 无 | `TextField` 12 处 + `OutlinedTextField` 8 处 | 🟡 待审计（是否是同一类语义） |
+| **输入框** | `LqSearchRow`（清单页搜索行）/ `LqFormField`（带标签表单字段）（r958） | 审计 21 处 → **四种语义**：清单页搜索行 2 处合并；NAS 表单 6 字段合并；搜索页胶囊 / 设置页灰底搜索 / 相册命名居中输入 **各自保留**（设计决定） | ✅ r958 已统一（有护栏 `InputFieldOnlyTest`） |
 | **卡片** | `ImageCard` / `NasDeckCard` / `AppAlbumCard` | Material3 `Card(` 71 处直接调用 | ⚠️ **不要一刀切**：容器 vs 内容卡语义不同，需按用途判断 |
 | **开关触觉** | `HapticFeedback.lightTap` | 原来只有 1 处给触觉，其余 3 处没有 | ✅ r956 由 `hapticOnToggle` 统一 |
 
@@ -158,6 +158,9 @@ val featureVersion = featureScanController.version
 **已知的"看起来重复但其实不是"**（别去合并）：
 - `ImageCard` / `NasDeckCard` / `AppAlbumCard`：数据源与元数据行不同，共用会拉进一堆可选参数；
 - `ModeToggle` 与 `ViewModeToggle`：前者是页面级分段、后者是列表视图切换，语义不同（r943 已定案不合并）；
+- `SettingsSearchField`（灰底 + 1dp 描边）与 `LqSearchRow`（放大镜 + 裸框）：r596 为解决「浅色下搜索框看不见」
+  专门改成填充式外观，和"浮在页面底上的一条线"不是同一档；`PhotoSearchScreen` 的 38dp 胶囊同理（r958）；
+- 相册命名弹窗的居中输入：字号/对齐/玻璃预览位置都是那一处的设计决定，不进 `LqFormField`（r958）；
 - `GlassShape.Pill` 与 `LqRadius.Pill`：一个是 Shape 对象、一个是 Dp 数值，分层不同。
 
 ## 7. 每步的验收标准（统一口径）

@@ -45,6 +45,7 @@ import com.tabula.v3.ui.components.yearFilterSection
 import com.tabula.v3.ui.components.JustifiedNoteText
 import com.tabula.v3.ui.components.MonthTimelineRail
 import com.tabula.v3.ui.components.PageInsets
+import com.tabula.v3.ui.components.LqSearchRow
 import com.tabula.v3.ui.components.ScrollbarProgress
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
@@ -1217,29 +1218,15 @@ if (selectionMode) {
 
 // r525（⑨）：搜索输入框——只在 searchActive 时渲染；输入即筛（shown 链上
 // name contains ignoreCase，与筛选 Dock 正交叠加）。
+// r958：与相册页顶栏的同一行合并成 components/LqSearchRow（原来两处各写一遍）。
 if (searchActive) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = PageInsets.CONTENT_HORIZONTAL, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            Icons.Rounded.Search,
-            contentDescription = null,
-            tint = secondaryTextColor,
-            modifier = Modifier.size(18.dp)
-        )
-        Spacer(Modifier.width(8.dp))
-        androidx.compose.material3.OutlinedTextField(
-            value = searchText,
-            onValueChange = { onSearchTextChange(it) },
-            placeholder = { Text(stringResource(R.string.cs_search_placeholder), color = secondaryTextColor, fontSize = LqFont.Caption) },
-            singleLine = true,
-            textStyle = androidx.compose.ui.text.TextStyle(color = textColor, fontSize = LqFont.Body),
-            modifier = Modifier.weight(1f)
-        )
-    }
+    LqSearchRow(
+        value = searchText,
+        onValueChange = onSearchTextChange,
+        placeholderRes = R.string.cs_search_placeholder,
+        textColor = textColor,
+        secondaryTextColor = secondaryTextColor
+    )
 }
     }
 }

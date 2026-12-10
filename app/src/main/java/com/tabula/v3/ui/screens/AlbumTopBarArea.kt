@@ -52,6 +52,7 @@ import com.liangqing.photos.ui.ViewModeToggle
 import com.tabula.v3.R
 import com.tabula.v3.data.model.Album
 import com.tabula.v3.ui.components.MonthTimelinePolicy
+import com.tabula.v3.ui.components.LqSearchRow
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.AlbumCountLabel
@@ -290,11 +291,12 @@ AnimatedContent(
 }
 
 // r525（⑨）：搜索输入框——只在 searchActive 时渲染（与四清单页同一形态）。
-// r621：整行抽顶层降寄存器。
+// r958：与四清单页的搜索行合并成 components/LqSearchRow（此前两处各写一遍，字都抄过）。
 if (searchActive) {
-    AlbumSearchRow(
-        searchText = searchText,
-        onSearchTextChange = onSearchTextChange,
+    LqSearchRow(
+        value = searchText,
+        onValueChange = onSearchTextChange,
+        placeholderRes = R.string.gallery_search_hint,
         textColor = textColor,
         secondaryTextColor = secondaryTextColor
     )
@@ -353,44 +355,10 @@ internal fun AlbumTopBarMenu(
 
 /**
  * r621：相册页搜索输入行（r525 形态）从 [AlbumTopBarArea] 抽出降寄存器。
+ *
+ * r958：实现已搬到 `components/LqSearchRow.kt`（与 `CollectionScreen` 的同一行合并）。
+ * 这里**故意不保留转发函数** —— 留一层空转发只会让下一个改动的人以为还有两份实现。
  */
-@Suppress("ModifierMissing", "ComposeModifierMissing")
-@Composable
-internal fun AlbumSearchRow(
-    searchText: String,
-    onSearchTextChange: (String) -> Unit,
-    textColor: Color,
-    secondaryTextColor: Color
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            Icons.Rounded.Search,
-            contentDescription = null,
-            tint = secondaryTextColor,
-            modifier = Modifier.size(18.dp)
-        )
-        Spacer(Modifier.width(8.dp))
-        androidx.compose.material3.OutlinedTextField(
-            value = searchText,
-            onValueChange = { onSearchTextChange(it) },
-            placeholder = {
-                Text(
-                    stringResource(R.string.gallery_search_hint),
-                    color = secondaryTextColor,
-                    fontSize = LqFont.Caption
-                )
-            },
-            singleLine = true,
-            textStyle = androidx.compose.ui.text.TextStyle(color = textColor, fontSize = LqFont.Body),
-            modifier = Modifier.weight(1f)
-        )
-    }
-}
 
 /**
  * r428：相册浏览页「⋯」下拉菜单——从 AlbumContentView 抽出（dex 红线：原函数寄存器 256 超 255）。

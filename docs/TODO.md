@@ -664,6 +664,25 @@ r715/r716 把「简介 + 衍生署名」合并成一张卡时把这里原有的 
 - **r941 追加（用户拍板「胶囊要一直在」）**：完成页也不再收起 —— 直接删掉 `deckState` 那一条，
   `BatchCompletionScreen` 内容改为「够高居中、不够可滚动」并给胶囊留 `deckToggleClearance()` 的底部空隙。
 
+### ✅ P1-17 输入框审计与收口 —— r958（21 处 → 两种组件 + 三处保留）
+
+**为什么先审计**：台账里原本只写了「`TextField` 12 + `OutlinedTextField` 8，待审计」。一刀切合并的诱惑很大，
+但输入框的"语义"全写在边框里 —— 同一个 `OutlinedTextField` 能是表单字段，也能是搜索行。
+
+**审计结论（四种语义，只合两种）**：
+
+| 语义 | 处数 | 结论 |
+|---|---|---|
+| 清单页搜索行（放大镜 18dp + 8dp + 单行框） | 2（`AlbumTopBarArea.AlbumSearchRow` + `CollectionScreen` 内联） | 字都抄过 ⇒ **合并为 `components/LqSearchRow`** |
+| 表单字段（浮动标签 + 单行 + 全宽 + 统一配色） | 6（`NasSyncScreen.ConnectionFields`） | 四件套逐处手写 ⇒ **合并为 `components/LqFormField`** |
+| 搜索页顶栏胶囊（38dp + `ImeAction.Search` + 清除键） | 1（`PhotoSearchScreen`） | 独立设计，保留 |
+| 设置页灰底搜索框（`fillStrong` + 1dp 描边） | 1（`SettingsScreen`） | r596 为解决「浅色看不见」专门改的，保留 |
+| 相册命名弹窗居中输入（垫在玻璃标签预览下） | 1（`AlbumDialogs`） | 那一处的设计决定，保留 |
+
+**验收**：Robolectric 同尺寸并排出图 + `PIL ImageChops.difference` ⇒ 行/字段两组均 `bbox = None`（零像素差异，
+r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护栏 `InputFieldOnlyTest` 4 条，负向验证过
+（故意加一处 `OutlinedTextField` 立刻红）。
+
 ### 🟡 P1-16 UI 视觉字面量分批清理（r953 建好机制，剩 352 处）
 
 **现状**：`LqDesignSpec` 契约层已通（换界面不再改页面），护栏 `VisualLiteralBaselineTest`

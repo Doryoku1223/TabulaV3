@@ -53,7 +53,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 // r614（用户报障⑧）：浅色模式下输入框/按钮描边显式取色用。
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -84,6 +83,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tabula.v3.R
 import com.tabula.v3.ui.components.LqButton
+import com.tabula.v3.ui.components.LqFormField
 import com.tabula.v3.ui.components.LqConfirmDialog
 import com.tabula.v3.ui.components.LqButtonTone
 import com.tabula.v3.ui.components.InfoDetail
@@ -1166,14 +1166,21 @@ private fun ConnectionFields(vm: NasSyncViewModel) {
     )
 
     Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
-        OutlinedTextField(endpoint, { endpoint = it }, label = { Text(stringResource(R.string.nas_sync_field_endpoint)) }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+        LqFormField(
+            labelRes = R.string.nas_sync_field_endpoint, value = endpoint,
+            onValueChange = { endpoint = it }, colors = fieldColors,
+            modifier = Modifier.fillMaxWidth()
+        )
         // task: small-fixes —— NAS 走 http:// 明文，紧挨地址框说清风险与可执行选择（不承诺 App 不支持的 HTTPS）。
         Detail(stringResource(R.string.nas_security_cleartext_note), LqColor.secondaryText())
-        OutlinedTextField(username, { username = it }, label = { Text(stringResource(R.string.nas_sync_field_username)) }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(
-            password, { password = it },
-            label = { Text(stringResource(R.string.nas_sync_field_password)) },
-            singleLine = true,
+        LqFormField(
+            labelRes = R.string.nas_sync_field_username, value = username,
+            onValueChange = { username = it }, colors = fieldColors,
+            modifier = Modifier.fillMaxWidth()
+        )
+        LqFormField(
+            labelRes = R.string.nas_sync_field_password, value = password,
+            onValueChange = { password = it }, colors = fieldColors,
             // r614：显隐开关——眼睛图标切换口令/明文。
             visualTransformation = if (showPassword) {
                 androidx.compose.ui.text.input.VisualTransformation.None
@@ -1190,12 +1197,23 @@ private fun ConnectionFields(vm: NasSyncViewModel) {
                     )
                 }
             },
-            colors = fieldColors,
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(share, { share = it }, label = { Text(stringResource(R.string.nas_sync_field_share)) }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(photosPath, { photosPath = it }, label = { Text(stringResource(R.string.nas_sync_field_photos_path)) }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(quarantinePath, { quarantinePath = it }, label = { Text(stringResource(R.string.nas_sync_field_quarantine_path)) }, singleLine = true, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+        LqFormField(
+            labelRes = R.string.nas_sync_field_share, value = share,
+            onValueChange = { share = it }, colors = fieldColors,
+            modifier = Modifier.fillMaxWidth()
+        )
+        LqFormField(
+            labelRes = R.string.nas_sync_field_photos_path, value = photosPath,
+            onValueChange = { photosPath = it }, colors = fieldColors,
+            modifier = Modifier.fillMaxWidth()
+        )
+        LqFormField(
+            labelRes = R.string.nas_sync_field_quarantine_path, value = quarantinePath,
+            onValueChange = { quarantinePath = it }, colors = fieldColors,
+            modifier = Modifier.fillMaxWidth()
+        )
         Detail(stringResource(R.string.nas_sync_quarantine_path_hint), LqColor.secondaryText())
         // r642（用户报障）：「保存连接设置」以前是 wrap-content、12dp 圆角、自取文字色的
         // OutlinedButton，和同页「按上面的内容执行」、与全 App 的 50dp 实心/描边按钮都不一样。
