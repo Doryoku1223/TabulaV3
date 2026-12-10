@@ -84,6 +84,7 @@ import com.tabula.v3.ui.theme.LqFont
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import com.tabula.v3.ui.components.LqLoading
 
 /**
  * r555：全库照片搜索（图库顶栏放大镜进入）。
@@ -262,7 +263,8 @@ fun PhotoSearchScreen(
                     modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(modifier = Modifier.size(22.dp), color = accentColor)
+                    // r957：页内转圈统一 24dp（原 22dp）。
+                    LqLoading(color = accentColor)
                 }
 
                 results.isEmpty() -> HintBlock(

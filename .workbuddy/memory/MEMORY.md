@@ -54,7 +54,7 @@
 - detekt：@Composable 不许转发 VM（传 `urlFor`/`authHeader`）；回调进 `LaunchedEffect` 前 `rememberUpdatedState`。
 ## 代码架构（r955 起，加功能前必读）
 - **唯一入口 `docs/ARCHITECTURE-BLOCKS.md`**。真实瓶颈不是 `when`（只 37 行），是 `MainActivity` 里 **65 个 remember + 12 个局部业务函数**。
-- **一致性台账在 `docs/ARCHITECTURE-BLOCKS.md` §6.5**：空态/顶栏/确认框/尺寸格式化/开关已统一；加载态与输入框待审计。新增控件前先看它，别再写第五个空态。
+- **一致性台账在 `docs/ARCHITECTURE-BLOCKS.md` §6.5**：空态/顶栏/确认框/尺寸格式化/开关/加载态已统一（加载态三个入口：`LqLoading`/`LqButtonLoading`/`LqLinearProgress`）；输入框待审计。新增控件前先看它，别再写第五个空态。
 - **查重复要看函数体，不能只看函数名**（r956 把 5 个「转发到 EmptyStateView 的包装函数」误判成 5 套实现）。
 - 控件统一的正确做法：**触摸区固定（48dp）+ 视觉缩放走 graphicsLayer + 差异（颜色）作参数**，不要为了"看起来小"去压 `height`。
 （`VibrationSoundScreen` 是标准形态：收参数/发回调/零状态）。缺的是**状态持有者**层。

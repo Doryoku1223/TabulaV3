@@ -684,11 +684,8 @@ fun AlbumCleanupScopePage(
                         .height(50.dp)
                 ) {
                     if (analyzingAlbumId != null) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            color = Color.White,
-                            strokeWidth = 2.dp
-                        )
+                        // r957：按钮内转圈统一走 LqButtonLoading（描边 2dp 由组件保证）。
+                        LqButtonLoading(contentColor = Color.White, size = 20.dp)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = stringResource(R.string.scope_analyzing),

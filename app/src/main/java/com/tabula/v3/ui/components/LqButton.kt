@@ -166,11 +166,8 @@ fun LqButton(
                 if (loading) {
                     // r698（Spec 审查）：loading 时保留文字（转圈+文字并排）——原 Material Button
                     // 语义是「转圈+动态文案」（如「正在分析相似照片…」），只渲染转圈会丢状态信息。
-                    CircularProgressIndicator(
-                        color = contentColor,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    // r957：按钮内转圈统一走 LqButtonLoading（16dp / 2dp 描边）。
+                    LqButtonLoading(contentColor = contentColor)
                     Spacer8()
                 } else {
                     leading?.let {

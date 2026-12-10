@@ -303,7 +303,8 @@ internal fun CleanupScopeSection(
                 fontSize = LqFont.Caption,
                 modifier = Modifier.padding(top = 14.dp)
             )
-            androidx.compose.material3.LinearProgressIndicator(
+            // r957：进度条统一 6dp（原为 Material 默认 4dp）。
+            LqLinearProgress(
                 progress = { scanState.progress },
                 modifier = Modifier
                     .fillMaxWidth()

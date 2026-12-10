@@ -100,6 +100,7 @@ import kotlin.math.abs
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqRadius
 import com.tabula.v3.ui.components.LqTopBar
+import com.tabula.v3.ui.components.LqLoading
 
 /**
  * r244：重复/相似清单改「上下双窗 + 共享缩放」。
@@ -367,7 +368,8 @@ fun DuplicateListScreen(
             when {
                 local.groups == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(color = accentColor, modifier = Modifier.size(28.dp))
+                        // r957：页内转圈统一 24dp（原 28dp）。
+                        LqLoading(color = accentColor)
                         Text(
                             text = stringResource(R.string.dup_list_detecting),
                             color = colors.secondaryText,

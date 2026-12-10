@@ -56,6 +56,7 @@ import com.tabula.v3.ui.util.HapticFeedback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.tabula.v3.ui.components.LqLinearProgress
 
 /**
  * r551：文字索引页（设置 → 浏览体验 → 文字索引）。
@@ -166,11 +167,10 @@ fun OcrIndexScreen(
                         color = textColor
                     )
                     Spacer(modifier = Modifier.height(10.dp))
-                    LinearProgressIndicator(
+                    // r957：统一走 LqLinearProgress（高度 6dp 由组件保证）。
+                    LqLinearProgress(
                         progress = { if (indexableTotal <= 0) 0f else effectiveIndexed.toFloat() / indexableTotal },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         color = accentColor,
                         trackColor = secondaryTextColor.copy(alpha = 0.18f)
                     )
@@ -375,11 +375,10 @@ private fun VisionSection(
                 color = textColor
             )
             Spacer(modifier = Modifier.height(10.dp))
-            LinearProgressIndicator(
+            // r957：统一走 LqLinearProgress。
+            LqLinearProgress(
                 progress = { if (total <= 0) 0f else effectiveIndexed.toFloat() / total },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp),
+                modifier = Modifier.fillMaxWidth(),
                 color = accentColor,
                 trackColor = secondaryTextColor.copy(alpha = 0.18f)
             )

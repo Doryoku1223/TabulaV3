@@ -146,7 +146,7 @@ val featureVersion = featureScanController.version
 | **尺寸格式化** | `LqSizeFormat` | `DuplicateInventory.formatBytes` / `MediaInfo.formatBytes` 都转发到它 | ✅ 已统一 |
 | **开关** | `LqSwitch`（r956 新增） | 改造前 4 处各写参数：缩放 0.85/0.9 两档、高度 `height(20.dp)`/`height(24.dp)` 两档、金色/蓝两色 | ✅ r956 已统一（颜色仍作参数） |
 | **抽屉 / 弹层底色** | `lqSheetColor` | 7 处；有 `SheetSurfaceColorTest` | ✅ 已统一 |
-| **加载态** | ❌ 无 | 7 处原始指示器：`size(22.dp)` / `size(28.dp)` / 无尺寸混用 | 🟡 **待统一**（尺寸至少两档不一致） |
+| **加载态** | `LqLoading` / `LqButtonLoading` / `LqLinearProgress`（r957） | 改造前 7 处：圆形 16/20/22/28 四档、进度条 4/6 两档 | ✅ r957 已统一（页内 24dp、按钮内 16dp、进度条 6dp） |
 | **输入框** | ❌ 无 | `TextField` 12 处 + `OutlinedTextField` 8 处 | 🟡 待审计（是否是同一类语义） |
 | **卡片** | `ImageCard` / `NasDeckCard` / `AppAlbumCard` | Material3 `Card(` 71 处直接调用 | ⚠️ **不要一刀切**：容器 vs 内容卡语义不同，需按用途判断 |
 | **开关触觉** | `HapticFeedback.lightTap` | 原来只有 1 处给触觉，其余 3 处没有 | ✅ r956 由 `hapticOnToggle` 统一 |
