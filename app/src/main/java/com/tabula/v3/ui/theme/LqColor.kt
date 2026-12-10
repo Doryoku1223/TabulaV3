@@ -4,6 +4,10 @@ import androidx.compose.ui.graphics.Color
 
 /**
  * r260：视觉 token。放这里是为了让"改一档 = 全 App 一起改"，而不是 76 处各改各的。
+ *
+ * r951（Native 风格重构）：取值**全部转发** `NativeDesign`（见 DESIGN.md §10.1/§10.2）。
+ * 本文件保留是因为全仓上千处引用它；新代码请直接用 `NativeDesign`，
+ * 这里只承诺"角色 → 取值"的映射不变。
  */
 object LqColor {
 
@@ -14,26 +18,26 @@ object LqColor {
      * 真机浅色实测 primary 是近黑 rgb(55,55,56)，而未激活态灰是 rgb(102,102,102) ——
      * 只差一档灰度，等于没有状态（回收站顶栏那枚开关就是当时的现场）。
      */
-    val AccentBlue = Color(0xFF007AFF)
+    val AccentBlue = NativeDesign.TintLight  // r951：全 App 唯一强调色改为琥珀（原生蓝退场）
 
     /**
      * r266：金黄底上的文字色（黑）。与 `TabulaColors.CatBlack` 同值（#1A1A1A）。
      * r681（用户拍板：设置家族主按钮统一蓝）：搭档 token [PrimaryAction] 已退役，
      * 本色保留——浅色档描边按钮（NasActionStyle.SECONDARY）的字仍用它（黑字白底描边）。
      */
-    val OnPrimaryAction = Color(0xFF1A1A1A)
+    val OnPrimaryAction = NativeDesign.InkLight  // r951：glow 主按钮上的字取 ink
 
     /**
      * 次要文字的浅色档。与 `LightColorScheme.onSurfaceVariant` 同值（666666），
      * 对页面背景 F2F2F7 的对比度 5.15:1，过小字 AA（4.5:1）。
      */
-    val SecondaryTextLight = Color(0xFF666666)
+    val SecondaryTextLight = NativeDesign.Ink2Light
 
     /**
      * 次要文字的深色档。与 `DarkColorScheme.onSurfaceVariant` 同值（B0B0B0），
      * 对背景 1C1C1E 的对比度 7.85:1。
      */
-    val SecondaryTextDark = Color(0xFFB0B0B0)
+    val SecondaryTextDark = NativeDesign.Ink2Dark
 
     /**
      * 次要文字按主题取值。
@@ -72,8 +76,7 @@ object LqColor {
     fun onboardingSheet(dark: Boolean): Color = card(dark)
 
     /** 三页主文字（标题、正文）。 */
-    fun onboardingTextPrimary(dark: Boolean): Color =
-        if (dark) Color.White else Color(0xFF000000)
+    fun onboardingTextPrimary(dark: Boolean): Color = NativeDesign.ink(dark)
 
     /** 三页次要文字：直接复用全 App 唯一一档，避免再养一套灰。 */
     fun onboardingTextSecondary(dark: Boolean): Color = secondaryText(dark)
@@ -94,24 +97,19 @@ object LqColor {
     // token 要的是「此刻真相 + 改一档全 App 一起改」，不跟着实验开关抖动。
 
     /** 页面 / 整屏底色。拍板归一：深色纯黑、浅色 #F2F2F7（`WarmWhite` #FAF9F7 已并入此档）。 */
-    fun background(dark: Boolean): Color =
-        if (dark) Color.Black else Color(0xFFF2F2F7)
+    fun background(dark: Boolean): Color = NativeDesign.canvas(dark)
 
     /** 卡片 / 列表行 / 面板底色：深色 #1C1C1E、浅色纯白。 */
-    fun card(dark: Boolean): Color =
-        if (dark) Color(0xFF1C1C1E) else Color.White
+    fun card(dark: Boolean): Color = NativeDesign.glassOpaque(dark)
 
     /** 抬升一层的卡片（弹窗、浮层、贴在页面底色上的小卡）：深色 #2C2C2E、浅色纯白。 */
-    fun cardElevated(dark: Boolean): Color =
-        if (dark) Color(0xFF2C2C2E) else Color.White
+    fun cardElevated(dark: Boolean): Color = NativeDesign.glassOpaque(dark)
 
     /** 卡片**内部**的次级填充块（输入框底、小图标底、chip 底）：深色 #2C2C2E、浅色 #F2F2F7。 */
-    fun fillOnCard(dark: Boolean): Color =
-        if (dark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)
+    fun fillOnCard(dark: Boolean): Color = NativeDesign.well(dark)
 
     /** 胶囊轨道 / 占位块这类「比 fillOnCard 再深一档的浅色」：深色 #2C2C2E、浅色 #E5E5EA。 */
-    fun fillStrong(dark: Boolean): Color =
-        if (dark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)
+    fun fillStrong(dark: Boolean): Color = NativeDesign.wellStrong(dark)
 
     /**
      * 输入框 / 搜索框的**描边**（r596）：深色 #3A3A3C、浅色 #D1D1D6。
@@ -122,8 +120,7 @@ object LqColor {
      * #D1D1D6 对页面底 1.29:1，肉眼一眼能看出「这里有个框」。深色取 #3A3A3C，
      * 与 [fillStrong] 的 #2C2C2E 差一档，同样能收边。
      */
-    fun fieldBorder(dark: Boolean): Color =
-        if (dark) Color(0xFF3A3A3C) else Color(0xFFD1D1D6)
+    fun fieldBorder(dark: Boolean): Color = NativeDesign.hairline(dark)
 
     /**
      * 主文字（标题、正文、图标）。
@@ -132,44 +129,38 @@ object LqColor {
      * `0xFF1C1C1E` 两档少数派，对浅背景 #F2F2F7 的对比度分别是 17.4:1 / 15.9:1，
      * 归一成纯黑 19.6:1 —— 观感几乎不变，但从此只有一档。
      */
-    fun primaryText(dark: Boolean): Color =
-        if (dark) Color.White else Color.Black
+    fun primaryText(dark: Boolean): Color = NativeDesign.ink(dark)
 
     /** 分隔线 / 描边：深色 #38383A、浅色 #E5E5EA。 */
-    fun divider(dark: Boolean): Color =
-        if (dark) Color(0xFF38383A) else Color(0xFFE5E5EA)
+    fun divider(dark: Boolean): Color = NativeDesign.hairline(dark)
 
     /** 开关 / 滑块的未激活轨道：深色 #3A3A3C、浅色 #E5E5EA。 */
-    fun controlTrack(dark: Boolean): Color =
-        if (dark) Color(0xFF3A3A3C) else Color(0xFFE5E5EA)
+    fun controlTrack(dark: Boolean): Color = NativeDesign.well(dark)
 
     /** 输入框填充（位于卡片或页面之上）：深色 #3A3A3C、浅色 #F2F2F7。 */
-    fun inputFill(dark: Boolean): Color =
-        if (dark) Color(0xFF3A3A3C) else Color(0xFFF2F2F7)
+    fun inputFill(dark: Boolean): Color = NativeDesign.well(dark)
 
     /**
      * 反色按钮底（深色下浅、浅色下白——即「在浅色页上看起来像白按钮」那一类）：
      * 深色 `CatBlackLight` #2D2D2D、浅色纯白。文字走 [onElevatedControl]。
      */
-    fun elevatedControl(dark: Boolean): Color =
-        if (dark) TabulaColors.CatBlackLight else Color.White
+    fun elevatedControl(dark: Boolean): Color = NativeDesign.glassOpaque(dark)
 
     /** [elevatedControl] 上的文字 / 图标：深色纯白、浅色 `CatBlack` #1A1A1A。 */
-    fun onElevatedControl(dark: Boolean): Color =
-        if (dark) Color.White else TabulaColors.CatBlack
+    fun onElevatedControl(dark: Boolean): Color = NativeDesign.ink(dark)
 
     /**
      * 主动作面（金黄按钮 / 金黄开关）：深色 `EyeGold` #FFD54F、浅色 `CatBlack` #1A1A1A。
      * 文字走 [onActionSurface]。
      */
-    fun actionSurface(dark: Boolean): Color =
-        if (dark) TabulaColors.EyeGold else TabulaColors.CatBlack
+    fun actionSurface(dark: Boolean): Color = NativeDesign.glow(dark)
 
     /** [actionSurface] 上的文字：深色 `CatBlack` #1A1A1A（金底黑字）、浅色纯白。 */
-    fun onActionSurface(dark: Boolean): Color =
-        if (dark) TabulaColors.CatBlack else Color.White
+    @Suppress("UnusedParameter")
+    fun onActionSurface(dark: Boolean): Color = NativeDesign.InkLight  
+    // r951：glow 底（两种外观都是）上压 ink，上游硬规则「不要在琥珀上写白字」。
 
     /** 反色浮层（深色 toast / snackbar：浅色主题下是深底）：深色 #2C2C2E、浅色 #1C1C1E。 */
     fun inverseSurface(dark: Boolean): Color =
-        if (dark) Color(0xFF2C2C2E) else Color(0xFF1C1C1E)
+        if (dark) Color(0xFF26262A) else NativeDesign.InkLight
 }

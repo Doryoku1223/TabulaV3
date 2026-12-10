@@ -49,6 +49,12 @@
 - `AlbumEditDialog.existingAlbumNames` 已 ImmutableList；内部 `remember(name, existingAlbumNames)` 两个 key 都不能少。`DeckScreen.kt` 那处只转了类型，`remember` 待有设备补。
 - **被 lint baseline 压住的问题不会因代码变好而消失，挪行号就翻出来报错**。撞上按规则真修（如 `ComposableParamOrder` 把无默认值参数排前面），**不重建 baseline 吸收**。
 - detekt：@Composable 不许转发 VM（传 `urlFor`/`authHeader`）；回调进 `LaunchedEffect` 前 `rememberUpdatedState`。
+## 设计系统（r951 起）
+- **样式单一事实源 = 根目录 `DESIGN.md` + `ui/theme/NativeDesign.kt`**。改颜色/圆角/间距/字号/玻璃材质只动这两个，再让 `LqColor`/`LqRadius` 转发；页面里不许写死十六进制或圆角数值。
+- 硬规则：暖白画布 `#F6F6F4`（深 `#0B0B0D`）、顶部冷雾 + 一处暖光、玻璃面板 24/26/28 + 0.5dp 亮边 + 一层软阴影、**一个色相**（琥珀 `#B4791F`，每屏 2–4 处）、figure 用 500 字重 + 灰色小单位、**8 与 24 之间不许有圆角**。
+- **牌堆页不套氛围**（用户 2026-12-10 拍板）：照片优先页只留画布；氛围给列表/设置/表单/详情。
+- 改 token 必须同时改 `LqColorTokenTest` 等护栏（它们钉具体值，等于强制"你是故意的吗"）。
+
 ## 视觉与文案
 - `LqColor.xxx(isDark)`；新角色先定义并同步 `LqColorTokenTest`。浅底 #F2F2F7/深底纯黑/卡片白与 #1C1C1E。⚠️ 批量替换脚本**跳过 `LqColor.kt`**。
 - `TextAlign.Justify` 对中文无效 ⇒ 一律 `JustifiedNoteText`（末行不拉伸；`bodySmall` 自带 0.4sp 要叠加）。**外层不要 `fillMaxWidth`**（放进 Row 会把兄弟压成竖排）。

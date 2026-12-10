@@ -16,16 +16,20 @@ import kotlin.math.pow
 class LqDesignTokensTest {
 
     @Test
-    fun `生效态蓝等于真机实测的 0,122,255`() {
-        assertEquals(Color(0xFF007AFF), LqColor.AccentBlue)
+    fun `强调色是唯一琥珀 B4791F_系统蓝退场`() {
+        // r951（Native）：全 App 一个色相，选中态一律琥珀；系统蓝 #007AFF 不再出现。
+        assertEquals(Color(0xFFB4791F), LqColor.AccentBlue)
     }
 
     @Test
     fun `圆角档位按角色固定`() {
-        assertEquals(10.dp, LqRadius.Chip)
-        assertEquals(12.dp, LqRadius.Tile)
-        assertEquals(22.dp, LqRadius.Pill)
-        assertEquals(24.dp, LqRadius.Sheet)
+        // r951（Native）：上游硬规则「8 与 24 之间不许出现任何圆角」——
+        // chip/pill 收成胶囊，图片类瓦片落到 8，面板 26，弹层 28。
+        assertEquals(NativeDesign.RadiusFull, LqRadius.Chip)
+        assertEquals(NativeDesign.RadiusFull, LqRadius.Pill)
+        assertEquals(NativeDesign.RadiusRibbon, LqRadius.Tile)
+        assertEquals(NativeDesign.RadiusPanel, LqRadius.Panel)
+        assertEquals(NativeDesign.RadiusHero, LqRadius.Sheet)
     }
 
     /**
@@ -37,8 +41,8 @@ class LqDesignTokensTest {
      */
     @Test
     fun `次要文字 token 等于主题层的两个值`() {
-        assertEquals(Color(0xFF666666), LqColor.SecondaryTextLight)
-        assertEquals(Color(0xFFB0B0B0), LqColor.SecondaryTextDark)
+        assertEquals(Color(0xFF6E6E73), LqColor.SecondaryTextLight)
+        assertEquals(Color(0xFF98989F), LqColor.SecondaryTextDark)
         assertEquals(LqColor.SecondaryTextLight, LqColor.secondaryText(dark = false))
         assertEquals(LqColor.SecondaryTextDark, LqColor.secondaryText(dark = true))
     }
@@ -61,12 +65,12 @@ class LqDesignTokensTest {
         }
 
         assertTrue(
-            "浅色 666666 对 F2F2F7 应 ≥ 4.5，实际 ${contrast(LqColor.SecondaryTextLight, 0xF2F2F7)}",
-            contrast(LqColor.SecondaryTextLight, 0xF2F2F7) >= 4.5
+            "浅色 6E6E73 对暖白画布 F6F6F4 应 ≥ 4.5，实际 ${contrast(LqColor.SecondaryTextLight, 0xF6F6F4)}",
+            contrast(LqColor.SecondaryTextLight, 0xF6F6F4) >= 4.5
         )
         assertTrue(
-            "深色 B0B0B0 对 1C1C1E 应 ≥ 4.5，实际 ${contrast(LqColor.SecondaryTextDark, 0x1C1C1E)}",
-            contrast(LqColor.SecondaryTextDark, 0x1C1C1E) >= 4.5
+            "深色 98989F 对 0B0B0D 应 ≥ 4.5，实际 ${contrast(LqColor.SecondaryTextDark, 0x0B0B0D)}",
+            contrast(LqColor.SecondaryTextDark, 0x0B0B0D) >= 4.5
         )
     }
 }

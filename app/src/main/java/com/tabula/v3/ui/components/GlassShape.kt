@@ -24,7 +24,8 @@ object GlassShape {
     val Pill: Shape = CircleShape
 
     /** 44dp 圆角方（顶栏图标底块）：r=12 有意小于半高 22，保留"方"的手感，不参与胶囊化。 */
-    val IconButton: Shape = RoundedCornerShape(12.dp)
+    // r951（Native）：顶栏动作一律 44pt 玻璃**圆**（上游硬规则「toolbar actions are 44pt glass circles」）。
+    val IconButton: Shape = CircleShape
 
     /** 全宽贴边条（图库顶栏、页码条）：贴着屏幕边，不做圆角。 */
     val FullBleed: Shape = RectangleShape

@@ -98,21 +98,29 @@ internal fun DeckTagModeArea(
                 ) {
                     // 卡片下方统一显示当前批次剩余张数
                     // 图集清理模式的组数信息已在左上角TopBar显示
-                    val statusText = if (isAlbumCleanupMode) {
-                        // task: plurals
-                        pluralStringResource(R.plurals.deck_tag_remaining_group, remaining, remaining)
+                    // r951（Native）：这里原本是一行 13sp、字距 2、50% 透明的灰字 —— 三样都不合风格。
+                    // 上游要求「每屏最响的是一个 figure」：数字 36sp/500 ink + 单位 17sp ink-2 压基线。
+                    // 图集清理模式仍是"组"语义，保留 plurals 文案。
+                    if (isAlbumCleanupMode) {
+                        Text(
+                            text = pluralStringResource(
+                                R.plurals.deck_tag_remaining_group, remaining, remaining
+                            ),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.Medium
+                            ),
+                            color = textColor.copy(alpha = 0.7f),
+                            fontSize = LqFont.Caption
+                        )
                     } else {
-                        stringResource(R.string.deck_tag_remaining_pending, remaining)
+                        com.tabula.v3.ui.theme.NativeDesign.NativeFigure(
+                            value = remaining.toString(),
+                            unit = stringResource(R.string.deck_remaining_unit),
+                            dark = com.tabula.v3.ui.theme.LocalIsDarkTheme.current,
+                            figureSize = com.tabula.v3.ui.theme.NativeDesign.Type.TileFigure,
+                            unitSize = com.tabula.v3.ui.theme.NativeDesign.Type.TileUnit
+                        )
                     }
-                    Text(
-                        text = statusText,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            letterSpacing = 2.sp,
-                            fontWeight = FontWeight.Medium
-                        ),
-                        color = textColor.copy(alpha = 0.5f),
-                        fontSize = LqFont.Caption
-                    )
                     // 视频在照片之后后台装载：给一句轻提示，让"怎么视频还没出现"有答案。
                     if (videosLoading) {
                         Text(
