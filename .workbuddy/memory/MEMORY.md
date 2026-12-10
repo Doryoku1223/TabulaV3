@@ -50,6 +50,7 @@
 - **被 lint baseline 压住的问题不会因代码变好而消失，挪行号就翻出来报错**。撞上按规则真修（如 `ComposableParamOrder` 把无默认值参数排前面），**不重建 baseline 吸收**。
 - detekt：@Composable 不许转发 VM（传 `urlFor`/`authHeader`）；回调进 `LaunchedEffect` 前 `rememberUpdatedState`。
 ## 视觉与文案
+- **Native/iOS 风格重构已被用户否决（2026-12-10）**：暖白画布 / 琥珀强调色 / 玻璃面板 / 大号 figure 数字 / 氛围光的整套重构（r951，`DESIGN.md` + `NativeDesign.kt`）做了之后用户说"不好看，恢复之前"，已 `git revert`（r952）。**不要再主动提这套方向**；现有视觉（#F2F2F7 浅底 / 纯黑深底 / 系统蓝 / 10-24 圆角）就是用户认可的基线。若要重做先问被否的原因，别直接重放 `git show 046a1d81`。
 - `LqColor.xxx(isDark)`；新角色先定义并同步 `LqColorTokenTest`。浅底 #F2F2F7/深底纯黑/卡片白与 #1C1C1E。⚠️ 批量替换脚本**跳过 `LqColor.kt`**。
 - `TextAlign.Justify` 对中文无效 ⇒ 一律 `JustifiedNoteText`（末行不拉伸；`bodySmall` 自带 0.4sp 要叠加）。**外层不要 `fillMaxWidth`**（放进 Row 会把兄弟压成竖排）。
 - 确认框只 `LqConfirmDialog`（`LqConfirmDialogOnlyTest`）；弹层底色只走 `lqSheetColor(isDark)`（`SheetSurfaceColorTest`），判深色先量对比度（AA 4.5:1）。
