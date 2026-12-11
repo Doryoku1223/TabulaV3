@@ -1,31 +1,33 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r965 交接 · 2026-12-11）
+## 🚨 换手第一屏（r966 交接 · 2026-12-11）
 
 > **只读 §0–§4 就能开工**；逐轮明细在 `## r9xx` 小节（`grep -n "^## r9" docs/HANDOFF.md` 定位）。
 > ⚠️ `#### 历史：r765 交接清单` 与其后的 **§7–§12** 是 **r765 时代快照**（§9 判定不做、§10 红线仍有效），其余**不要当现状读**。
 
 ### 0. 一句话现状
 
-- **基线**：`master` 干净；**r965 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
-  代码 **r965**，版本 **775 / 0.62.87-liangqing**（`app/build.gradle.kts:34`），**未 push**。
-- **出货包**：`两清-r965-设置族31处字面量收口-0.62.87.apk`（debug，134,735,851 B，md5 `29293403385587f388fb6d296fbc76c3`），
-  **已装模拟器**（`emulator-5554`，AVD `tdashcam_phone`，Android 16）浅/暗两档目视过 6 屏（设置首屏 / 显示设置 / 个性化第 1–3 页），**未装真机**。
+- **基线**：`master` 干净；**r966 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
+  代码 **r966**，版本 **776 / 0.62.88-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **出货包**：`两清-r966-九个零调用圆角helper收口-0.62.88.apk`（debug，134,735,847 B，md5 `d5d0553172ca6a902a44cea72760a6f6`），
+  **未装设备**（模拟器与真机都没装；本轮是删死码 + 改注释，界面零变化，没重跑目视）。
   旧包全在仓库根目录，**不删**（出货留档）。
-- **门禁（r965 全量实跑，2m16s）**：`testDebugUnitTest` **1755 / 0 失败 / 8 skipped** + detekt **0** +
-  lint **0 Error / 225 warning**；dex 20 个、最高 **207** `NasDeckScreenKt`（红线 255）。
-- **这一轮改了什么**：P1-16 设置族的最后 **31 处**视觉字面量收口（用户拍板：删死代码 + 加 4 个圆角档 + 7 个常量）。
-  `SettingsComponents.kt` 10→0、`PersonalizationScreen.kt` 20→0、`SettingsScreen.kt` 1→0，基线 **315 → 284**；
-  三张既有 golden 用 PIL 证**浅色/暗色都零像素差异**，另加设置页深色 golden；
-  模拟器浅/暗两档目视 6 屏，圆角与两张插画灰没走样。见 `## r965`。
+- **门禁（r966 全量实跑，6m41s）**：`testDebugUnitTest` **1755 / 0 失败 / 8 skipped** + detekt **0** +
+  lint **0 Error / 225 warning / 2 Information**；dex 20 个、最高 **207** `NasDeckScreenKt`（红线 255）。
+- **这一轮改了什么**：只做代码卫生 —— 删掉 `LqShapes` 里 9 个**全仓零调用**的 `xxxShape()` 快捷方法
+  （4 个 r965 新加的 + 5 个更早的），并把 `badge` / `inset` 两档注释补成真实用途
+  （6dp 也用于预览小卡里的小缩略图、8dp 也用于预览里的照片卡）。**零像素变化**（删的是没人调用的代码），
+  基线仍 **284 处 / 60 文件**。见 `## r966`。
+- **上一轮（r965）**：P1-16 设置族最后 **31 处**视觉字面量收口，基线 315 → 284，三张 golden PIL 零差异，
+  模拟器浅/暗 6 屏目视过。见 `## r965`。
 - **唯一没做完的事**：**r958 / r959 / r960 三轮真机没人眼看过**（只有模拟器，且模拟器只验了本轮这一页）。
   r958 装机时设备锁屏（PIN 未知），r959–r961 真机不在网内。解锁并联网后一并补，清单见 `## r958`–`## r960` 各节 §五。
 - **一句话判断**：代码侧干净（门禁全绿）；P1-16 的**设置族已结项**（剩下的都在别的域）；风险仍是「三轮结构改动没上过真机」，
-  本轮模拟器浅/暗 6 屏目视过，但**没上真机**。
+  r965 在模拟器浅/暗 6 屏目视过，r966 只删死码所以没再目视，但两者都**没上真机**。
 
 ### 1. 接手第一件事（照做，别跳；约 15 分钟）
 
-1. **核基线**：`git log -1` → `git status`（应干净）→ `sed -n '33,36p' app/build.gradle.kts`（应 775 / 0.62.87）。
+1. **核基线**：`git log -1` → `git status`（应干净）→ `sed -n '33,36p' app/build.gradle.kts`（应 776 / 0.62.88）。
 2. **读三份判据**（只读这三份就够开工）：
    `.workbuddy/skills/liangqing-dev/SKILL.md`（硬规则）、
    `docs/ARCHITECTURE-BLOCKS.md`（代码分层 + **§6.5 一致性台账**）、
@@ -34,7 +36,7 @@
    ```
    cmd //c ".\gradlew.bat :app:testDebugUnitTest :app:detekt :app:lintDebug :app:assembleDebug --console=plain --rerun-tasks" > .shots/gate-rNNN.log 2>&1
    ```
-   期望 **1749 / 0 / 8** + detekt 0 + lint 0 Error / 227 warning。
+   期望 **1755 / 0 / 8** + detekt 0 + lint 0 Error / 225 warning。
 4. **找设备**（设备默认是**小米 14**，不是 S10e）：
    ```
    adb start-server; adb mdns services          # 现取 ip:port，认 adb-e152f205-LjxeRr
@@ -252,6 +254,43 @@
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r966（2026-12-11）—— `LqShapes` 9 个零调用 `xxxShape()` 收口 + `badge`/`inset` 注释校准（出货 776）
+
+### 一、为什么开这一轮
+
+r965 出货后用户要求「用新眼睛复查」。复查（只读，未改码）结论里只有一条真问题：
+`LqShapes` 里 9 个 `xxxShape()` 快捷方法**全仓 0 调用** —— 4 个是本轮新加的（`badgeShape`/`insetShape`/`frameShape`/`groupShape`），
+5 个更早就没人用（`chipShape`/`tileShape`/`pillShape`/`sheetShape`/`fieldShape`）。
+页面一致写 `RoundedCornerShape(LqRadius.Xxx)`，没人用 `LqTheme.shape.xxxShape()`。
+用户拍板：开 r966 单独收这一笔（源码一改就与已出货的 775 不一致，所以要单开一轮并重新出货）。
+
+### 二、改了什么
+
+| 文件 | 改法 |
+|---|---|
+| `ui/theme/LqDesignSpec.kt` | `LqShapes` 删掉 9 个 `xxxShape()`；类体空了，退回纯数据类（`) { … }` → `)`）。`badge` / `inset` 注释补全真实用途 |
+| `ui/theme/LqRadius.kt` | `Badge` / `Inset` 两个 getter 的 KDoc 同步 |
+
+注释现在写的是事实：`badge`(6dp) = 行内徽标 + 预览小卡里的小缩略图（个性化页 40×55 堆叠卡、30×55 / 45×35 示意卡）；
+`inset`(8dp) = 32dp 图标底 + 数值气泡 + 预览里的照片卡（50×67 固定比例卡）。
+原注释只写「（「实验」）」「图标底/数值气泡」，没覆盖预览小卡，容易下次误把这两档当成单一角色而拆错。
+
+**没动**：4 个圆角档位（值都必要，无重复）；`LqRadius.Pill`（0 调用但属 r260 建的兼容门面，且被 `LqDesignTokensTest` 钉住）。
+
+### 三、验收
+
+- 删的全是**零调用代码**，改的是**注释** ⇒ 界面零变化，本轮**没重跑 golden、没装设备目视**（不要当成漏验）。
+- 门禁全量：**1755 / 0 / 8** + detekt **0** + lint **0 Error / 225 Warning / 2 Information**，与 r965 逐项相同
+  —— 说明没有任何测试依赖这 9 个方法。
+- 基线仍 **284 处 / 60 文件**（这些方法里只有 `Dp` 变量，没有字面量）。
+- 出货：`两清-r966-九个零调用圆角helper收口-0.62.88.apk`（debug，134,735,847 B，md5 `d5d0553172ca6a902a44cea72760a6f6`），
+  aapt2 **776 / 0.62.88-liangqing**，dex 20 个、最高 **207** `NasDeckScreenKt`，红线 PASS。
+
+### 四、没做的
+
+- 真机仍未验（`adb devices` 只有模拟器，本轮也没起模拟器）。
+- P1-16 剩余 **284 处 / 60 文件**未开工；下一批按用户拍板顺序：**图集族 → 查看器族 → NAS 族**，动新域前先出选择题。
 
 ## r965（2026-12-11）—— P1-16 设置族 31 处字面量清零（基线 315→284；出货 775）
 

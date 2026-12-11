@@ -723,6 +723,16 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 门禁 **1755 / 0 / 8** + detekt 0 + lint 0/225；基线 315 → **284**；出货 775。
 已装模拟器（Android 16）浅/暗两档目视 6 屏（设置首屏 / 显示设置 / 个性化 1–3 页），圆角与插画灰没走样；**真机未验**。
 
+### ✅ P1-23 续：`LqShapes` 9 个零调用 `xxxShape()` 收口 + `badge`/`inset` 注释校准 → r966
+
+上一轮复查发现：r965 新加的 4 个 `xxxShape()`（`badgeShape`/`insetShape`/`frameShape`/`groupShape`）与更早的 5 个
+（`chipShape`/`tileShape`/`pillShape`/`sheetShape`/`fieldShape`）**全仓 0 调用** —— 页面一律写 `RoundedCornerShape(LqRadius.Xxx)`。
+本轮全删（`LqShapes` 由 `) { … }` 退回纯数据类），需要 Shape 时用 `LqRadius.shape(…)` 或直接包一层。
+同轮修注释：`badge`(6dp) 实际还用于预览小卡里的小缩略图（个性化页 40×55 堆叠卡、30×55 / 45×35 示意卡），
+`inset`(8dp) 还用于预览里的照片卡（50×67 固定比例卡），两处注释原先只写「徽标」「图标底/气泡」。
+验收：门禁 **1755 / 0 / 8** + detekt 0 + lint 0/225（与 r965 完全一致，说明没有测试依赖这些方法）；基线仍 **284**；出货 776。
+**零像素变化**（删的是零调用代码、改的是注释），所以本轮**没重跑 golden、没装设备目视**。
+
 ### ✅ P1-22 个性化页预览小卡暗色白底白字 → r964（用户报障，底色按角色取 `cardElevated`）
 
 现象：个性化首屏（Top Bar Display）两个预览小卡暗色下**白底白字**，字看不见。
@@ -761,6 +771,9 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 **r965（用户拍板「删死代码 + 同值常量」）**：设置族 31 处清零 —— `SettingsComponents` 10→0、
 `PersonalizationScreen` 20→0、`SettingsScreen` 1→0；新增 `LqShapes` 四档（badge/inset/frame/group）、
 `LqPreviewStack` 两色、`LiquidGlass.TextSecondaryDark`，删死代码 `SettingsSliderItem`。详见上面 P1-23。
+
+**r966（复查后收尾）**：`LqShapes` 里 9 个 `xxxShape()` 全仓零调用，已全删；`badge`/`inset` 注释补上预览小卡的真实用途。
+基线不变（删的是零调用代码）。详见上面 P1-23 续。
 
 **r961 已做（批次 1 的一半）**：只清「同角色 + **同值**」的 8 处 —— `SettingsRowEnv` 清零
 （靛蓝紫/绿/红 → `LqIconTint`）、`DisplaySettingsScreen` / `ReminderSettingsScreen` 清零、
