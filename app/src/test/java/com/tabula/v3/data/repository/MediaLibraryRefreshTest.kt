@@ -34,15 +34,19 @@ class MediaLibraryRefreshTest {
     }
 
     @Test
-    fun `MainActivity 的 resume 分支用代数判断，并在加载成功后落账`() {
-        val src = SourceScan.sourceOf("com/tabula/v3/MainActivity.kt")
+    fun `resume 分支用代数判断，并在加载成功后落账`() {
+        // r960：这段接线搬进了 MediaPoolController（代数也随它）。所以钉行为不钉文件：
+        // 源码里只要有「对比代数」「加载后落账」两件事，搬到哪个文件都算对；
+        // 两者缺一，用户看到的就是新照片要重启才出现 / 每次 resume 都全量重载。
+        val src = SourceScan.allAppSources()
         assertTrue(
             "回到前台时必须对比媒体代数（否则新照片要重启才出现）",
-            src.contains("MediaLibraryRefresh.shouldReload(lastMediaStamp")
+            src.contains("MediaLibraryRefresh.shouldReload(lastMediaStamp") &&
+                src.contains("if (mediaPool.shouldReload(now))")
         )
         assertTrue(
             "加载成功后要把这次的代数记下来，否则每次 resume 都会重载一次",
-            src.contains("stampBeforeLoad?.let { lastMediaStamp = it }")
+            src.contains("noteLoadedStamp(stampBeforeLoad)")
         )
     }
 }

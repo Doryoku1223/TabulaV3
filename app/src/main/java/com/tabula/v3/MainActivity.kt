@@ -87,6 +87,7 @@ import com.tabula.v3.data.repository.RecycleBinManager
 import com.tabula.v3.data.repository.RecommendationEngine
 import com.tabula.v3.data.repository.AlbumCleanupEngine
 import com.tabula.v3.ui.state.AlbumSessionController
+import com.tabula.v3.ui.state.MediaPoolController
 import com.tabula.v3.permission.MediaPermissionPolicy
 import com.tabula.v3.ui.components.liquidGlassBackdrop
 import com.tabula.v3.ui.components.UndoSnackbarBottom
@@ -476,7 +477,6 @@ fun TabulaApp(
     var showMotionBadges by remember { mutableStateOf(preferences.showMotionBadges) }
     var showCardMetadata by remember { mutableStateOf(preferences.showCardMetadata) }
     var showCardLocation by remember { mutableStateOf(preferences.showCardLocation) }
-    var poolLoadedOnce by remember { mutableStateOf(false) }
     var cardStyleMode by remember { mutableStateOf(preferences.cardStyleMode) }
     var swipeStyle by remember { mutableStateOf(preferences.swipeStyle) }
     // 标签收纳设置
@@ -514,9 +514,13 @@ fun TabulaApp(
     // ========== 媒体数据状态 ==========
     // 照片与视频混在同一个池子里 —— MediaStore 两张表的 _ID 各自自增，同号必然撞车，
     // 所以池内一律用 ImageFile.key（URI）辨认条目，绝不按裸 id 匹配。
-    var allImages by remember { mutableStateOf<List<ImageFile>>(emptyList()) }    // 用于主界面卡片整理的媒体列表（排除已归类到 Tabula 图集的照片；视频不属于图集，全量进池）
-    var imagesForSorting by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
-    var deletedImages by remember { mutableStateOf<List<ImageFile>>(emptyList()) }
+    // r960：媒体池域（两份列表 / 回收站记账 / 系统桶 / 加载态 / 重载代数）抽到 MediaPoolController，
+    // 那一域原来有 20 多处直接赋值。下面几行只是只读别名：本组合读它们自动订阅，
+    // **写入一律走 mediaPool 的方法**（方法内部读的是当前值，不会有闭包拿到旧列表的问题）。
+    val mediaPool = remember { MediaPoolController(context.applicationContext) }
+    val allImages = mediaPool.allImages    // 用于主界面卡片整理的媒体列表（排除已归类到 Tabula 图集的照片；视频不属于图集，全量进池）
+    val imagesForSorting = mediaPool.imagesForSorting
+    val deletedImages = mediaPool.deletedImages
 
     // r551：文字索引的进度（设置页「文字索引」条目显示「已索引 X / Y 张」）。
     // r555：分母从「只截图」扩到**全部照片**（不含视频），分子每次进设置页从库里重读 ——
@@ -590,15 +594,15 @@ fun TabulaApp(
     // 视频不支持「设为封面」（PhotoGridItem 对视频不传 onSetCover）。
     // r797：OtherAlbumsScreen 的参数改吃 ImmutableList，这里一次性转（remember 住，不每帧复制）。
     val mediaForAlbums = remember(visibleImages) { visibleImages.toImmutableList() }
-    var systemBuckets by remember { mutableStateOf<List<LocalImageRepository.SystemBucket>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(true) }
+    val systemBuckets = mediaPool.systemBuckets
+    val isLoading = mediaPool.isLoading
     /**
      * 「这一轮相册重读还在跑」的标志位，专门给下拉刷新等收尾用（r167）。
      * 不复用 [isLoading]：那个会驱动整屏加载态，图库主页刷新时不该闪一下。
      */
-    var albumReloadInFlight by remember { mutableStateOf(false) }
+    val albumReloadInFlight = mediaPool.albumReloadInFlight
     // 视频在照片之后后台装载：装载期间牌堆底部给一句轻提示
-    var videosLoading by remember { mutableStateOf(false) }
+    val videosLoading = mediaPool.videosLoading
 
     // 管理器
     val fileOperationManager = remember { FileOperationManager(context) }
@@ -793,11 +797,8 @@ fun TabulaApp(
      * 而正常从相册页返回时池子必然非空，不会被误触发。
      */
     var resumeReloadTick by remember { mutableIntStateOf(0) }
-    /**
-     * r925（P1-9）：上一次加载时媒体库的「代数」（MAX(_id)）。
-     * 回到前台时对比一下 —— 拍完照回来要让图库/搜索看见新图，而不是等杀进程重开。
-     */
-    var lastMediaStamp by remember { mutableStateOf<com.tabula.v3.data.repository.MediaLibraryStamp?>(null) }
+    // r925（P1-9）：上一次加载时媒体库的「代数」（MAX(_id)）在 MediaPoolController 里，
+    // 回前台时问 `mediaPool.shouldReload(now)` 即可（判完即记，顺序不可换）。
     /** 图集内容重读信号：复制/移动成功后当前相册要真的少/多照片，不能只刷图集列表。 */
     var albumContentRefreshKey by remember { mutableIntStateOf(0) }
     /** pinned 集合的变更信号：偏好层是普通 SharedPreferences，没有变更通知，只能靠这里踢一脚。 */
@@ -819,17 +820,16 @@ fun TabulaApp(
                 if (firstResume) {
                     firstResume = false
                 } else {
-                    if (allImages.isEmpty()) {
+                    // 用 mediaPool 直接读，不读上面那份组合里的别名 —— 这个 observer 只装一次，
+                    // 拿别名会把「当时的池子」冻住，池子空了也不会再重载。
+                    if (mediaPool.allImages.isEmpty()) {
                         resumeReloadTick++
                     } else {
                         // r925（P1-9）：池子非空时也要看相册有没有变过 —— 只在「新增照片」时重载，
                         // 一次 LIMIT 1 的索引查询（毫秒级），不是全表扫描。
                         scope.launch {
                             val now = com.tabula.v3.data.repository.MediaLibraryRefresh.read(context)
-                            if (com.tabula.v3.data.repository.MediaLibraryRefresh.shouldReload(lastMediaStamp, now)) {
-                                lastMediaStamp = now
-                                resumeReloadTick++
-                            }
+                            if (mediaPool.shouldReload(now)) resumeReloadTick++
                         }
                     }
                     val nowGranted = MediaPermissionPolicy.hasVideoReadPermission(android.os.Build.VERSION.SDK_INT) { permission ->
@@ -843,69 +843,16 @@ fun TabulaApp(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // 加载数据。以视频权限为 key：权限刚补上时必须重取，否则视频那一半要等重启才进池。
-    // 照片先到先整理：照片查询比视频快得多（实测 2.8 万项 0.7s vs 2.5s），就绪一批放一批 ——
-    // 用户不等第二段，视频随后在后台补进同一个池（池子本来就是照片+视频混着整理的）。
+    // r960：加载过程（原 75 行）搬进 MediaPoolController.load() —— 触发键与两个回调留在这层。
+    // 照片先到先整理、视频后台补入、finally 收两个标志位：顺序逐字未改。
     LaunchedEffect(canReadVideos, permissionGrantTick, resumeReloadTick) {
-        // 结束（含出异常）一定要收标志位 —— 下拉刷新的圈在等它。
-        // 注意这里**不**置 true：这个 effect 也会被权限变更等路径触发，
-        // 那样会让本来能用的界面闪一下加载态。要加载态由发起刷新的地方自己置。
-        try {
-        // r925：先记下"加载开始那一刻"的代数。加载期间如果又新增了照片，这条会落后于现实
-        // ⇒ 下一次 resume 还能再触发一次重载（幂等），不会漏。
-        val stampBeforeLoad = com.tabula.v3.data.repository.MediaLibraryRefresh.read(context)
-        val repository = LocalImageRepository(context)
-        videosLoading = canReadVideos
-        val videosDeferred = async { if (canReadVideos) repository.loadVideos() else emptyList() }
-        val loadResult = withContext(Dispatchers.IO) { repository.loadAllData() }
-        // 回收站加载（与图集初始化无依赖，可并行）
-        val deleted = withContext(Dispatchers.IO) { recycleBinManager.loadRecycleBin() }
-        // 传入预加载的 bucket 数据，避免 AlbumManager 重复查询 MediaStore
-        albumManager.initialize(preloadedBuckets = loadResult.systemBuckets)
-
-        // 照片就绪：立即可以整理，不等视频
-        allImages = loadResult.allImages
-        // 读失败（null）时保留旧值：宁可少刷一次，也不要把一次 IO 失败变成每次 resume 都全量重载。
-        stampBeforeLoad?.let { lastMediaStamp = it }
-        imagesForSorting = loadResult.imagesExcludingTabula
-        systemBuckets = loadResult.systemBuckets
-        deletedImages = deleted
-        isLoading = false
-
-        // 换池子时 DeckScreen 只在当前批次空了以后才 refill，光靠 allImages 变化
-        // 不会重取，所以催一次批次刷新 —— 和换推荐模式走同一条路。首次加载不催，避免开局闪一下。
-        if (poolLoadedOnce) recommendModeRefreshKey++ else poolLoadedOnce = true
-
-        // 视频后台补入。刻意不动 refreshKey：批次空了 DeckScreen 自己 refill，
-        // 不打断用户正在整理的位置。
-        val videos = videosDeferred.await()
-        videosLoading = false
-        if (videos.isNotEmpty()) {
-            allImages = allImages + videos
-            imagesForSorting = imagesForSorting + videos
-            // 瓦片上的「N 张」必须和点进去的条目数同源：视频补进池子的同时把张数一起补上，
-            // 否则外面写 2 张、点进去 4 个。首屏不等这一段（照片先到先整理），
-            // 张数在视频落地那一刻对齐一次。
-            // 图集名走 BucketMedia.bucketNamesOf 这一条解析规则（NULL 退回路径末段），
-            // 与仓库侧 getAllBucketsWithInfo 同源 —— 以前两处各写一遍 map/filterNotNull。
-            val bucketsWithVideos = com.tabula.v3.data.repository.BucketMedia.withVideoCounts(
-                loadResult.systemBuckets,
-                com.tabula.v3.data.repository.BucketMedia.bucketNamesOf(videos)
-            )
-            systemBuckets = bucketsWithVideos
-            albumManager.refreshAlbumsFromSystem(bucketsWithVideos)
-        }
-        // r201：照片 + 视频都在池子里了，才允许冷启动自动深扫评估一次。
-        // 放在 try 末尾而不是 finally：加载中途失败时不该拿半截池子去扫。
-        featurePoolVersion++
-        } finally {
-            // 出异常也必须收掉标志位 —— 否则下拉刷新的圈会一直转下去。
-            // 照片就绪时已经提前置过一次 false（视频是后台补入，不该让用户多等），
-            // 这里只是兜底，语义不变。
-            isLoading = false
-            // 相册重读收尾：等这个位的是图库主页的刷新圈（r167），异常路径也必须收到。
-            albumReloadInFlight = false
-        }
+        mediaPool.load(
+            canReadVideos = canReadVideos,
+            albumManager = albumManager,
+            recycleBinManager = recycleBinManager,
+            onPoolSwapped = { recommendModeRefreshKey++ },
+            onPoolReady = { featurePoolVersion++ }
+        )
     }
 
     /**
@@ -924,7 +871,7 @@ fun TabulaApp(
     fun softDeleteToRecycleBin(images: List<ImageFile>) {
         if (images.isEmpty()) return
         val now = System.currentTimeMillis()
-        deletedImages = deletedImages + images.map { it.copy(deletedAt = now) }
+        mediaPool.addToRecycleBin(images, now)
         scope.launch { recycleBinManager.addAllToRecycleBin(images) }
         undoableSoftDelete = images
         // r249：清理战果累计——所有软删路径都过这里，一处累加全覆盖（只增不减）。
@@ -957,23 +904,20 @@ fun TabulaApp(
                     Toast.LENGTH_LONG
                 ).show()
             }
-            deletedImages = deletedImages.filterNot { it.key in keys }
+            mediaPool.removeFromRecycleBin(keys)
             for (image in stillThere) {
                 // r844（用户拍板 A）：还原 = 回到"还没整理过的状态" —— 连同「已看过」标记一起清掉。
                 // 不清的话，还原回来的照片会被 r454 的"永久排除"挡住，用户在牌堆里**再也看不到它**，
                 // 只会觉得"还原了但没回来"（r842 实测就撞到：图库 11 张齐全，待整理只有 2 张）。
                 preferences.unmarkSeen(image.key)
                 val back = image.copy(deletedAt = 0L)
-                // 软删期间它一直留在 allImages 里（只是被过滤掉），所以这里只补缺、不重复加。
-                if (allImages.none { it.key == back.key }) allImages = allImages + back
+                // 软删期间它一直留在池子里（只是被过滤掉），补缺不重复加这一步在 holder 里做。
                 // 恢复图片时也添加回待整理列表（如果不是 Tabula 图集内的照片）
                 // 注意：这只是近似判断，更准确的需要查询 RELATIVE_PATH
                 val isInTabulaAlbum = albums.any { album ->
                     album.systemAlbumPath?.trimEnd('/')?.substringAfterLast('/') == back.bucketDisplayName
                 }
-                if (!isInTabulaAlbum && imagesForSorting.none { it.key == back.key }) {
-                    imagesForSorting = imagesForSorting + back
-                }
+                mediaPool.restoreToPool(back, includeInSorting = !isInTabulaAlbum)
             }
             // r939：池子复原了不等于牌堆复原 —— 批次是会话快照，还要把这几张推回去补位，
             // 否则同一会话里牌堆仍然少一张（真机复现：回收站已回 8 项、牌堆还是 4 张）。
@@ -1008,7 +952,7 @@ fun TabulaApp(
                     val deletedSet = result.deleted
                     val deletedFiles = images.filter { deletedSet.contains(it.uri) }
                     if (recordToRecycleBin && deletedFiles.isNotEmpty()) {
-                        deletedImages = deletedImages + deletedFiles.map { it.copy(deletedAt = System.currentTimeMillis()) }
+                        mediaPool.addToRecycleBin(deletedFiles)
                         scope.launch { recycleBinManager.addAllToRecycleBin(deletedFiles) }
                     }
                     onResult(success)
@@ -1025,7 +969,7 @@ fun TabulaApp(
                                 val deletedSet = actuallyDeleted
                                 val deletedFiles = images.filter { deletedSet.contains(it.uri) }
                                 if (recordToRecycleBin && deletedFiles.isNotEmpty()) {
-                                    deletedImages = deletedImages + deletedFiles.map { it.copy(deletedAt = System.currentTimeMillis()) }
+                                    mediaPool.addToRecycleBin(deletedFiles)
                                     scope.launch { recycleBinManager.addAllToRecycleBin(deletedFiles) }
                                 }
                                 onResult(success)
@@ -1105,9 +1049,7 @@ fun TabulaApp(
             }
             if (gone.isNotEmpty()) {
                 val goneKeys = gone.map { it.key }.toSet()
-                deletedImages = deletedImages.filter { it.key !in goneKeys }
-                allImages = allImages.filter { it.key !in goneKeys }
-                imagesForSorting = imagesForSorting.filter { it.key !in goneKeys }
+                mediaPool.dropKeys(goneKeys)
                 recycleBinManager.removeAllFromRecycleBin(gone)
                 Toast.makeText(
                     context,
@@ -1128,9 +1070,7 @@ fun TabulaApp(
                     ?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
                 if (!success) return@performTrashDelete
                 val keys = alive.map { it.key }.toSet()
-                deletedImages = deletedImages.filter { it.key !in keys }
-                allImages = allImages.filter { it.key !in keys }
-                imagesForSorting = imagesForSorting.filter { it.key !in keys }
+                mediaPool.dropKeys(keys)
                 scope.launch {
                     recycleBinManager.removeAllFromRecycleBin(alive)
                     // 直接删的那条路会真的动文件，图集计数需要重算
@@ -1224,12 +1164,8 @@ fun TabulaApp(
                 if (preferences.totalReviewedCount > 0) preferences.totalReviewedCount--
             },
             onRemove = { image ->
-                val newImages = allImages.toMutableList().apply { remove(image) }
-                allImages = newImages
-                // 同时从待整理列表中移除
-                val newSortingImages = imagesForSorting.toMutableList().apply { remove(image) }
-                imagesForSorting = newSortingImages
-                deletedImages = deletedImages + image.copy(deletedAt = System.currentTimeMillis())
+                // r960：两份列表一起摘 + 记回收站，在 holder 里一步做完（不会出现只摘一半）。
+                mediaPool.removeImage(image)
                 
                 preferences.totalReviewedCount++
                 preferences.totalDeletedCount++
@@ -1398,9 +1334,11 @@ fun TabulaApp(
                                 val videos = if (canReadVideos) repository.loadVideos() else emptyList()
                                 Pair(loadResult, videos)
                             }
-                            systemBuckets = refreshedData.first.systemBuckets
-                            allImages = refreshedData.first.allImages + refreshedData.second
-                            imagesForSorting = refreshedData.first.imagesExcludingTabula + refreshedData.second
+                            mediaPool.replacePool(
+                                all = refreshedData.first.allImages + refreshedData.second,
+                                sorting = refreshedData.first.imagesExcludingTabula + refreshedData.second,
+                                buckets = refreshedData.first.systemBuckets
+                            )
                             Toast.makeText(context, context.getString(R.string.shell_refresh_done), Toast.LENGTH_SHORT).show()
                         } catch (e: Exception) {
                             Log.e("TabulaApp", "Refresh failed", e)
@@ -1460,10 +1398,10 @@ fun TabulaApp(
             // 再等收尾标志位翻回来。15 秒是保险丝 —— MediaStore 卡住时圈不能无限转，
             // 到点收圈、重读继续在后台跑（结果落地时列表自己更新）。
             onReloadAlbums = {
-                albumReloadInFlight = true
+                mediaPool.markAlbumReloadStarted()
                 resumeReloadTick++
                 withTimeoutOrNull(15_000) {
-                    snapshotFlow { albumReloadInFlight }.first { !it }
+                    snapshotFlow { mediaPool.albumReloadInFlight }.first { !it }
                 }
             },
             pinnedRefreshKey = pinnedRefreshKey,
@@ -1540,9 +1478,9 @@ fun TabulaApp(
         val albumRefresh = com.tabula.v3.ui.components.rememberRefreshAction {
             // 先抢在 tick 之前置位：LaunchedEffect 是下一帧才跑的，
             // 不置位的话等待方会读到上一轮留下的 false，等于没等。
-            isLoading = true
+            mediaPool.markLoading()
             resumeReloadTick++
-            snapshotFlow { isLoading }.first { !it }
+            snapshotFlow { mediaPool.isLoading }.first { !it }
         }
         AlbumViewScreen(
             // r811：图集列表几十条 ⇒ 直接转；allImages 用的 mediaForAlbums 早已是 ImmutableList（r797）。
@@ -2460,13 +2398,7 @@ fun TabulaApp(
                             if (deletedUris.isNotEmpty()) {
                                 scope.launch {
                                     albumManager.clearDeletedUris(deletedUris)
-                                    allImages = allImages.filter { img -> 
-                                        !deletedUris.contains(img.uri.toString())
-                                    }
-                                    // 同时从待整理列表中移除
-                                    imagesForSorting = imagesForSorting.filter { img ->
-                                        !deletedUris.contains(img.uri.toString())
-                                    }
+                                    mediaPool.dropUris(deletedUris)
                                 }
                                 Toast.makeText(context, context.getString(R.string.shell_deleted_originals, deletedUris.size), Toast.LENGTH_SHORT).show()
                             } else {
