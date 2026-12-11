@@ -86,7 +86,7 @@ import com.tabula.v3.data.repository.LocalImageRepository
 import com.tabula.v3.data.repository.RecycleBinManager
 import com.tabula.v3.data.repository.RecommendationEngine
 import com.tabula.v3.data.repository.AlbumCleanupEngine
-import com.tabula.v3.data.repository.AlbumCleanupInfo
+import com.tabula.v3.ui.state.AlbumSessionController
 import com.tabula.v3.permission.MediaPermissionPolicy
 import com.tabula.v3.ui.components.liquidGlassBackdrop
 import com.tabula.v3.ui.components.UndoSnackbarBottom
@@ -506,8 +506,6 @@ fun TabulaApp(
             }
         )
     }
-    var selectedAlbumId by remember { mutableStateOf<String?>(null) }
-    var isAlbumMode by remember { mutableStateOf(false) }
     // 「NAS 同步」页的图库入口每次点击都 +1：图库列表据此自动滚到「NAS 清单」段头
     var scrollToNasSignal by remember { mutableIntStateOf(0) }
     var showHiddenAlbums by remember { mutableStateOf(false) }
@@ -698,19 +696,10 @@ fun TabulaApp(
     val excludedAlbumCount by albumManager.excludedAlbumCount.collectAsState()
     val hiddenAlbumCount by albumManager.hiddenAlbumCount.collectAsState()
     
-    // ========== 图集清理状态 ==========
-    var albumCleanupInfos by remember { mutableStateOf<List<AlbumCleanupInfo>>(emptyList()) }
-    
-    // 图集清理模式状态（提升到 TabulaApp 级别，避免导航时丢失）
-    var isAlbumCleanupMode by remember { mutableStateOf(false) }
-    var selectedCleanupAlbum by remember { mutableStateOf<Album?>(null) }
-    
-    // 刷新图集清理信息的回调
-    fun refreshAlbumCleanupInfos() {
-        albumCleanupInfos = albums.map { album ->
-            albumCleanupEngine.getAlbumCleanupInfo(album)
-        }
-    }
+    // ========== 图集会话状态 ==========
+    // r959：`selectedAlbumId` / `isAlbumMode` / `albumCleanupInfos` / 清理模式那一组搬进 holder，
+    // 原来全是裸露的 `var`，任何一处都能直接改。行为逐字未改，见 `ui/state/AlbumSessionController`。
+    val gallery = remember(albumCleanupEngine) { AlbumSessionController(albumCleanupEngine) }
 
     // r776（用户拍板「那就复制，但是要有清理原图的选项」）：归档 = 复制，原图要另清。
     // 这个数字以前**只有图库顶栏**用（`pendingSourceImageUris.size`，且只在切到图集态时算一次），
@@ -720,7 +709,7 @@ fun TabulaApp(
 
     // 当 albums 变化时刷新清理信息
     LaunchedEffect(albums) {
-        refreshAlbumCleanupInfos()
+        gallery.refreshCleanupInfos(albums)
         // 图集一变（含「归类复制」后 imageCount 变化）就重算一次待清理原图张数。
         pendingCleanupCount = runCatching {
             albumManager.getCleanableUrisForAllAlbums().sourceUris.size
@@ -766,8 +755,8 @@ fun TabulaApp(
     var sourceImageDeletionStrategy by remember { mutableStateOf(preferences.sourceImageDeletionStrategy) }
     
     // 监听图集模式切换，当切换到图集界面时检查是否需要提醒删除原图
-    LaunchedEffect(isAlbumMode, sourceImageDeletionStrategy) {
-        if (isAlbumMode) {
+    LaunchedEffect(gallery.isAlbumMode, sourceImageDeletionStrategy) {
+        if (gallery.isAlbumMode) {
             // 获取所有待删除的原图
             val cleanableResult = albumManager.getCleanableUrisForAllAlbums()
             if (!cleanableResult.isEmpty && cleanableResult.sourceUris.isNotEmpty()) {
@@ -1260,7 +1249,7 @@ fun TabulaApp(
                 currentScreen = AppScreen.SETTINGS
             },
             onNavigateToAlbumDetail = { album ->
-                selectedAlbumId = album.id
+                gallery.openAlbum(album.id)
                 currentScreen = AppScreen.ALBUM_VIEW
             },
             albumArgs = com.tabula.v3.ui.screens.DeckAlbumArgs(
@@ -1389,11 +1378,11 @@ fun TabulaApp(
                 tagsPerRow = tagsPerRow,
                 tagSwitchSpeed = tagSwitchSpeed
             ),
-            isAlbumMode = isAlbumMode,
-            onModeChange = { isAlbumMode = it },
+            isAlbumMode = gallery.isAlbumMode,
+            onModeChange = { gallery.updateAlbumMode(it) },
             // r883（真机 P0）：完成页的「回到图库」一直点了没反应 —— 这个回调从来没被 MainActivity 传过，
             // DeckScreen 侧默认空 lambda。语义与 NAS 同步页的 onOpenGallery 一致：切回 DECK 的图库 tab。
-            onNavigateToAlbums = { isAlbumMode = true },
+            onNavigateToAlbums = { gallery.enterAlbumMode() },
             scrollToNasSignal = scrollToNasSignal,
             // 图集操作回调
             albumOps = com.tabula.v3.ui.screens.DeckAlbumOpsArgs(
@@ -1463,8 +1452,8 @@ fun TabulaApp(
             // 图集清理模式
             albumCleanupEngine = albumCleanupEngine,
             // r817：这一处传给 DeckScreen（吃 ImmutableList）；图集级几十条，直接转。
-            albumCleanupInfos = albumCleanupInfos.toImmutableList(),
-            onRefreshAlbumCleanupInfos = { refreshAlbumCleanupInfos() },
+            albumCleanupInfos = gallery.cleanupInfos.toImmutableList(),
+            onRefreshAlbumCleanupInfos = { gallery.refreshCleanupInfos(albums) },
             // 与"重启 App"等价的重载：loadAllData 由 resumeReloadTick 触发。
             // r167 改成挂起版，图库主页的刷新圈就等它：**先抢在 tick 之前置位**
             // （LaunchedEffect 下一帧才跑，不置位等待方会读到上一轮留下的 false，等于没等），
@@ -1479,10 +1468,10 @@ fun TabulaApp(
             },
             pinnedRefreshKey = pinnedRefreshKey,
             // 图集清理模式状态（提升到 TabulaApp 级别）
-            isAlbumCleanupMode = isAlbumCleanupMode,
-            onAlbumCleanupModeChange = { isAlbumCleanupMode = it },
-            selectedCleanupAlbum = selectedCleanupAlbum,
-            onSelectedCleanupAlbumChange = { selectedCleanupAlbum = it },
+            isAlbumCleanupMode = gallery.isCleanupMode,
+            onAlbumCleanupModeChange = { gallery.updateCleanupMode(it) },
+            selectedCleanupAlbum = gallery.cleanupAlbum,
+            onSelectedCleanupAlbumChange = { gallery.selectCleanupAlbum(it) },
             navArgs = com.tabula.v3.ui.screens.DeckGalleryNavArgs(
                 onNavigateToOtherAlbums = { otherAlbumsList ->
                     otherAlbumsForNavigation = otherAlbumsList
@@ -1502,7 +1491,7 @@ fun TabulaApp(
                 .filter { it.id.toString() in preferences.favoriteImageIds }
                 .maxByOrNull { it.dateModified },
             onFavoritesClick = {
-                selectedAlbumId = com.tabula.v3.ui.screens.FAVORITES_ALBUM_ID
+                gallery.openAlbum(com.tabula.v3.ui.screens.FAVORITES_ALBUM_ID)
                 currentScreen = AppScreen.ALBUM_VIEW
             },
             // r578：往年今天条数（进牌堆重组时现算，纯内存过滤）
@@ -1510,7 +1499,7 @@ fun TabulaApp(
                 mediaForAlbums, System.currentTimeMillis()
             ).size,
             onMemoriesClick = {
-                selectedAlbumId = com.tabula.v3.ui.screens.MEMORIES_ALBUM_ID
+                gallery.openAlbum(com.tabula.v3.ui.screens.MEMORIES_ALBUM_ID)
                 currentScreen = AppScreen.ALBUM_VIEW
             },
                 onCleanupSourceImages = {
@@ -1526,7 +1515,7 @@ fun TabulaApp(
                         }
                     }
                 },
-                albumCleanupInfos = albumCleanupInfos
+                albumCleanupInfos = gallery.cleanupInfos
             ),
             // 「图库 → NAS 清单」四行：四份清单与隔离区都在图库这一侧，
             // 点进去是与其它文件夹同一套浏览页。关掉 NAS 总开关时整段不出现。
@@ -1623,7 +1612,7 @@ fun TabulaApp(
                 albumManager.isAlbumExcludedFromRecommend(albumId)
             },
             onNavigateBack = { currentScreen = AppScreen.DECK },
-            initialAlbumId = selectedAlbumId,
+            initialAlbumId = gallery.currentAlbumId,
             showHdrBadges = showHdrBadges,
             showMotionBadges = showMotionBadges,
             playMotionSound = playMotionSound,
@@ -1645,7 +1634,7 @@ fun TabulaApp(
                         if (granted) {
                             scope.launch {
                                 val result = albumManager.moveImagesToAlbum(
-                                    imageKeys, selectedAlbumId.orEmpty(), targetAlbumId
+                                    imageKeys, gallery.currentAlbumId.orEmpty(), targetAlbumId
                                 )
                                 Toast.makeText(context, result.message(context, false, targetAlbumId), Toast.LENGTH_SHORT).show()
                                 if (result.succeeded > 0) albumContentRefreshKey++
@@ -1676,7 +1665,7 @@ fun TabulaApp(
             albums = otherAlbumsForNavigation.toImmutableList(),
             allImages = mediaForAlbums,
             onAlbumClick = { album ->
-                selectedAlbumId = album.id
+                gallery.openAlbum(album.id)
                 currentScreen = AppScreen.ALBUM_VIEW
             },
             onPinAlbum = { albumName ->
@@ -1763,7 +1752,7 @@ fun TabulaApp(
             // 清单与隔离区都在图库里：直接切到图库，不在同步设置里再放一份图片浏览。
             onOpenGallery = {
                 currentScreen = AppScreen.DECK
-                isAlbumMode = true
+                gallery.enterAlbumMode()
                 scrollToNasSignal++
             },
             // 执行完若还有"待系统确认"的回收站项，必须在同步页就能一键发起，
@@ -1983,7 +1972,7 @@ fun TabulaApp(
             // 图库不是独立的 AppScreen —— 它是牌堆页的相册模式，与「NAS 同步」里的图库入口同一走法。
             onNavigateToGallery = {
                 currentScreen = AppScreen.DECK
-                isAlbumMode = true
+                gallery.enterAlbumMode()
             },
             onNavigateToRecycleBin = { currentScreen = AppScreen.RECYCLE_BIN },
             onRecommendModeChange = {
@@ -2370,7 +2359,7 @@ fun TabulaApp(
                         it.systemAlbumPath?.trimEnd('/')?.substringAfterLast('/') == bucketName
                     }
                 if (target != null) {
-                    selectedAlbumId = target.id
+                    gallery.openAlbum(target.id)
                     currentScreen = AppScreen.ALBUM_VIEW
                 } else {
                     Toast.makeText(

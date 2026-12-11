@@ -34,9 +34,11 @@ class DeckCompletionExitWiringTest {
         )
         // 语义也钉住：回图库 = 切到 DECK 的图库 tab（与 NAS 同步页的 onOpenGallery 一致），
         // 不要写成"跳某个新 screen"。
+        // r959：图集会话状态搬进 `AlbumSessionController`（`gallery`），语义不变——
+        // 「回图库」仍然是切图库态，不是换 screen。
         assertTrue(
-            "回图库应当是切 isAlbumMode，不是换 currentScreen",
-            main.contains("onNavigateToAlbums = { isAlbumMode = true }")
+            "回图库应当是切图库态，不是换 currentScreen",
+            main.contains("onNavigateToAlbums = { gallery.enterAlbumMode() }")
         )
     }
 
