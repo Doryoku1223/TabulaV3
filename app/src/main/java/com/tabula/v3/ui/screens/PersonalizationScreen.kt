@@ -99,6 +99,12 @@ private val iOS18Hairline: Color
 private val iOS18Outline: Color
     @Composable get() = LqColor.fieldBorder(LocalIsDarkTheme.current)
 
+// r964：预览小卡（浮在 sheet 卡上、里面还压着主文字的那一层）。
+// 原先写死 `Color.White`，深色下卡片底仍是白的、文字走 [iOS18TextPrimary] 也变白 —— 白底白字。
+// 角色就是「抬升一层的卡片」[LqColor.cardElevated]：浅色纯白（逐像素不变）、深色 #2C2C2E。
+private val iOS18PreviewCard: Color
+    @Composable get() = LqColor.cardElevated(LocalIsDarkTheme.current)
+
 /**
  * 个性化设置流程 - iOS 18 风格（全屏）
  * 
@@ -419,7 +425,7 @@ private fun TopBarPreviewBox(displayText: String) {
                 .fillMaxWidth()
                 .padding(12.dp)
                 .clip(RoundedCornerShape(LqRadius.Chip))
-                .background(Color.White),
+                .background(iOS18PreviewCard),
             contentAlignment = Alignment.Center
         ) {
             Text(
