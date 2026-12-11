@@ -1,27 +1,29 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r960 交接 · 2026-12-11）
+## 🚨 换手第一屏（r961 交接 · 2026-12-11）
 
 > **只读 §0–§4 就能开工**；逐轮明细在 `## r9xx` 小节（`grep -n "^## r9" docs/HANDOFF.md` 定位）。
 > ⚠️ `#### 历史：r765 交接清单` 与其后的 **§7–§12** 是 **r765 时代快照**（§9 判定不做、§10 红线仍有效），其余**不要当现状读**。
 
 ### 0. 一句话现状
 
-- **基线**：`master` 干净；**r960 的代码提交 = `bb56729c`**，其后只应有文档提交（`git log --oneline | head`）；
-  代码 **r960**，版本 **771 / 0.62.83-liangqing**（`app/build.gradle.kts:34`），**未 push**。
-- **出货包**：`两清-r960-媒体池持有者-0.62.83.apk`（debug，134,752,231 B，md5 `80f52967b41c0d3177f694417edfd46f`），
-  **没装机**（r960 开工时 `adb devices` 空）。旧包全在仓库根目录，**不删**（出货留档）。
-- **门禁（r960 全量实跑，2m23s）**：`testDebugUnitTest` **1748 / 0 失败 / 8 skipped** + detekt **0** +
+- **基线**：`master` 干净；**r961 的代码提交 = `93246e66`**，其后只应有文档提交（`git log --oneline | head`）；
+  代码 **r961**，版本 **772 / 0.62.84-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **出货包**：`两清-r961-设置族字面量收口-0.62.84.apk`（debug，134,752,231 B，md5 `1eda97c959f1464aabd95c34e273c4b9`），
+  **没装机**（`adb devices` 空）。旧包全在仓库根目录，**不删**（出货留档）。
+- **门禁（r961 全量实跑，2m31s）**：`testDebugUnitTest` **1748 / 0 失败 / 8 skipped** + detekt **0** +
   lint **0 Error / 227 warning**；dex 20 个、最高 **207** `NasDeckScreenKt`（红线 255）。
-- **这一轮改了什么**：架构第三块 —— 媒体池态（池子 / 待整理池 / 回收站记账 / 系统桶 / 加载态 / 重载代数）
-  搬进 `ui/state/MediaPoolController`，`MainActivity` 2652 → **2584 行**。见 `## r960`。
-- **唯一没做完的事**：**r958 / r959 / r960 三轮都没人眼看过**。r958 装机时设备锁屏（PIN 未知），
-  r959、r960 开工时设备都不在无线调试网内。解锁并联网后一并补，清单见 `## r958` §五 + `## r959` §五 + `## r960` §五。
-- **一句话判断**：代码侧干净（门禁全绿、三轮都有单测护栏），风险集中在「三轮观感都没人看过」这一条。
+- **这一轮改了什么**：P1-16 设置族批次 —— 8 处视觉字面量换成了**同值**令牌
+  （`LqIconTint` 3 处 / `LqTheme.color.canvas` + `surface` 2 处，共 4 个文件），基线 334 → **326**。见 `## r961`。
+- **唯一没做完的事**：**r958 / r959 / r960 / r961 四轮都没人眼看过**。r958 装机时设备锁屏（PIN 未知），
+  r959–r961 设备都不在无线调试网内。解锁并联网后一并补，清单见 `## r958`–`## r960` 各节 §五
+  （r961 是像素可证的，**不欠复验** —— 它没有改任何取值）。
+- **一句话判断**：代码侧干净（门禁全绿）；风险仍是「三轮结构改动没人眼看过」，且 P1-16 剩下的是
+  **改观感**的活（同角色不同值），需要人拍板，不是 agent 能自己定的。
 
 ### 1. 接手第一件事（照做，别跳；约 15 分钟）
 
-1. **核基线**：`git log -1` → `git status`（应干净）→ `sed -n '33,36p' app/build.gradle.kts`（应 771 / 0.62.83）。
+1. **核基线**：`git log -1` → `git status`（应干净）→ `sed -n '33,36p' app/build.gradle.kts`（应 772 / 0.62.84）。
 2. **读三份判据**（只读这三份就够开工）：
    `.workbuddy/skills/liangqing-dev/SKILL.md`（硬规则）、
    `docs/ARCHITECTURE-BLOCKS.md`（代码分层 + **§6.5 一致性台账**）、
@@ -58,8 +60,9 @@
    同样**只过了机器门禁**，复验清单在 `## r960` §五。触发键（权限 / resume / 代数通知）刻意留在 `MainActivity`。
 4. 🟠 **下一块积木：牌堆会话域**（批次 / index / `lockedDirection` / 归类待提交 → `DeckSessionState`）。
    **高风险（手感）**：没真机滑过绝不放 master；**开工前先把方案做成选择题给用户**。
-5. 🟡 **P1-16 视觉字面量分批清理**：剩 **334 处**，真正该收约 90；批次表在 `docs/TODO.md`
-   （设置族 ~40 → 图集族 ~50 → 查看器族 ~30 → NAS 族 ~35）。每批要**浅/深两档截图逐像素比对**。
+5. 🟡 **P1-16 视觉字面量分批清理**：剩 **326 处**（r961 清了 8 处）；批次表在 `docs/TODO.md`。
+   ⚠️ 设置族剩下的 42 处**不是「换个名字」**：它们是「同角色、不同值」，换令牌就会改观感
+   （尤其暗色档），已列成拍板清单 —— **等用户一句话再动**，别自己决定。
 6. ⚪ **后续分域（风险递增，别提前动）**：媒体操作（删除，最高风险 —— 现在 `MediaPoolController` 只接管了**记账**，
    真正动文件的 `deleteImages` / `verifyDeletion` / `commitTrashDelete` 还在 `MainActivity`）。
 7. ⚪ **仍未验的历史项（沿用，别当成已完成）**：隔离区「提交」永久删除（按约定不做）/ 大小不同页**有数据**的情况 /
@@ -94,7 +97,8 @@
 
 | 轮次 | 一句话 | 小节 |
 |---|---|---|
-| **r960** | 媒体池态抽成 `MediaPoolController`（`MainActivity` 2652→2584）；门禁绿，**没设备、未目视** | `## r960` |
+| **r961** | P1-16 设置族 8 处字面量换同值令牌，PIL 证零像素差异；不欠复验 | `## r961` |
+| r960 | 媒体池态抽成 `MediaPoolController`（`MainActivity` 2652→2584）；门禁绿，**没设备、未目视** | `## r960` |
 | r959 | 图集会话态抽成 `AlbumSessionController`；门禁绿，**没设备、未目视** | `## r959` |
 | r958 | 输入框收口（`LqSearchRow` / `LqFormField`）；零像素差异已证，**真机未目视** | `## r958` |
 | r957 | 统一加载态三入口（`LqLoading` / `LqButtonLoading` / `LqLinearProgress`），真机验过 | `## r957` |
@@ -244,6 +248,65 @@
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r961（2026-12-11）—— P1-16 设置族批次：8 处字面量换成同值令牌（出货 772）
+
+### 一、为什么只换 8 处（而不是预估的 ~40）
+
+批次表把「设置族」估成 ~40 处，是按「同角色就收口」算的。真做时逐个对值，只有两类能**同时满足**
+「别处已有同角色」+「取值逐位相同」—— 后者是硬条件，因为本仓红线是**纯搬移逐像素零差异**：
+
+| 文件 | 原值 | 换成 | 为什么同值 |
+|---|---|---|---|
+| `SettingsRowEnv.kt` | `Color(0xFF667EEA)` | `LqIconTint.IndigoPurple` | 色板注释写明「原值从 SettingsRowEnv 搬来」 |
+| `SettingsRowEnv.kt` | `Color(0xFF30D158)` ×2 | `LqIconTint.Green` | 同上 |
+| `SettingsRowEnv.kt` | `Color(0xFFFF453A)` | `LqIconTint.Red` | 同上 |
+| `SettingsScreen.kt` | `Color(0xFFF2F2F7)` | `LqTheme.color.canvas` | 浅档 `canvas` 就是 #F2F2F7 |
+| `SettingsScreen.kt` | `Color(0xFF1C1C1E)` | `LqTheme.color.surface` | 深档 `surface` 就是 #1C1C1E |
+| `DisplaySettingsScreen.kt` | `Color(0xFFFF9500)` | `LqIconTint.Amber` | 色板同值 |
+| `ReminderSettingsScreen.kt` | `Color(0xFFFF9F0A)` | `LqIconTint.Orange` | 色板同值 |
+
+结果：`SettingsRowEnv` / `DisplaySettingsScreen` / `ReminderSettingsScreen` 三个文件**清零**，
+`SettingsScreen` 3 → 1，基线 334 → **326**。
+
+### 二、刻意没做的（需要人拍板）
+
+`PersonalizationScreen`（31 处）与 `SettingsComponents`（10 处）剩下的是**同角色、不同值**：
+
+- `PersonalizationScreen` 的 `Color(0xFFE5E5EA)` / `Color(0xFFD1D1D6)` 用在**不分明暗**的描边上，
+  而令牌 `hairline` / `border` 在暗色档是 #38383A / #3A3A3C —— 换过去会**改暗色观感**；
+- `SettingsComponents` 的 `inactiveTrackColor = Color(0xFFE0E0E0)`（浅）/ `Color(0xFF2C2C2E)`（深）：
+  暗色那支与 `wellStrong` 同值，浅色那支与任何令牌都不同值（`track` 是 #E5E5EA）。
+- `PersonalizationScreen` 的圆角 `16 / 8 / 6.dp` 在 `LqShapes` 里没有同值档（10/12/22/24）。
+
+这类要么改设计、要么改令牌，**不是纯搬移**。所以这轮不碰，清单见 `docs/TODO.md` P1-16。
+
+### 三、怎么证的零像素差异
+
+1. 改之前：`cmd //c ".\gradlew.bat :app:testDebugUnitTest --tests com.tabula.v3.ui.screens.SettingsScreenshotTest -Proborazzi.test.record=true"`，
+   拷出 `r599_settings_light.png`；
+2. 改之后同一条命令再渲一次；
+3. `PIL ImageChops.difference(before, after).getbbox()` ⇒ **None**（1233×2673 全图逐像素相同）。
+
+覆盖范围（要说清楚）：这张 golden 是**浅色 + 设置主列表**，它包含了 `SettingsRowEnv` 渲染的行，
+也包含 `SettingsScreen` 的页底/卡片色。`DisplaySettingsScreen` / `ReminderSettingsScreen` 没有 golden，
+但它们是**常量换常量**（`LqIconTint` 是不可变 `Color`），取值本身相同。
+**暗色档没有截图对照** —— 这也是第二节「不做」的理由。
+
+### 四、验收
+
+- **门禁（全量 `--rerun-tasks`，2m31s）**：`testDebugUnitTest` **1748 / 0 失败 / 8 skipped**、detekt **0**、
+  lint **0 Error / 227 warning**（与 r960 同数）；日志 `.shots/gate961.log`。
+- 基线收紧走工具：`python tools/lq_visual_baseline.py --write`（334 → 326），**没手改基线文件**。
+- **出货**：`两清-r961-设置族字面量收口-0.62.84.apk`，134,752,231 B，md5 `1eda97c959f1464aabd95c34e273c4b9`，
+  772 / 0.62.84-liangqing，dex 20 / 最高 207 / `PASS (<255)`；日志 `.shots/ship961.log`。
+
+### 五、没验到的
+
+- **真机一律没看过**（`adb devices` 空）：这轮的图像证据是 Robolectric 渲的，不是手机。
+- **暗色档零变化是推理，不是实测**：两个令牌在暗色档取值与原字面量不同（这正是第二节没做完的原因），
+  但本轮换掉的 8 处**都不在暗色路径上受影响的位置**（常量换常量 / 分支各自解析到原值）。
+  要彻底坐实，等设备时看一眼设置页暗色：页底黑、卡片 #1C1C1E、行图标颜色不变即对。
 
 ## r960（2026-12-11）—— 架构第三块：媒体池态 → `ui/state/MediaPoolController`（出货 771）
 

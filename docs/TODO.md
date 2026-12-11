@@ -10,8 +10,8 @@
 > **多任务并行时先看 `docs/DISPATCH-2026-11-26.md`**（r888 的旧派单：轮次与行号已过期，只剩「冲突矩阵」可参考）：那里面有每条的「文件白名单 + 冲突矩阵」
 > （例：大文件页接线与 snooze 落盘都改 `MainActivity.kt`，必须串行；`TopBar.kt` 归无障碍那条独占）。
 
-**当前基线（r960 复核 · 2026-12-11）**：`git log -1` 为准（**未 push**）；
-最近一次出货 **771 / 0.62.83-liangqing**（`两清-r960-媒体池持有者-0.62.83.apk`，134,752,231 B，md5 `80f52967b41c0d3177f694417edfd46f`，**未装机**）。
+**当前基线（r961 复核 · 2026-12-11）**：`git log -1` 为准（**未 push**）；
+最近一次出货 **772 / 0.62.84-liangqing**（`两清-r961-设置族字面量收口-0.62.84.apk`，134,752,231 B，md5 `1eda97c959f1464aabd95c34e273c4b9`，**未装机**）。
 i18n **`migratable=0`**，实际余量 **325 处 / 40 文件**（r921 归零；不该迁的锁在 `docs/i18n-locked.txt`；**r958 未重测，仍是旧快照**）；
 a11y `contentDescription` 另立一条口径 **2 处**（r929 起，`docs/i18n-baseline-a11y.txt`）；tests **1748 / 0 / 8**；
 dex **20** 个最高 **207**（`NasDeckScreenKt`，以 `tools/lq_ship.py` 输出为准）。
@@ -709,10 +709,37 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 门禁 **1748 / 0 / 8** + detekt 0 + lint 0/227（多出的 2 条不在改动文件上）；出货 771。
 **未目视**（无设备）：复验四条（删一张 / 还原 / 拍完照回前台 / 下拉刷新圈）写在 `docs/HANDOFF.md` `## r960` §五。
 
-### 🟡 P1-16 UI 视觉字面量分批清理（r953 建好机制，剩 352 处）
+### ✅ P1-20 P1-16 批次 1 的可做部分：设置族同值字面量 → r961（8 处，像素零变化）
+
+按 P1-16 的「设置族」批次对值，**同角色且同值**的只有 8 处：`SettingsRowEnv` 的 4 处
+（靛蓝紫 / 绿 ×2 / 红 → `LqIconTint`）、`SettingsScreen` 的 2 处（→ `LqTheme.color.canvas` / `surface`）、
+`DisplaySettingsScreen` 1 处（→ `LqIconTint.Amber`）、`ReminderSettingsScreen` 1 处（→ `LqIconTint.Orange`）。
+前三个文件清零，`SettingsScreen` 3 → 1；基线 **334 → 326**（工具收紧，没手改）。
+验收：Robolectric 设置页 golden 改动前后各渲一次，`PIL ImageChops.difference(...).getbbox() == None`（1233×2673）。
+不在 golden 里的两个屏幕是常量换常量（取值本身相同）；**暗色档没截图对照**。
+门禁 **1748 / 0 / 8** + detekt 0 + lint 0/227；出货 772。
+**剩下的 42 处需要人拍板**（同角色不同值，换令牌就改暗色观感）—— 清单就在下面 P1-16 里。
+
+### 🟡 P1-16 UI 视觉字面量分批清理（r953 建好机制，剩 326 处）
 
 **现状**：`LqDesignSpec` 契约层已通（换界面不再改页面），护栏 `VisualLiteralBaselineTest`
-锁住增长（只许降不许升，负向验证过）。存量 **461 → 352 处 / 67 文件**。
+锁住增长（只许降不许升，负向验证过）。存量 **461 → 326 处 / 63 文件**（r961 清 8）。
+
+**r961 已做（批次 1 的一半）**：只清「同角色 + **同值**」的 8 处 —— `SettingsRowEnv` 清零
+（靛蓝紫/绿/红 → `LqIconTint`）、`DisplaySettingsScreen` / `ReminderSettingsScreen` 清零、
+`SettingsScreen` 3 → 1。零像素差异已证（PIL `getbbox() == None`，1233×2673）。
+
+**⚠️ 设置族剩下的 42 处要人拍板，别自己动**（换令牌就会改暗色观感）：
+
+| 位置 | 处数 | 为什么不能直接换 |
+|---|---|---|
+| `PersonalizationScreen` 描边色 | 约 14 | 用的是不分明暗的 #E5E5EA / #D1D1D6；令牌 `hairline` / `border` 暗色档是 #38383A / #3A3A3C |
+| `PersonalizationScreen` 其他值 | 约 10 | #D0D0D0 / #E0E0E0 / #D1D1D6 是上下文占位/轨道色，无同值令牌 |
+| `PersonalizationScreen` 圆角 | 7 | 16 / 8 / 6.dp 在 `LqShapes` 里没有同值档（10/12/22/24） |
+| `SettingsComponents` 滑块轨道 | 2 | 深色那支与 `wellStrong` 同值，浅色 #E0E0E0 与任何令牌都不同值 |
+| `SettingsScreen` 液态玻璃暗字 | 1 | #D0D0D0 是玻璃档专用，无对应角色 |
+
+两个选法：**A** 改页面（接受暗色观感变化，需真机看图）；**B** 改令牌（新增 #E5E5EA 这一档，影响全 App）。
 
 **为什么不是"一次清完"**：基线 352 处 = 约 178 处颜色字面量 + 149 处圆角字面量，其中
 真正"与别处同角色、该收口"的约 **90 处**；其余是**独特局部设计**（重复清单暖灰 `#2C2C2A/#888780`、
@@ -725,7 +752,8 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 | 批次 | 范围 | 预估 |
 |---|---|---|
 | 已做 | 圆角等值替换 56 / 图标色 42 / 重复清单 16→4 | −109 |
-| 待做 1 | 设置族（SettingsRowEnv / SettingsComponents / PersonalizationScreen） | ~40 |
+| 已做（r961） | 设置族同值部分：`SettingsRowEnv` 清零 + `SettingsScreen` 2 + `Display` 1 + `Reminder` 1 | −8 |
+| 待拍板 | 设置族其余 42 处（同角色不同值，见上表） | ~42 |
 | 待做 2 | 图集族（CategorizedAlbumsView / AlbumViewScreen / 图库网格） | ~50 |
 | 待做 3 | 查看器族（SwipeableImagePage / ViewerViewChrome / MediaInfoSheet） | ~30 |
 | 待做 4 | NAS 族（NasSyncScreen / NasHistoryScreen） | ~35 |
