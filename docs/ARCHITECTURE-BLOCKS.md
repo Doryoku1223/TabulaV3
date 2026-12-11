@@ -59,7 +59,7 @@
 | 索引 / 深扫 | `FeatureScanController` ✅ **已做（r955）** | `featureScan` / `featureVersion` / `scan()` / 冷启动读 meta | 低 |
 | 媒体操作 | `MediaOpsController` | `softDeleteToRecycleBin` / `restoreSoftDeleted` / `performDeleteBatch` / `performTrashDelete` / `commitTrashDelete` / `performDeleteUris` + `deletedImages` / `undoableSoftDelete` / `deckRestorePush` | **高**（删除链路 = 数据安全） |
 | 牌堆会话 | `DeckSessionState` | 批次、index、`lockedDirection`、归类待提交 | **高**（手感） |
-| 图集 | `AlbumStateController` | `albums` / `selectedAlbumId` / `isAlbumMode` / `refreshAlbumCleanupInfos()` | 中 |
+| 图集 | `AlbumSessionController` ✅ **已做（r959，只做会话态）** | 已搬：`selectedAlbumId` / `isAlbumMode` / `albumCleanupInfos` + `refreshAlbumCleanupInfos()` + 清理模式两个字段。**没搬 `albums`**（那是 `AlbumManager.albums` 的镜像，数据层已有家；搬进来要多一条 Flow 订阅且首帧晚一拍） | 中 |
 | 媒体池 | `MediaPoolController` | `allImages` / `imagesForSorting` / 权限 / 重载代数 | 中 |
 
 **顺序建议**：索引（已完成）→ 图集 → 媒体池 → 牌堆会话 → 媒体操作。

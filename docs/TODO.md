@@ -10,14 +10,14 @@
 > **多任务并行时先看 `docs/DISPATCH-2026-11-26.md`**（r888 的旧派单：轮次与行号已过期，只剩「冲突矩阵」可参考）：那里面有每条的「文件白名单 + 冲突矩阵」
 > （例：大文件页接线与 snooze 落盘都改 `MainActivity.kt`，必须串行；`TopBar.kt` 归无障碍那条独占）。
 
-**当前基线（r958 复核 · 2026-12-11 09:0x）**：`git log -1` 为准（**未 push**）；
-最近一次出货 **769 / 0.62.81-liangqing**（`两清-r958-输入框收口-0.62.81.apk`，134,752,231 B，md5 `2af40205eff8ca3c83feaae5ee507232`）。
+**当前基线（r959 复核 · 2026-12-11）**：`git log -1` 为准（**未 push**）；
+最近一次出货 **770 / 0.62.82-liangqing**（`两清-r959-图集会话持有者-0.62.82.apk`，134,752,231 B，md5 `74c76a2deee9827ca32f888d44337bea`，**未装机**）。
 i18n **`migratable=0`**，实际余量 **325 处 / 40 文件**（r921 归零；不该迁的锁在 `docs/i18n-locked.txt`；**r958 未重测，仍是旧快照**）；
-a11y `contentDescription` 另立一条口径 **2 处**（r929 起，`docs/i18n-baseline-a11y.txt`）；tests **1736 / 0 / 8**；
+a11y `contentDescription` 另立一条口径 **2 处**（r929 起，`docs/i18n-baseline-a11y.txt`）；tests **1740 / 0 / 8**；
 dex **20** 个最高 **207**（`NasDeckScreenKt`，以 `tools/lq_ship.py` 输出为准）。
 release 变体 **已能构建 + 已真机冒烟**（r893 八条 / r922 通知链），**出货口径仍是 debug**，换口径在「待拍板」第 4 条。
 设备口径：**主力机小米 14（`23127PN0CC`）**，S10e 自 2026-12 起离线（旧记录里"两台都装着"已不成立）；
-r958 已装上但**未目视**（装机时设备锁屏），复验清单在 `docs/HANDOFF.md` 的 `## r958` §五。
+r958 已装上但**未目视**（装机时设备锁屏），r959 **未装机**（无设备），两轮复验清单在 `docs/HANDOFF.md` 的 `## r958` / `## r959` §五。
 
 ---
 
@@ -683,6 +683,18 @@ r715/r716 把「简介 + 衍生署名」合并成一张卡时把这里原有的 
 **验收**：Robolectric 同尺寸并排出图 + `PIL ImageChops.difference` ⇒ 行/字段两组均 `bbox = None`（零像素差异，
 r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护栏 `InputFieldOnlyTest` 4 条，负向验证过
 （故意加一处 `OutlinedTextField` 立刻红）。
+
+### ✅ P1-18 架构搭积木第二块：图集会话态 → `ui/state/AlbumSessionController` —— r959
+
+把 `TabulaApp` 里 5 个裸露的 `var`（`selectedAlbumId` / `isAlbumMode` / `albumCleanupInfos` /
+`isAlbumCleanupMode` / `selectedCleanupAlbum`）与局部函数 `refreshAlbumCleanupInfos()` 搬进 `@Stable` holder，
+形态照 `FeatureScanController`：状态 `private set`、写入只走具名方法、`remember` 不用 ViewModel。
+行为逐字未改（`refreshCleanupInfos(albums)` 仍按列表顺序问引擎，不排序/不去重/不清缓存）。
+护栏 `AlbumSessionControllerTest` 4 条。门禁 **1740 / 0 / 8** + detekt 0 + lint 0/225；出货 770。
+**未目视**（当时无设备）：复验三条在图库（开图集 / 剩 N 组 / ModeToggle 来回切）写在 `docs/HANDOFF.md` `## r959` §五。
+
+**下一步同族**：媒体池域（`allImages` / `imagesForSorting` / 权限计数 / 重载代数 → `MediaPoolController`），
+**开工前先给用户做选择题**；`albums` 刻意不搬（是 `AlbumManager.albums` 的镜像，搬进来首帧会晚一拍）。
 
 ### 🟡 P1-16 UI 视觉字面量分批清理（r953 建好机制，剩 352 处）
 

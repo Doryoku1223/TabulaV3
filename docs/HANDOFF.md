@@ -1,27 +1,27 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r958 交接 · 2026-12-11 09:0x）
+## 🚨 换手第一屏（r959 交接 · 2026-12-11）
 
 > **只读 §0–§4 就能开工**；逐轮明细在 `## r9xx` 小节（`grep -n "^## r9" docs/HANDOFF.md` 定位）。
 > ⚠️ `#### 历史：r765 交接清单` 与其后的 **§7–§12** 是 **r765 时代快照**（§9 判定不做、§10 红线仍有效），其余**不要当现状读**。
 
 ### 0. 一句话现状
 
-- **基线**：`master` 干净；**r958 的代码提交 = `bc59c134`**，其后只应有文档提交（`git log --oneline | head`）；
-  代码 **r958**，版本 **769 / 0.62.81-liangqing**（`app/build.gradle.kts:34`），**未 push**。
-- **出货包**：`两清-r958-输入框收口-0.62.81.apk`（debug，134,752,231 B，md5 `2af40205eff8ca3c83feaae5ee507232`），
-  已装小米 14 并回读 **769**。旧包全在仓库根目录，**不删**（出货留档）。
-- **门禁（r958 全量实跑）**：`testDebugUnitTest` **1736 / 0 失败 / 8 skipped** + detekt **0** +
+- **基线**：`master` 干净；**r959 的代码提交 = `43273ef3`**，其后只应有文档提交（`git log --oneline | head`）；
+  代码 **r959**，版本 **770 / 0.62.82-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **出货包**：`两清-r959-图集会话持有者-0.62.82.apk`（debug，134,752,231 B，md5 `74c76a2deee9827ca32f888d44337bea`），
+  **没装机**（r959 开工时 `adb devices` 空、`adb mdns services` 无广播）。旧包全在仓库根目录，**不删**（出货留档）。
+- **门禁（r959 全量实跑，11m31s）**：`testDebugUnitTest` **1740 / 0 失败 / 8 skipped** + detekt **0** +
   lint **0 Error / 225 warning**；dex 20 个、最高 **207** `NasDeckScreenKt`（红线 255）。
-- **这一轮改了什么**：输入框审计收口 —— 21 处 → 四种语义，只合该合的两种
-  （`components/LqSearchRow` / `components/LqFormField`），另三处保留。细节与验收数据见 `## r958`。
-- **唯一没做完的事**：r958 的**真机目视没做**。12-10 23:2x 装机时设备已锁屏（PIN 未知）；
-  12-11 09:0x 复查 `adb mdns services` 无广播（设备不在无线调试网内）。解锁并联网后有 **3 分钟清单**，见 `## r958` §五。
-- **一句话判断**：代码侧干净（门禁全绿、护栏到位），风险集中在「r958 的观感没人眼看过」这一条。
+- **这一轮改了什么**：架构第二块 —— 图集会话态（当前图集 / 图库态 / 清理信息 / 清理模式）
+  搬进 `ui/state/AlbumSessionController`，`MainActivity` 里那 5 个裸露的 `var` 全消失。见 `## r959`。
+- **唯一没做完的事**：**r958 与 r959 两轮都没人眼看过**。r958 装机时设备锁屏（PIN 未知），
+  r959 开工时设备不在无线调试网内。解锁并联网后一并补，清单见 `## r958` §五 + `## r959` §五。
+- **一句话判断**：代码侧干净（门禁全绿、两轮都有单测护栏），风险集中在「两轮观感都没人看过」这一条。
 
 ### 1. 接手第一件事（照做，别跳；约 15 分钟）
 
-1. **核基线**：`git log -1` → `git status`（应干净）→ `sed -n '33,36p' app/build.gradle.kts`（应 769 / 0.62.81）。
+1. **核基线**：`git log -1` → `git status`（应干净）→ `sed -n '33,36p' app/build.gradle.kts`（应 770 / 0.62.82）。
 2. **读三份判据**（只读这三份就够开工）：
    `.workbuddy/skills/liangqing-dev/SKILL.md`（硬规则）、
    `docs/ARCHITECTURE-BLOCKS.md`（代码分层 + **§6.5 一致性台账**）、
@@ -30,7 +30,7 @@
    ```
    cmd //c ".\gradlew.bat :app:testDebugUnitTest :app:detekt :app:lintDebug :app:assembleDebug --console=plain --rerun-tasks" > .shots/gate-rNNN.log 2>&1
    ```
-   期望 **1736 / 0 / 8** + detekt 0 + lint 0 Error / 225 warning。
+   期望 **1740 / 0 / 8** + detekt 0 + lint 0 Error / 225 warning。
 4. **找设备**（设备默认是**小米 14**，不是 S10e）：
    ```
    adb start-server; adb mdns services          # 现取 ip:port，认 adb-e152f205-LjxeRr
@@ -48,16 +48,17 @@
 
 ### 2. 唯一未完成队列（与 `docs/TODO.md` 对齐；TODO 是记账处，这里是优先级）
 
-1. 🔴 **r958 真机复验（5 分钟，先做这个）**：解锁后按 `## r958` §五 三步走
-   （清单页搜索行 / NAS 六字段含口令眼睛键 / 深浅两色各一遍），结果补进 `## r958` §五，把「未目视」改掉。
-2. 🟠 **图集域状态持有者（已与用户确认的下一项）**：把 `MainActivity` 的 `albums` /
-   `selectedAlbumId` / `isAlbumMode` / `refreshAlbumCleanupInfos()` 搬进 `@Stable` holder，
-   形态照 `ui/state/FeatureScanController.kt`：**只持 applicationContext、状态 `private set` 走方法、并发保护进类、`remember` 不用 ViewModel**。
-   中低风险，但**会动图集切换主流程 ⇒ 必须真机目视**（两条：切图集 / 整理范围过滤）。
-3. 🟡 **P1-16 视觉字面量分批清理**：剩 **334 处**，真正该收约 90；批次表在 `docs/TODO.md`
+1. 🔴 **r958 + r959 真机复验（8 分钟，先做这个）**：解锁后先按 `## r958` §五 三步走
+   （清单页搜索行 / NAS 六字段含口令眼睛键 / 深浅两色各一遍），再按 `## r959` §五 验图集三处
+   （切图集 / 图集卡「剩 N 组」 / 整理范围过滤），结果补进两节 §五，把「未目视」改掉。
+2. ✅ **图集域状态持有者 —— r959 已做**（`ui/state/AlbumSessionController`：会话态 5 个字段 + 清理信息刷新）。
+   当时没设备，**只过了机器门禁**，所以复验清单留在 `## r959` §五。`albums` 刻意没搬（理由见该节 §三）。
+3. 🟠 **下一块积木：媒体池域**（`allImages` / `imagesForSorting` / 权限结果计数 / 重载代数 →
+   `ui/state/MediaPoolController`）。中风险，改动面积比图集那块大；**开工前先把方案做成选择题给用户**。
+4. 🟡 **P1-16 视觉字面量分批清理**：剩 **334 处**，真正该收约 90；批次表在 `docs/TODO.md`
    （设置族 ~40 → 图集族 ~50 → 查看器族 ~30 → NAS 族 ~35）。每批要**浅/深两档截图逐像素比对**。
-4. ⚪ **后续分域（风险递增，别提前动）**：媒体池 → 牌堆会话（手感，**没真机滑过绝不放 master**）→ 媒体操作（删除，最高风险）。
-5. ⚪ **仍未验的历史项（沿用，别当成已完成）**：隔离区「提交」永久删除（按约定不做）/ 大小不同页**有数据**的情况 /
+5. ⚪ **后续分域（风险递增，别提前动）**：牌堆会话（手感，**没真机滑过绝不放 master**）→ 媒体操作（删除，最高风险）。
+6. ⚪ **仍未验的历史项（沿用，别当成已完成）**：隔离区「提交」永久删除（按约定不做）/ 大小不同页**有数据**的情况 /
    相似照片算法**准确率** / ColorOS·realme·一加 的胶囊（只验过三星）/ DRAW 下视频卡无中心播放按钮（既有设计差异）/
    r946 完成页三枚按钮（Robolectric 几何断言过，**没上真机**）。
 
@@ -89,7 +90,8 @@
 
 | 轮次 | 一句话 | 小节 |
 |---|---|---|
-| **r958** | 输入框收口（`LqSearchRow` / `LqFormField`）；零像素差异已证，**真机未目视** | `## r958` |
+| **r959** | 图集会话态抽成 `AlbumSessionController`；门禁绿，**没设备、未目视** | `## r959` |
+| r958 | 输入框收口（`LqSearchRow` / `LqFormField`）；零像素差异已证，**真机未目视** | `## r958` |
 | r957 | 统一加载态三入口（`LqLoading` / `LqButtonLoading` / `LqLinearProgress`），真机验过 | `## r957` |
 | r956 | 统一开关 `LqSwitch`，顺带修掉两处触摸区被压成 20/24dp 的**真缺陷** | `## r956` |
 | r955 | 第一个状态持有者：索引域 → `ui/state/FeatureScanController.kt` | `## r955` |
@@ -237,6 +239,67 @@
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r959（2026-12-11）—— 架构第二块：图集会话态 → `ui/state/AlbumSessionController`（出货 770）
+
+### 一、为什么是这一块
+
+`docs/ARCHITECTURE-BLOCKS.md` §3 队列里图集域排第二（风险中，仅次于已完成的索引域）。
+改造前 `TabulaApp` 里这组状态全是裸露的 `var`：
+
+| 字段 | 写 / 读 |
+|---|---|
+| `selectedAlbumId` | 5 写（相册详情 / 收藏 / 往年今天 / 其他图集 / 统计页相册行）· 2 读 |
+| `isAlbumMode` | 4 写（ModeToggle / 完成页回图库 / NAS 同步页图库入口 / 设置→照片库）· 2 读 |
+| `albumCleanupInfos` + 局部函数 `refreshAlbumCleanupInfos()` | 1 写 · 3 读 |
+| `isAlbumCleanupMode` / `selectedCleanupAlbum` | 各 1 写 1 读 |
+
+写法也没约定（`= true` / `= it` / 直接赋值混着用），而 `refreshAlbumCleanupInfos()` 读外层 `albums` ⇒ 无法单测、无法复用。
+
+### 二、搬了什么（逐字未改）
+
+| 原来 | 现在 |
+|---|---|
+| `var selectedAlbumId` | `currentAlbumId` + `openAlbum(id)` |
+| `var isAlbumMode` | `isAlbumMode` + `updateAlbumMode(b)` / `enterAlbumMode()` |
+| `var albumCleanupInfos` + `fun refreshAlbumCleanupInfos()` | `cleanupInfos` + `refreshCleanupInfos(albums)` |
+| `var isAlbumCleanupMode` / `var selectedCleanupAlbum` | `isCleanupMode` / `cleanupAlbum` + `updateCleanupMode` / `selectCleanupAlbum` |
+
+- `refreshCleanupInfos(albums)` 仍是「按列表顺序逐个问 `AlbumCleanupEngine.getAlbumCleanupInfo`」，不排序、不去重、不清缓存。
+- `enterAlbumMode()` 与 `updateAlbumMode(true)` 刻意分开：前者是单向入口（回图库 / 设置 → 照片库），后者是 `ModeToggle` 的双向切换。
+- 方法名避开了属性 setter 的 JVM 签名 —— `isAlbumMode` 的 setter 也叫 `setAlbumMode`，第一版叫 `setAlbumMode()` 时直接编译红：
+  `Platform declaration clash ... setCleanupMode(Z)V`。三个写方法因此叫 `update*` / `select*`。
+- `MainActivity` 只多一行：`val gallery = remember(albumCleanupEngine) { AlbumSessionController(albumCleanupEngine) }`；
+  文件 2663 → 2652 行（−11），新增 `AlbumSessionController.kt` 97 行。
+
+### 三、刻意没搬
+
+- **`albums`**：它是 `AlbumManager.albums` 这个 StateFlow 的**镜像**，数据层的家已在 AlbumManager。
+  搬进来要多一条 Flow 订阅，而首帧会晚一拍（`collectAsState` 同步拿 `value`，`scope.launch{collect}` 不行）——
+  「刚进 App 图库空一拍」是能看见的回归，宁可不搬。`refreshCleanupInfos(albums)` 由调用方传当前列表。
+- `showHiddenAlbums`（显示开关，设置性质）与 `otherAlbumsForNavigation`（「其他图集」页的一次性导航载荷）。
+
+### 四、验收
+
+- **门禁（全量 `--rerun-tasks`，11m31s）**：`testDebugUnitTest` **1740 / 0 失败 / 0 error / 8 skipped**（r958 是 1736，+4 条新护栏）、
+  detekt **0**、lint **0 Error / 225 warning**（与 r958 同量级，warning 数未增）；日志 `.shots/gate959.log`。
+- **新护栏** `app/src/test/java/com/tabula/v3/ui/state/AlbumSessionControllerTest.kt`（4 条，Robolectric）：
+  ① 初始干净；② 每个写入入口只改自己那一个字段（含 `enterAlbumMode()` 不改图集 id）；
+  ③ 清理信息长度与顺序照传入的 `albums`；④ 空列表要清空。
+- **旧护栏同步**：`DeckCompletionExitWiringTest` 原来钉 `onNavigateToAlbums = { isAlbumMode = true }`，
+  现在是 `{ gallery.enterAlbumMode() }`，断言一起改了（语义不变：切图库态，不是换 screen）。
+- **出货**：`两清-r959-图集会话持有者-0.62.82.apk`，134,752,231 B，md5 `74c76a2deee9827ca32f888d44337bea`，
+  770 / 0.62.82-liangqing，dex 20 / 最高 207 `NasDeckScreenKt` / `PASS (<255)`。
+
+### 五、没验到的（重要）
+
+- **没设备，所以一条都没目视**：r959 开工时 `adb devices` 空、`adb mdns services` 无广播（小米 14 不在无线调试网内）。
+  这一轮**没装机、没截图、没跑模拟器**，验收只有「门禁 + 单测」。
+- 拿到设备后请验这三条（都在图库里，2 分钟）：
+  1. 点任一图集卡 → 相册详情页打开的是**这一张**（`openAlbum` 链路，5 个入口：图集卡 / 收藏 / 往年今天 / 其他图集 / 统计页相册行）；
+  2. 图集卡上的「剩 N 组」与清理模式里的数字一致（`refreshCleanupInfos` 链路，随归类变化即时重算）；
+  3. 底部 `ModeToggle` 在牌堆 / 图库之间来回切两次，再进「整理范围」看图集过滤正常（`isAlbumMode` 链路）。
+- 判据：r959 是纯搬移，**任何观感变化都算失败**。
 
 ## r958（2026-12-10 22:5x–23:4x）—— 一致性：输入框审计 + 只合该合的两类（出货 769）
 
