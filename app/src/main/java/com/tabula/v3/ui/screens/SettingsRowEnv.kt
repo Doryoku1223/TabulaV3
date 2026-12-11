@@ -236,7 +236,7 @@ internal fun buildAppearanceRows(env: SettingsRowEnv, query: String): List<Setti
                             StyledSlider(
                                 value = glassIntensity,
                                 enabled = true,
-                                activeColor = Color(0xFF667EEA),
+                                activeColor = LqIconTint.IndigoPurple,
                                 inactiveColor = secondaryTextColor.copy(alpha = 0.25f),
                                 onValueChange = onGlassIntensityChange
                             )
@@ -274,7 +274,7 @@ internal fun buildAppearanceRows(env: SettingsRowEnv, query: String): List<Setti
                             context.getString(R.string.settings_env_widget_add)
                         },
                         textColor = textColor,
-                        secondaryTextColor = if (isWidgetAdded) Color(0xFF30D158) else secondaryTextColor,
+                        secondaryTextColor = if (isWidgetAdded) LqIconTint.Green else secondaryTextColor,
                         onClick = {
                             HapticFeedback.lightTap(context)
                             if (isWidgetAdded) {
@@ -684,7 +684,7 @@ internal fun buildBackupRows(env: SettingsRowEnv, query: String): List<SettingsR
                     add(SettingsRowSpec(env.context.getString(R.string.settings_row_notification_permission), listOf("权限", "通知", "状态栏")) {
                         SettingsItem(
                             icon = Icons.Outlined.NotificationsActive,
-                            iconTint = if (notifyGranted) Color(0xFF30D158) else Color(0xFFFF453A),
+                            iconTint = if (notifyGranted) LqIconTint.Green else LqIconTint.Red,
                             title = env.context.getString(R.string.settings_row_notification_permission),
                             value = env.context.getString(NotificationPermissionPolicy.statusTextRes(notifyGranted)),
                             textColor = textColor,

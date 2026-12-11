@@ -230,7 +230,7 @@ private fun ReminderToggleSection(
 @Composable
 @Suppress("ModifierMissing", "ComposeModifierMissing") // 只在本文件内被调用
 private fun ReminderSafetyNote(colors: SettingsColors) {
-    val warn = Color(0xFFFF9F0A)
+    val warn = LqIconTint.Orange
     Box(
         modifier = Modifier
             .fillMaxWidth()

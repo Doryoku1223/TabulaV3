@@ -308,7 +308,7 @@ fun DisplaySettingsScreen(
                 if (!locationPermissionGranted) {
                     JustifiedNoteText(
                         text = stringResource(R.string.display_meta_location_denied),
-                        color = Color(0xFFFF9500),
+                        color = LqIconTint.Amber,
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier
                             .padding(start = 64.dp, end = 16.dp, bottom = 8.dp)

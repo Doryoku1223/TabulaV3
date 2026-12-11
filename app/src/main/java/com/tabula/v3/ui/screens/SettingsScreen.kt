@@ -104,6 +104,7 @@ import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqTheme
 import com.tabula.v3.ui.components.LqTopBar
 import com.tabula.v3.ui.theme.LqRadius
 
@@ -146,13 +147,15 @@ fun SettingsScreen(
     
     // 主题色配置 - 根据主题类型调整
     // 液态玻璃主题使用纯白/纯黑背景，只有卡片有玻璃效果
+    // r961（P1-16 设置族）：亮档的页底灰与卡片深灰换成语义令牌 —— 取值与原来逐位相同
+    // （`canvas` 浅 #F2F2F7 / `surface` 深 #1C1C1E），所以像素零变化；好处是将来换风格不用改这页。
     val backgroundColor = when {
         isDarkTheme -> Color.Black
-        else -> Color(0xFFF2F2F7) // iOS 风格背景灰
+        else -> LqTheme.color.canvas // iOS 风格背景灰
     }
     val cardColor = when {
         isLiquidGlass -> TabulaColors.LiquidGlass.GlassSurface
-        isDarkTheme -> Color(0xFF1C1C1E)
+        isDarkTheme -> LqTheme.color.surface
         else -> Color.White
     }
     val textColor = when {
