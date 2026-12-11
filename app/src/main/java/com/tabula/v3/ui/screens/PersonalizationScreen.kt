@@ -92,6 +92,13 @@ private val iOS18Background: Color
 private val iOS18SheetBackground: Color
     @Composable get() = LqColor.onboardingSheet(LocalIsDarkTheme.current)
 
+// r963（P1-16 设置族）：描边两档并入令牌。浅色**逐位相同**（#E5E5EA / #D1D1D6），
+// 深色随之变暗（hairline #38383A / border #3A3A3C），不再是白板上的亮线。
+private val iOS18Hairline: Color
+    @Composable get() = LqColor.divider(LocalIsDarkTheme.current)
+private val iOS18Outline: Color
+    @Composable get() = LqColor.fieldBorder(LocalIsDarkTheme.current)
+
 /**
  * 个性化设置流程 - iOS 18 风格（全屏）
  * 
@@ -253,7 +260,7 @@ fun PersonalizationScreen(
                             .clip(CircleShape)
                             .background(
                                 if (isSelected) iOS18Blue
-                                else Color(0xFFD1D1D6)
+                                else iOS18Outline
                             )
                     )
                 }
@@ -404,7 +411,7 @@ private fun TopBarPreviewBox(displayText: String) {
             .height(120.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(iOS18SheetBackground)
-            .border(1.dp, Color(0xFFE5E5EA), RoundedCornerShape(16.dp)),
+            .border(1.dp, iOS18Hairline, RoundedCornerShape(16.dp)),
         contentAlignment = Alignment.TopCenter
     ) {
         Box(
@@ -519,7 +526,7 @@ private fun CardStylePreviewBox(isFixed: Boolean) {
             .height(120.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(iOS18SheetBackground)
-            .border(1.dp, Color(0xFFE5E5EA), RoundedCornerShape(16.dp)),
+            .border(1.dp, iOS18Hairline, RoundedCornerShape(16.dp)),
         contentAlignment = Alignment.Center
     ) {
         if (isFixed) {
@@ -530,7 +537,7 @@ private fun CardStylePreviewBox(isFixed: Boolean) {
                     .height(67.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(Color.White)
-                    .border(1.dp, Color(0xFFE5E5EA), RoundedCornerShape(8.dp))
+                    .border(1.dp, iOS18Hairline, RoundedCornerShape(8.dp))
             )
         } else {
             // 自适应卡片（显示不同比例）
@@ -543,7 +550,7 @@ private fun CardStylePreviewBox(isFixed: Boolean) {
                         .height(55.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .background(Color.White)
-                        .border(1.dp, Color(0xFFE5E5EA), RoundedCornerShape(6.dp))
+                        .border(1.dp, iOS18Hairline, RoundedCornerShape(6.dp))
                 )
                 Box(
                     modifier = Modifier
@@ -551,7 +558,7 @@ private fun CardStylePreviewBox(isFixed: Boolean) {
                         .height(35.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .background(Color.White)
-                        .border(1.dp, Color(0xFFE5E5EA), RoundedCornerShape(6.dp))
+                        .border(1.dp, iOS18Hairline, RoundedCornerShape(6.dp))
                 )
             }
         }
@@ -651,7 +658,7 @@ private fun SwipeStylePreviewBox(isShuffle: Boolean) {
             .height(120.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(iOS18SheetBackground)
-            .border(1.dp, Color(0xFFE5E5EA), RoundedCornerShape(16.dp)),
+            .border(1.dp, iOS18Hairline, RoundedCornerShape(16.dp)),
         contentAlignment = Alignment.Center
     ) {
         if (isShuffle) {
@@ -679,7 +686,7 @@ private fun SwipeStylePreviewBox(isShuffle: Boolean) {
                         .height(55.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .background(Color.White)
-                        .border(1.dp, Color(0xFFE5E5EA), RoundedCornerShape(6.dp))
+                        .border(1.dp, iOS18Hairline, RoundedCornerShape(6.dp))
                 )
                 Icon(
                     imageVector = Icons.Rounded.Autorenew,
@@ -700,7 +707,7 @@ private fun SwipeStylePreviewBox(isShuffle: Boolean) {
                         .height(55.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .background(Color.White)
-                        .border(1.dp, Color(0xFFE5E5EA), RoundedCornerShape(6.dp))
+                        .border(1.dp, iOS18Hairline, RoundedCornerShape(6.dp))
                 )
                 Icon(
                     imageVector = Icons.Rounded.SwipeRight,
@@ -1045,7 +1052,7 @@ private fun iOS18Divider() {
             .fillMaxWidth()
             .padding(start = 16.dp)
             .height(0.5.dp)
-            .background(Color(0xFFD1D1D6))
+            .background(iOS18Outline)
     )
 }
 
@@ -1107,7 +1114,7 @@ private fun iOS18RadioButton(isSelected: Boolean) {
                 if (isSelected) {
                     Modifier.background(iOS18Blue)
                 } else {
-                    Modifier.border(2.dp, Color(0xFFD1D1D6), CircleShape)
+                    Modifier.border(2.dp, iOS18Outline, CircleShape)
                 }
             ),
         contentAlignment = Alignment.Center
