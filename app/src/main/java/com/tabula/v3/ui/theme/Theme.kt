@@ -293,6 +293,10 @@ object TabulaColors {
         // 文字颜色
         val TextPrimary = Color(0xFF1A1A1A)
         val TextSecondary = Color(0xFF4A4A4A)
+
+        // r965：液态玻璃**深色**档的次要文字。深色玻璃底上 #4A4A4A 读不清，
+        // 原来在设置页写死成字面量，这里收回令牌（取值逐位相同）。
+        val TextSecondaryDark = Color(0xFFD0D0D0)
         val TextOnGlass = Color.White
     }
 }

@@ -103,8 +103,16 @@ data class LqPalette(
 data class LqShapes(
     /** 行内标签 / chip。 */
     val chip: Dp = 10.dp,
+    /** 行内徽标（「实验」）。 */
+    val badge: Dp = 6.dp,
     /** 宫格瓦片封面。 */
     val tile: Dp = 12.dp,
+    /** 图标底 / 数值气泡这类「卡片里的小块」。 */
+    val inset: Dp = 8.dp,
+    /** 页面里的预览小卡（个性化页那三块 120dp 预览）。 */
+    val frame: Dp = 16.dp,
+    /** 设置分组卡外壳。 */
+    val group: Dp = 20.dp,
     /** 浮在画面上的胶囊外壳。 */
     val pill: Dp = 22.dp,
     /** 弹层：对话框、底部抽屉。 */
@@ -113,7 +121,11 @@ data class LqShapes(
     val field: Dp = 12.dp
 ) {
     fun chipShape() = androidx.compose.foundation.shape.RoundedCornerShape(chip)
+    fun badgeShape() = androidx.compose.foundation.shape.RoundedCornerShape(badge)
     fun tileShape() = androidx.compose.foundation.shape.RoundedCornerShape(tile)
+    fun insetShape() = androidx.compose.foundation.shape.RoundedCornerShape(inset)
+    fun frameShape() = androidx.compose.foundation.shape.RoundedCornerShape(frame)
+    fun groupShape() = androidx.compose.foundation.shape.RoundedCornerShape(group)
     fun pillShape() = androidx.compose.foundation.shape.RoundedCornerShape(pill)
     fun sheetShape() = androidx.compose.foundation.shape.RoundedCornerShape(sheet)
     fun fieldShape() = androidx.compose.foundation.shape.RoundedCornerShape(field)

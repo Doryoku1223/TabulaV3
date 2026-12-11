@@ -90,7 +90,7 @@ private fun SettingsBadge(
 ) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(LqRadius.Badge))
             .background(tint.copy(alpha = if (isDarkTheme) 0.22f else 0.12f))
             .padding(horizontal = 5.dp, vertical = 1.dp)
     ) {
@@ -168,7 +168,7 @@ fun SettingsGroup(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(LqRadius.Group))
                     .background(backgroundColor)
             ) {
                 content()
@@ -208,9 +208,9 @@ fun SettingsItem(
         Box(
             modifier = Modifier
                 .size(32.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(LqRadius.Inset))
                 .background(lqGlassChipColor(iconTint))
-                .then(Modifier.lqGlassChip(RoundedCornerShape(8.dp))),
+                .then(Modifier.lqGlassChip(RoundedCornerShape(LqRadius.Inset))),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -334,9 +334,9 @@ fun SettingsSwitchItem(
         Box(
             modifier = Modifier
                 .size(32.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(LqRadius.Inset))
                 .background(lqGlassChipColor(iconTint))
-                .then(Modifier.lqGlassChip(RoundedCornerShape(8.dp))),
+                .then(Modifier.lqGlassChip(RoundedCornerShape(LqRadius.Inset))),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -404,86 +404,6 @@ fun SettingsSwitchItem(
                 accent = TabulaColors.EyeGold
             )
         }
-    }
-}
-
-@Suppress("ModifierMissing", "ComposeModifierMissing") // r529：页面级根/对称组件，调用方不传 modifier（导航直调），签名不动消报；r851 补 detekt 的 ModifierMissing（拆文件后 detekt baseline 的路径条目失效）
-
-@Composable
-fun SettingsSliderItem(
-    icon: ImageVector,
-    iconTint: Color,
-    title: String,
-    value: Int,
-    textColor: Color,
-    secondaryTextColor: Color,
-    enabled: Boolean,
-    accentColor: Color,
-    onValueChange: (Int) -> Unit,
-    previewHaptics: Boolean = false,
-    previewStep: Int = 5,
-    onPreviewHaptic: (() -> Unit)? = null
-) {
-    var lastHapticValue by remember { mutableIntStateOf(value.coerceIn(0, 100)) }
-    val isDarkTheme = LocalIsDarkTheme.current
-    val inactiveTrackColor = if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE0E0E0)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(iconTint.copy(alpha = 0.15f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.width(16.dp))
-
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontWeight = FontWeight.Medium
-                ),
-                color = textColor.copy(alpha = if (enabled) 1f else 0.4f),
-                modifier = Modifier.weight(1f)
-            )
-
-            Text(
-                text = value.coerceIn(0, 100).toString(),
-                style = MaterialTheme.typography.bodyMedium,
-                color = secondaryTextColor.copy(alpha = if (enabled) 1f else 0.4f)
-            )
-        }
-
-        StyledSlider(
-            value = value,
-            enabled = enabled,
-            activeColor = accentColor,
-            inactiveColor = inactiveTrackColor,
-            onValueChange = { newValue ->
-                val clampedValue = newValue.coerceIn(0, 100)
-                onValueChange(clampedValue)
-                if (previewHaptics && enabled && onPreviewHaptic != null) {
-                    if (kotlin.math.abs(clampedValue - lastHapticValue) >= previewStep) {
-                        lastHapticValue = clampedValue
-                        onPreviewHaptic()
-                    }
-                }
-            }
-        )
     }
 }
 
@@ -915,7 +835,7 @@ internal fun BeautifulSliderItem(
             // 数值显示气泡
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(LqRadius.Inset))
                     .background(
                         if (enabled) accentColor.copy(alpha = 0.15f)
                         else Color.Gray.copy(alpha = 0.1f)

@@ -16,13 +16,25 @@ object LqRadius {
     /** 行内标签：整理范围的 ScopeChip、重复清单底部的动作胶囊。 */
     val Chip: Dp get() = ClassicDesign.Light.shapes.chip
 
+    /** 行内徽标（「实验」）。 */
+    val Badge: Dp get() = ClassicDesign.Light.shapes.badge
+
     /** 宫格瓦片封面（相册页、图库、回收站、四清单同一档）。 */
     val Tile: Dp get() = ClassicDesign.Light.shapes.tile
+
+    /** 图标底 / 数值气泡这类卡片里的小块。 */
+    val Inset: Dp get() = ClassicDesign.Light.shapes.inset
+
+    /** 页面里的预览小卡。 */
+    val Frame: Dp get() = ClassicDesign.Light.shapes.frame
+
+    /** 设置分组卡外壳。 */
+    val Group: Dp get() = ClassicDesign.Light.shapes.group
 
     /** 浮在画面上的胶囊外壳：信息胶囊、分享胶囊。 */
     val Pill: Dp get() = ClassicDesign.Light.shapes.pill
 
-    /** 弹层：对话框、底部抽屉、设置里的卡片。 */
+    /** 弹层：对话框、底部抽屉。 */
     val Sheet: Dp get() = ClassicDesign.Light.shapes.sheet
 
     fun shape(radius: Dp) = androidx.compose.foundation.shape.RoundedCornerShape(radius)

@@ -77,6 +77,7 @@ import kotlinx.coroutines.launch
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqRadius
+import com.tabula.v3.ui.theme.LqPreviewStack
 import com.tabula.v3.ui.components.LqSwitch
 
 // iOS 18 风格颜色
@@ -415,9 +416,9 @@ private fun TopBarPreviewBox(displayText: String) {
         modifier = Modifier
             .fillMaxWidth()
             .height(120.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(LqRadius.Frame))
             .background(iOS18SheetBackground)
-            .border(1.dp, iOS18Hairline, RoundedCornerShape(16.dp)),
+            .border(1.dp, iOS18Hairline, RoundedCornerShape(LqRadius.Frame)),
         contentAlignment = Alignment.TopCenter
     ) {
         Box(
@@ -530,9 +531,9 @@ private fun CardStylePreviewBox(isFixed: Boolean) {
         modifier = Modifier
             .fillMaxWidth()
             .height(120.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(LqRadius.Frame))
             .background(iOS18SheetBackground)
-            .border(1.dp, iOS18Hairline, RoundedCornerShape(16.dp)),
+            .border(1.dp, iOS18Hairline, RoundedCornerShape(LqRadius.Frame)),
         contentAlignment = Alignment.Center
     ) {
         if (isFixed) {
@@ -541,9 +542,9 @@ private fun CardStylePreviewBox(isFixed: Boolean) {
                 modifier = Modifier
                     .width(50.dp)
                     .height(67.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(LqRadius.Inset))
                     .background(Color.White)
-                    .border(1.dp, iOS18Hairline, RoundedCornerShape(8.dp))
+                    .border(1.dp, iOS18Hairline, RoundedCornerShape(LqRadius.Inset))
             )
         } else {
             // 自适应卡片（显示不同比例）
@@ -554,17 +555,17 @@ private fun CardStylePreviewBox(isFixed: Boolean) {
                     modifier = Modifier
                         .width(30.dp)
                         .height(55.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(LqRadius.Badge))
                         .background(Color.White)
-                        .border(1.dp, iOS18Hairline, RoundedCornerShape(6.dp))
+                        .border(1.dp, iOS18Hairline, RoundedCornerShape(LqRadius.Badge))
                 )
                 Box(
                     modifier = Modifier
                         .width(45.dp)
                         .height(35.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(LqRadius.Badge))
                         .background(Color.White)
-                        .border(1.dp, iOS18Hairline, RoundedCornerShape(6.dp))
+                        .border(1.dp, iOS18Hairline, RoundedCornerShape(LqRadius.Badge))
                 )
             }
         }
@@ -662,9 +663,9 @@ private fun SwipeStylePreviewBox(isShuffle: Boolean) {
         modifier = Modifier
             .fillMaxWidth()
             .height(120.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(LqRadius.Frame))
             .background(iOS18SheetBackground)
-            .border(1.dp, iOS18Hairline, RoundedCornerShape(16.dp)),
+            .border(1.dp, iOS18Hairline, RoundedCornerShape(LqRadius.Frame)),
         contentAlignment = Alignment.Center
     ) {
         if (isShuffle) {
@@ -675,24 +676,24 @@ private fun SwipeStylePreviewBox(isShuffle: Boolean) {
                         .width(40.dp)
                         .height(55.dp)
                         .offset(x = 6.dp, y = 4.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color(0xFFD0D0D0))
+                        .clip(RoundedCornerShape(LqRadius.Badge))
+                        .background(LqPreviewStack.Back1)
                 )
                 Box(
                     modifier = Modifier
                         .width(40.dp)
                         .height(55.dp)
                         .offset(x = 3.dp, y = 2.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color(0xFFE0E0E0))
+                        .clip(RoundedCornerShape(LqRadius.Badge))
+                        .background(LqPreviewStack.Back2)
                 )
                 Box(
                     modifier = Modifier
                         .width(40.dp)
                         .height(55.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(LqRadius.Badge))
                         .background(Color.White)
-                        .border(1.dp, iOS18Hairline, RoundedCornerShape(6.dp))
+                        .border(1.dp, iOS18Hairline, RoundedCornerShape(LqRadius.Badge))
                 )
                 Icon(
                     imageVector = Icons.Rounded.Autorenew,
@@ -711,9 +712,9 @@ private fun SwipeStylePreviewBox(isShuffle: Boolean) {
                     modifier = Modifier
                         .width(40.dp)
                         .height(55.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(LqRadius.Badge))
                         .background(Color.White)
-                        .border(1.dp, iOS18Hairline, RoundedCornerShape(6.dp))
+                        .border(1.dp, iOS18Hairline, RoundedCornerShape(LqRadius.Badge))
                 )
                 Icon(
                     imageVector = Icons.Rounded.SwipeRight,
