@@ -60,9 +60,12 @@
 | 媒体操作 | `MediaOpsController` | `softDeleteToRecycleBin` / `restoreSoftDeleted` / `performDeleteBatch` / `performTrashDelete` / `commitTrashDelete` / `performDeleteUris` + `deletedImages` / `undoableSoftDelete` / `deckRestorePush` | **高**（删除链路 = 数据安全） |
 | 牌堆会话 | `DeckSessionState` | 批次、index、`lockedDirection`、归类待提交 | **高**（手感） |
 | 图集 | `AlbumSessionController` ✅ **已做（r959，只做会话态）** | 已搬：`selectedAlbumId` / `isAlbumMode` / `albumCleanupInfos` + `refreshAlbumCleanupInfos()` + 清理模式两个字段。**没搬 `albums`**（那是 `AlbumManager.albums` 的镜像，数据层已有家；搬进来要多一条 Flow 订阅且首帧晚一拍） | 中 |
-| 媒体池 | `MediaPoolController` | `allImages` / `imagesForSorting` / 权限 / 重载代数 | 中 |
+| 媒体池 | `MediaPoolController` ✅ **已做（r960）** | 已搬：`allImages` / `imagesForSorting` / `deletedImages` / `systemBuckets` /
+`isLoading` / `videosLoading` / `albumReloadInFlight` + 75 行加载流程（`load()`）+ 重载代数（`shouldReload`）。
+**没搬**：触发键（权限 / resume 计数 / `featurePoolVersion` / `recommendModeRefreshKey`，跨域接线）与
+真正动文件的删除动作（留给「媒体操作」域） | 中 |
 
-**顺序建议**：索引（已完成）→ 图集 → 媒体池 → 牌堆会话 → 媒体操作。
+**顺序建议**：索引（已完成）→ 图集（已完成）→ 媒体池（已完成）→ 牌堆会话 → 媒体操作。
 理由：**从"数据风险最低"往"最高"推进**，每步都能独立回滚。
 
 ---

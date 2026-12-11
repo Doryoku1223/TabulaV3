@@ -1,27 +1,27 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r959 交接 · 2026-12-11）
+## 🚨 换手第一屏（r960 交接 · 2026-12-11）
 
 > **只读 §0–§4 就能开工**；逐轮明细在 `## r9xx` 小节（`grep -n "^## r9" docs/HANDOFF.md` 定位）。
 > ⚠️ `#### 历史：r765 交接清单` 与其后的 **§7–§12** 是 **r765 时代快照**（§9 判定不做、§10 红线仍有效），其余**不要当现状读**。
 
 ### 0. 一句话现状
 
-- **基线**：`master` 干净；**r959 的代码提交 = `43273ef3`**，其后只应有文档提交（`git log --oneline | head`）；
-  代码 **r959**，版本 **770 / 0.62.82-liangqing**（`app/build.gradle.kts:34`），**未 push**。
-- **出货包**：`两清-r959-图集会话持有者-0.62.82.apk`（debug，134,752,231 B，md5 `74c76a2deee9827ca32f888d44337bea`），
-  **没装机**（r959 开工时 `adb devices` 空、`adb mdns services` 无广播）。旧包全在仓库根目录，**不删**（出货留档）。
-- **门禁（r959 全量实跑，11m31s）**：`testDebugUnitTest` **1740 / 0 失败 / 8 skipped** + detekt **0** +
-  lint **0 Error / 225 warning**；dex 20 个、最高 **207** `NasDeckScreenKt`（红线 255）。
-- **这一轮改了什么**：架构第二块 —— 图集会话态（当前图集 / 图库态 / 清理信息 / 清理模式）
-  搬进 `ui/state/AlbumSessionController`，`MainActivity` 里那 5 个裸露的 `var` 全消失。见 `## r959`。
-- **唯一没做完的事**：**r958 与 r959 两轮都没人眼看过**。r958 装机时设备锁屏（PIN 未知），
-  r959 开工时设备不在无线调试网内。解锁并联网后一并补，清单见 `## r958` §五 + `## r959` §五。
-- **一句话判断**：代码侧干净（门禁全绿、两轮都有单测护栏），风险集中在「两轮观感都没人看过」这一条。
+- **基线**：`master` 干净；**r960 的代码提交 = `bb56729c`**，其后只应有文档提交（`git log --oneline | head`）；
+  代码 **r960**，版本 **771 / 0.62.83-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **出货包**：`两清-r960-媒体池持有者-0.62.83.apk`（debug，134,752,231 B，md5 `80f52967b41c0d3177f694417edfd46f`），
+  **没装机**（r960 开工时 `adb devices` 空）。旧包全在仓库根目录，**不删**（出货留档）。
+- **门禁（r960 全量实跑，2m23s）**：`testDebugUnitTest` **1748 / 0 失败 / 8 skipped** + detekt **0** +
+  lint **0 Error / 227 warning**；dex 20 个、最高 **207** `NasDeckScreenKt`（红线 255）。
+- **这一轮改了什么**：架构第三块 —— 媒体池态（池子 / 待整理池 / 回收站记账 / 系统桶 / 加载态 / 重载代数）
+  搬进 `ui/state/MediaPoolController`，`MainActivity` 2652 → **2584 行**。见 `## r960`。
+- **唯一没做完的事**：**r958 / r959 / r960 三轮都没人眼看过**。r958 装机时设备锁屏（PIN 未知），
+  r959、r960 开工时设备都不在无线调试网内。解锁并联网后一并补，清单见 `## r958` §五 + `## r959` §五 + `## r960` §五。
+- **一句话判断**：代码侧干净（门禁全绿、三轮都有单测护栏），风险集中在「三轮观感都没人看过」这一条。
 
 ### 1. 接手第一件事（照做，别跳；约 15 分钟）
 
-1. **核基线**：`git log -1` → `git status`（应干净）→ `sed -n '33,36p' app/build.gradle.kts`（应 770 / 0.62.82）。
+1. **核基线**：`git log -1` → `git status`（应干净）→ `sed -n '33,36p' app/build.gradle.kts`（应 771 / 0.62.83）。
 2. **读三份判据**（只读这三份就够开工）：
    `.workbuddy/skills/liangqing-dev/SKILL.md`（硬规则）、
    `docs/ARCHITECTURE-BLOCKS.md`（代码分层 + **§6.5 一致性台账**）、
@@ -30,7 +30,7 @@
    ```
    cmd //c ".\gradlew.bat :app:testDebugUnitTest :app:detekt :app:lintDebug :app:assembleDebug --console=plain --rerun-tasks" > .shots/gate-rNNN.log 2>&1
    ```
-   期望 **1740 / 0 / 8** + detekt 0 + lint 0 Error / 225 warning。
+   期望 **1748 / 0 / 8** + detekt 0 + lint 0 Error / 227 warning。
 4. **找设备**（设备默认是**小米 14**，不是 S10e）：
    ```
    adb start-server; adb mdns services          # 现取 ip:port，认 adb-e152f205-LjxeRr
@@ -48,17 +48,21 @@
 
 ### 2. 唯一未完成队列（与 `docs/TODO.md` 对齐；TODO 是记账处，这里是优先级）
 
-1. 🔴 **r958 + r959 真机复验（8 分钟，先做这个）**：解锁后先按 `## r958` §五 三步走
+1. 🔴 **r958 + r959 + r960 真机复验（约 10 分钟，先做这个）**：解锁后先按 `## r958` §五 三步走
    （清单页搜索行 / NAS 六字段含口令眼睛键 / 深浅两色各一遍），再按 `## r959` §五 验图集三处
-   （切图集 / 图集卡「剩 N 组」 / 整理范围过滤），结果补进两节 §五，把「未目视」改掉。
+   （切图集 / 图集卡「剩 N 组」 / 整理范围过滤），最后按 `## r960` §五 验媒体池四条
+   （删除后列表不复现 / 还原补位 / 拍完照回前台自动刷 / 下拉刷新圈会收），结果补进三节 §五。
 2. ✅ **图集域状态持有者 —— r959 已做**（`ui/state/AlbumSessionController`：会话态 5 个字段 + 清理信息刷新）。
    当时没设备，**只过了机器门禁**，所以复验清单留在 `## r959` §五。`albums` 刻意没搬（理由见该节 §三）。
-3. 🟠 **下一块积木：媒体池域**（`allImages` / `imagesForSorting` / 权限结果计数 / 重载代数 →
-   `ui/state/MediaPoolController`）。中风险，改动面积比图集那块大；**开工前先把方案做成选择题给用户**。
-4. 🟡 **P1-16 视觉字面量分批清理**：剩 **334 处**，真正该收约 90；批次表在 `docs/TODO.md`
+3. ✅ **媒体池域状态持有者 —— r960 已做**（`ui/state/MediaPoolController`：三份列表 + 系统桶 + 三个标志位 + 75 行加载流程）。
+   同样**只过了机器门禁**，复验清单在 `## r960` §五。触发键（权限 / resume / 代数通知）刻意留在 `MainActivity`。
+4. 🟠 **下一块积木：牌堆会话域**（批次 / index / `lockedDirection` / 归类待提交 → `DeckSessionState`）。
+   **高风险（手感）**：没真机滑过绝不放 master；**开工前先把方案做成选择题给用户**。
+5. 🟡 **P1-16 视觉字面量分批清理**：剩 **334 处**，真正该收约 90；批次表在 `docs/TODO.md`
    （设置族 ~40 → 图集族 ~50 → 查看器族 ~30 → NAS 族 ~35）。每批要**浅/深两档截图逐像素比对**。
-5. ⚪ **后续分域（风险递增，别提前动）**：牌堆会话（手感，**没真机滑过绝不放 master**）→ 媒体操作（删除，最高风险）。
-6. ⚪ **仍未验的历史项（沿用，别当成已完成）**：隔离区「提交」永久删除（按约定不做）/ 大小不同页**有数据**的情况 /
+6. ⚪ **后续分域（风险递增，别提前动）**：媒体操作（删除，最高风险 —— 现在 `MediaPoolController` 只接管了**记账**，
+   真正动文件的 `deleteImages` / `verifyDeletion` / `commitTrashDelete` 还在 `MainActivity`）。
+7. ⚪ **仍未验的历史项（沿用，别当成已完成）**：隔离区「提交」永久删除（按约定不做）/ 大小不同页**有数据**的情况 /
    相似照片算法**准确率** / ColorOS·realme·一加 的胶囊（只验过三星）/ DRAW 下视频卡无中心播放按钮（既有设计差异）/
    r946 完成页三枚按钮（Robolectric 几何断言过，**没上真机**）。
 
@@ -90,7 +94,8 @@
 
 | 轮次 | 一句话 | 小节 |
 |---|---|---|
-| **r959** | 图集会话态抽成 `AlbumSessionController`；门禁绿，**没设备、未目视** | `## r959` |
+| **r960** | 媒体池态抽成 `MediaPoolController`（`MainActivity` 2652→2584）；门禁绿，**没设备、未目视** | `## r960` |
+| r959 | 图集会话态抽成 `AlbumSessionController`；门禁绿，**没设备、未目视** | `## r959` |
 | r958 | 输入框收口（`LqSearchRow` / `LqFormField`）；零像素差异已证，**真机未目视** | `## r958` |
 | r957 | 统一加载态三入口（`LqLoading` / `LqButtonLoading` / `LqLinearProgress`），真机验过 | `## r957` |
 | r956 | 统一开关 `LqSwitch`，顺带修掉两处触摸区被压成 20/24dp 的**真缺陷** | `## r956` |
@@ -103,7 +108,7 @@
 **不随轮次变的常备口径**：
 - GATE 红绝不出货；**没实测不许写「已修复」**；旧 APK 不删（根目录 `*.apk` 是留档）。
 - 测试期注意：截图别落 `/sdcard` 根目录；`screencap` 偶发卡旧帧（必要时 `adb reboot`）；回收站页截图恒白屏 ⇒ 用 `uiautomator dump` 取证。
-- 已定案「拆不动」：`NasSyncViewModel` 1767 / `DeckScreen` 2466 / `MainActivity` 2705；牌堆那层不要无脑往下拆。
+- 已定案「拆不动」：`NasSyncViewModel` 1767 / `DeckScreen` 2466 / `MainActivity` **2584（r960 后，原 2705）**；牌堆那层不要无脑往下拆。
 
 ### 6. 历史接手清单（r943 时代 · 数字已过期 · 仅存档）
 
@@ -239,6 +244,97 @@
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r960（2026-12-11）—— 架构第三块：媒体池态 → `ui/state/MediaPoolController`（出货 771）
+
+### 一、为什么是这一块
+
+`docs/ARCHITECTURE-BLOCKS.md` §3 的顺序是「索引 → 图集 → 媒体池 → 牌堆会话 → 媒体操作」（从数据风险低的往高的推），
+前两块已做完，开机询问「搬多少」时用户选的是**整池搬**（列表状态 + 加载流程，而不是只搬加载态）。
+改造前这一域的问题不是「文件长」，而是**同一件事有六七条路径各写一遍**：
+
+| 动作 | 原写入点 |
+|---|---|
+| 整池重读（首次 / 权限 / resume / 下拉刷新） | 3 处（加载 effect + 图集页下拉 + 图集页「同步」） |
+| 视频后台补入 | 1 处（追加两份列表 + 对齐图集张数） |
+| 牌堆上滑删除 | 1 处（摘两份列表 + 记回收站） |
+| 软删 / 批量删除 / 彻底删除 | 5 处（每处都自己拼 `copy(deletedAt = …)`） |
+| 回收站还原 | 1 处（摘记账 + 补缺两份列表） |
+| 「删除原图」 | 1 处（两份列表按 uri 摘） |
+
+合计 **20 多处直接赋值**；漏一条就是用户见过的「删了又回来了」/「还原了但没回来」。
+
+### 二、搬了什么（逐字未改）
+
+| 原来（`TabulaApp` 局部） | 现在 |
+|---|---|
+| `var allImages` / `var imagesForSorting` / `var deletedImages` | 同名只读状态 + 具名方法（下表） |
+| `var systemBuckets` | `systemBuckets`（只在加载 / 视频补入 / 同步三处变） |
+| `var isLoading` / `var videosLoading` / `var albumReloadInFlight` | 三个状态 + `markLoading()` / `markAlbumReloadStarted()` |
+| `var lastMediaStamp` / `var poolLoadedOnce` | 私有字段；外部只能问 `shouldReload(now)` |
+| 75 行加载 `LaunchedEffect` 主体 | `suspend fun load(canReadVideos, albumManager, recycleBinManager, onPoolSwapped, onPoolReady)` |
+
+写入入口（全部是这一轮新出现的名字）：
+
+| 方法 | 谁在用 | 干什么 |
+|---|---|---|
+| `addToRecycleBin(images, now)` | 软删 / 批量删除 | 只记账，带 `deletedAt` |
+| `removeFromRecycleBin(keys)` | 还原 | 摘记账 |
+| `restoreToPool(image, includeInSorting)` | 还原 | 补缺两份列表（已有的不重复加）、清 `deletedAt` |
+| `removeImage(image)` | 牌堆上滑 | 两份列表一起摘 + 进回收站 |
+| `dropKeys(keys)` | 彻底删除 / 遗留条目 | 三份列表一起摘 |
+| `dropUris(uris)` | 「删除原图」 | 两份列表按 uri 摘 |
+| `replacePool(all, sorting, buckets)` | 图集页「同步」 | 整池换掉 |
+| `load(...)` | 加载 effect | 照片先到先整理、视频后台补入、`finally` 收标志位 |
+
+- `MainActivity` 2652 → **2584 行**（−68）；新增 `MediaPoolController.kt` 250 行。
+- `MainActivity` 里只留：`val mediaPool = remember { MediaPoolController(context.applicationContext) }`
+  + 几行只读别名（`val allImages = mediaPool.allImages` …）。
+- 加宽了之前没有的两条护栏：`shouldReload` 的「没基准不报 / 变了只报一次」不再只能靠读代码判断；
+  `internal fun noteLoadedStamp()` 给测试留一个可注入代数的口子（`load()` 自己也在用）。
+
+### 三、刻意没搬
+
+- **触发键**：`canReadVideos` / `permissionGrantTick` / `resumeReloadTick` / `featurePoolVersion` /
+  `recommendModeRefreshKey` 全留在 `MainActivity`。它们是「什么时候该重载」「重载完要通知谁」——
+  跨域接线，不是池子自己的状态（与 `FeatureScanController` 把 `featurePoolVersion` 留在外面同理）。
+  所以 `load()` 用两个回调（`onPoolSwapped` / `onPoolReady`）把事件报回去。
+- **数据层单例**：`albumManager` / `recycleBinManager` 由 `load()` 每次传参，不存成字段 ——
+  本类只持 `applicationContext`（活过 Activity 不能拿 Activity 引用，样板的第一条规矩）。
+- **删除动作本身**：`deleteImages` / `verifyDeletion` / `performTrashDelete` / `commitTrashDelete`
+  仍在 `MainActivity`。这一轮只把它们的**记账**收进 holder；真动文件那段要到「媒体操作」域再做。
+- `isLoading` 的「置 true」也留在发起刷新的地方（两个下拉刷新入口自己调 `markLoading()`）：
+  写进 `load()` 会让权限变更这条路径也闪一下加载态，那是原代码特意避掉的。
+
+### 四、验收
+
+- **门禁（全量 `--rerun-tasks`，2m23s）**：`testDebugUnitTest` **1748 / 0 失败 / 0 error / 8 skipped**
+  （r959 是 1740，+8 条新护栏）、detekt **0**、lint **0 Error / 227 warning**；日志 `.shots/gate960.log`。
+  ⚠️ 227 比 r959 的 225 多 2 条，但 lint 报告里**新文件与 `MainActivity` 都没命中**（按路径过滤为 0），
+  多出来那两条在未改动文件上，别当成这轮引入的。
+- **新护栏** `app/src/test/java/com/tabula/v3/ui/state/MediaPoolControllerTest.kt`（8 条，Robolectric）：
+  ① 初始干净；② 软删带时间戳且不动池子、二次是追加；③ 上滑同时摘两份列表并进回收站；
+  ④ `dropKeys` 三份一起摘、`dropUris` 只摘两份；⑤ 还原补缺不重复 + `includeInSorting=false` 不进待整理池；
+  ⑥ 没基准一律不报；⑦ `shouldReload` 判完即记、只报一次；⑧ `replacePool` 不碰回收站记账。
+- **旧护栏同步**：`MediaLibraryRefreshTest` 第 5 条原来钉 `MainActivity` 里那两行字面量（"读源码"式护栏），
+  逻辑搬走后改成钉**行为**（`SourceScan.allAppSources()`：全 app 里必须有 `MediaLibraryRefresh.shouldReload(lastMediaStamp`
+  + `if (mediaPool.shouldReload(now))` + `noteLoadedStamp(stampBeforeLoad)`），以后再搬家不会误红。
+- **出货**：`两清-r960-媒体池持有者-0.62.83.apk`，134,752,231 B，md5 `80f52967b41c0d3177f694417edfd46f`，
+  771 / 0.62.83-liangqing，dex 20 / 最高 207 `NasDeckScreenKt` / `PASS (<255)`；日志 `.shots/ship960.log`。
+- 编译期真撞到的错：无（这次没出现 r959 那种属性 setter 同名冲突 —— 新方法都不是 set 语义）。
+  唯一红过的测试是自己写错：`shouldReload` 首调（上一次为 null）**不会落账**，测试却假设它会。
+  这不是代码错：原实现里 `lastMediaStamp` 由加载时播种，observer 只读 —— 行为一致，改测试。
+
+### 五、没验到的（重要）
+
+- **仍然没有设备**：`adb devices` 空（r960 开工与收尾各查一次），这一轮**没装机、没截图、没跑模拟器**，
+  验收只有「门禁 + 单测」。
+- 拿到设备后请验这四条（真机照片别乱删 —— 用回收站里的图或系统里自己造的测试图）：
+  1. 牌堆上滑删一张 → 牌堆不再出现它、回收站里有一张（`removeImage` 链路）；
+  2. 回收站「还原」 → 牌堆补回那一张、图库也回来（`restoreToPool` + `deckRestorePush` 链路）；
+  3. 拍一张照（或用系统相机存一张）→ 回前台 → 不用杀进程，图库/搜索能看见新图（`shouldReload` 链路）；
+  4. 图集页与图库页各下拉刷新一次 → 圈会收（`markLoading` / `markAlbumReloadStarted` + `finally` 链路，15 秒保险丝不算失败）。
+- 判据：r960 是纯搬移，**任何观感变化都算失败**；尤其「下拉刷新圈一直转」和「还原了没回来」两条是老 bug 的回潮点。
 
 ## r959（2026-12-11）—— 架构第二块：图集会话态 → `ui/state/AlbumSessionController`（出货 770）
 

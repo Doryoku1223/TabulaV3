@@ -10,14 +10,14 @@
 > **多任务并行时先看 `docs/DISPATCH-2026-11-26.md`**（r888 的旧派单：轮次与行号已过期，只剩「冲突矩阵」可参考）：那里面有每条的「文件白名单 + 冲突矩阵」
 > （例：大文件页接线与 snooze 落盘都改 `MainActivity.kt`，必须串行；`TopBar.kt` 归无障碍那条独占）。
 
-**当前基线（r959 复核 · 2026-12-11）**：`git log -1` 为准（**未 push**）；
-最近一次出货 **770 / 0.62.82-liangqing**（`两清-r959-图集会话持有者-0.62.82.apk`，134,752,231 B，md5 `74c76a2deee9827ca32f888d44337bea`，**未装机**）。
+**当前基线（r960 复核 · 2026-12-11）**：`git log -1` 为准（**未 push**）；
+最近一次出货 **771 / 0.62.83-liangqing**（`两清-r960-媒体池持有者-0.62.83.apk`，134,752,231 B，md5 `80f52967b41c0d3177f694417edfd46f`，**未装机**）。
 i18n **`migratable=0`**，实际余量 **325 处 / 40 文件**（r921 归零；不该迁的锁在 `docs/i18n-locked.txt`；**r958 未重测，仍是旧快照**）；
-a11y `contentDescription` 另立一条口径 **2 处**（r929 起，`docs/i18n-baseline-a11y.txt`）；tests **1740 / 0 / 8**；
+a11y `contentDescription` 另立一条口径 **2 处**（r929 起，`docs/i18n-baseline-a11y.txt`）；tests **1748 / 0 / 8**；
 dex **20** 个最高 **207**（`NasDeckScreenKt`，以 `tools/lq_ship.py` 输出为准）。
 release 变体 **已能构建 + 已真机冒烟**（r893 八条 / r922 通知链），**出货口径仍是 debug**，换口径在「待拍板」第 4 条。
 设备口径：**主力机小米 14（`23127PN0CC`）**，S10e 自 2026-12 起离线（旧记录里"两台都装着"已不成立）；
-r958 已装上但**未目视**（装机时设备锁屏），r959 **未装机**（无设备），两轮复验清单在 `docs/HANDOFF.md` 的 `## r958` / `## r959` §五。
+r958 已装上但**未目视**（装机时设备锁屏），r959 / r960 **未装机**（无设备），三轮复验清单在 `docs/HANDOFF.md` 的 `## r958` / `## r959` / `## r960` §五。
 
 ---
 
@@ -695,6 +695,19 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 
 **下一步同族**：媒体池域（`allImages` / `imagesForSorting` / 权限计数 / 重载代数 → `MediaPoolController`），
 **开工前先给用户做选择题**；`albums` 刻意不搬（是 `AlbumManager.albums` 的镜像，搬进来首帧会晚一拍）。
+
+### ✅ P1-19 架构搭积木第三块：媒体池态 → `ui/state/MediaPoolController` —— r960
+
+把这一域 **20 多处裸露赋值**收成具名方法：池子 / 待整理池 / 回收站记账 / 系统桶 / 三个标志位
+（`isLoading` / `videosLoading` / `albumReloadInFlight`），外加原先 75 行加载 `LaunchedEffect` 整段搬进
+`suspend fun load(...)`。形态照 `FeatureScanController`：只持 `applicationContext`、状态 `private set`；
+`albumManager` / `recycleBinManager` 由 `load()` 每次传参，不存成字段。
+`MainActivity` 2652 → **2584 行**，新增 250 行的 holder。
+刻意没搬：**触发键**（权限 / resume / `featurePoolVersion` / `recommendModeRefreshKey`，跨域接线）、
+删除动作本身（`deleteImages` / `commitTrashDelete` 仍在外，留给「媒体操作」域）。
+护栏 `MediaPoolControllerTest` 8 条；`MediaLibraryRefreshTest` 的源码护栏改成钉行为。
+门禁 **1748 / 0 / 8** + detekt 0 + lint 0/227（多出的 2 条不在改动文件上）；出货 771。
+**未目视**（无设备）：复验四条（删一张 / 还原 / 拍完照回前台 / 下拉刷新圈）写在 `docs/HANDOFF.md` `## r960` §五。
 
 ### 🟡 P1-16 UI 视觉字面量分批清理（r953 建好机制，剩 352 处）
 
