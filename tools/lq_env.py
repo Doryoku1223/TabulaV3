@@ -1,9 +1,12 @@
 """两清 · 环境与验收辅助（常驻工具，入库）。
 
   python tools/lq_env.py mdns
-  python tools/lq_env.py check --device emulator-5554
-  python tools/lq_env.py theme DARK --device emulator-5554
-  python tools/lq_env.py theme LIGHT --device emulator-5554
+  python tools/lq_env.py check                 # 只有一台在线时自动选它（不再默认 emulator-5554）
+  python tools/lq_env.py check --device <ip:port>
+  python tools/lq_env.py theme DARK [--device <ip:port>]
+
+⚠️ 2026-12 起 `emulator-5554` 的 AVD 归另一个项目，**别再用它当默认值**；
+   没传 --device 时按 `adb devices` 自动选唯一在线设备，多台/零台则报错要求显式指定。
 
 `check` 一次读完：型号 / 包内版本 / 前台 Activity / 主题偏好 / FATAL / ANR / 屏幕状态。
 `theme` 改 shared_prefs/tabula_prefs.xml 的 theme_mode 并重启 App；
@@ -19,11 +22,11 @@ ap = argparse.ArgumentParser()
 sub = ap.add_subparsers(dest='cmd', required=True)
 sub.add_parser('mdns')
 u = sub.add_parser('ui', help='列出当前屏可点文字 / content-desc + bounds')
-u.add_argument('--device', default='emulator-5554')
+u.add_argument('--device', default=None)
 u.add_argument('--key', default='4', help='先按几次返回键（0=不按）')
-c = sub.add_parser('check'); c.add_argument('--device', default='emulator-5554')
+c = sub.add_parser('check'); c.add_argument('--device', default=None)
 t = sub.add_parser('theme'); t.add_argument('mode', choices=['LIGHT', 'DARK'])
-t.add_argument('--device', default='emulator-5554')
+t.add_argument('--device', default=None)
 a = ap.parse_args()
 
 
@@ -34,11 +37,23 @@ def adb(*args, serial=None):
     return subprocess.run(cmd + list(args), capture_output=True).stdout.decode('utf-8', 'ignore')
 
 
+def resolve_serial(serial):
+    """没传 --device 时自动选唯一在线设备（2026-12 起默认值不再指向 emulator-5554）。"""
+    if serial:
+        return serial
+    lines = adb('devices').splitlines()[1:]
+    devs = [l.split()[0] for l in lines if l.strip().endswith('device')]
+    if len(devs) == 1:
+        return devs[0]
+    raise SystemExit('设备数 != 1（当前：%s）⇒ 请显式 --device <serial>；'
+                     '无线调试端口用 `python tools/lq_env.py mdns` 现取' % (devs or '无'))
+
+
 if a.cmd == 'mdns':
     print(adb('devices', '-l'))
     print(adb('mdns', 'services'))
 elif a.cmd == 'ui':
-    d = a.device
+    d = resolve_serial(a.device)
     for _ in range(int(a.key)):
         adb('shell', 'input', 'keyevent', '4', serial=d)
     adb('shell', 'uiautomator', 'dump', '/sdcard/u.xml', serial=d)
@@ -56,7 +71,7 @@ elif a.cmd == 'ui':
         seen.add(label)
         print('%-42s %s' % (label[:40], b.group(1)))
 elif a.cmd == 'theme':
-    d = a.device
+    d = resolve_serial(a.device)
     from_mode = 'LIGHT' if a.mode == 'DARK' else 'DARK'
     adb('shell', 'am', 'force-stop', 'com.liangqing.photos', serial=d)
     expr = "run-as com.liangqing.photos sed -i 's/%s/%s/' shared_prefs/tabula_prefs.xml" % (from_mode, a.mode)
@@ -68,7 +83,7 @@ elif a.cmd == 'theme':
         '-c', 'android.intent.category.LAUNCHER', '1', serial=d)
     print('已切 %s 并重启（等 12s 再截图）' % a.mode)
 else:
-    d = a.device
+    d = resolve_serial(a.device)
     print('model   :', adb('shell', 'getprop', 'ro.product.model', serial=d).strip())
     print('android :', adb('shell', 'getprop', 'ro.build.version.release', serial=d).strip())
     pkg = adb('shell', 'dumpsys', 'package', 'com.liangqing.photos', serial=d)

@@ -1,140 +1,112 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r958 交接快照 · 2026-12-10 23:3x · **输入框已收口**）
+## 🚨 换手第一屏（r958 交接 · 2026-12-11 09:0x）
 
-> **文首 = 当前状态 + 唯一未完成队列 + 主线结论**。最近记账（r912–r922）在 `## r896` 之前；
-> 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+> **只读 §0–§4 就能开工**；逐轮明细在 `## r9xx` 小节（`grep -n "^## r9" docs/HANDOFF.md` 定位）。
+> ⚠️ `#### 历史：r765 交接清单` 与其后的 **§7–§12** 是 **r765 时代快照**（§9 判定不做、§10 红线仍有效），其余**不要当现状读**。
 
 ### 0. 一句话现状
 
-- **HEAD** 以 `git log -1` 为准。**代码基线 = r958**（输入框收口），版本 **769 / 0.62.81-liangqing**（`app/build.gradle.kts:34`），**未 push**。
-- 📱 **当前验机设备（2026-12-10 21:4x 起）**：**小米 14（`23127PN0CC` / houji）**，无线调试
-  `adb-e152f205-LjxeRr._adb-tls-connect._tcp`（IP 会变，用 `adb mdns services` 现取）。
-  Android **17**、1200×2670 / density 480（**400dp 宽**）。⚠️ **2026-12-10 23:2x 实测已锁屏（`deviceLocked=1`），PIN 未知**
-  ⇒ 夜里只能装机 + 启动冒烟，做不了目视/截图；需要截图时先请用户解锁，别假设随时可用。
-  **不再用 S10e 的假设**（那台 12 月起一直离线）。
-  主力机只做只读/安装，别往相册里推测试图（会污染用户照片）。
-- 🔴 **装机现状（2026-12-02 06:4x 更正）**：r946–r948 三版我方都没能自动装机（S10e 一直离线），但**用户会手动装**——
-  760 是他手动装的；760 上仍复现「第一次划不动」⇒ **r949 里「测的是旧包」的判断已被否定**，真因见 `## r950`。
-  以后出货仍走 `python tools/lq_install.py`（装完回读版本）；但"用户没测新包"这条假设**不要再拿来当结论**。
-- **出货包**：`两清-r958-输入框收口-0.62.81.apk`（134,752,231 B，debug，md5 `2af40205eff8ca3c83feaae5ee507232`，**已装小米 14 并回读 769**）。
-  dex 20 个、最高 207 `NasDeckScreenKt`、`PASS (<255)`（连接页抽组件后 `ConnectionFields` 寄存器下降）。
-- **GATE** = `testDebugUnitTest` **1736 / 0 失败 / 8 skipped**（r958，比 r957 多 4 条新护栏）+ detekt **0** + lint **0 Error / 225 warning**。
-  ⚠️ 必须带 `--rerun-tasks` 才是全量，否则是增量。
-- 🟦 **r958 一致性：输入框收口（本轮）**：审计 21 处 → **四种语义只合两种**：
-  清单页搜索行 2 处（`AlbumTopBarArea.AlbumSearchRow` 与 `CollectionScreen` 内联，字都抄过）→ `components/LqSearchRow`；
-  NAS 连接设置 6 个字段（label/singleLine/colors/fillMaxWidth 四件套逐处手写）→ `components/LqFormField`；
-  搜索页 38dp 胶囊 / 设置页灰底描边框（r596 为解决浅色看不见）/ 相册命名居中输入 **保留**（各自的页面设计决定，理由在组件 KDoc）。
-  验收：Robolectric 同尺寸并排出图 + `PIL ImageChops.difference` ⇒ 搜索行、表单字段两组均 `bbox = None`；
-  护栏 `InputFieldOnlyTest` 4 条（故意加一处 `OutlinedTextField` 立刻红，负向验证过）。
-  ⚠️ **真机没目视**（23:2x 设备锁屏、PIN 未知）：只做了启动冒烟 —— `MainActivity` resumed、logcat 0 FATAL。
-- ✅ **r957 一致性：统一加载态**：7 处指示器四档尺寸（圆形 16/20/22/28、进度条 4/6）
-  ⇒ 新增 `LqLoading`（页内 24dp）/ `LqButtonLoading`（按钮内 16dp，颜色随内容色）/ `LqLinearProgress`（6dp，track 可 null 走 Material 原值）。
-  真机验证：文字索引页两条进度条正常铺满、无裁切；0 次 FATAL。
-- 🔘 **r956 一致性：统一开关**：4 处 `Switch` 各自写参数（缩放 0.85/0.9、高度 `20dp`/`24dp`、金/蓝两色）
-  ⇒ 新增 `LqSwitch`（触摸区锁 48dp、缩放走 graphicsLayer、颜色作参数）。
-  **顺带修掉真缺陷**：`height(24.dp)` / `height(20.dp)` 把 Material 的 48dp 触摸区压成 24/20dp（:398 的注释早写过这个坑，另一处又踩）。
-  真机量取：两处开关语义节点均 **130×130px**（原 60–72px）。一致性台账见 `docs/ARCHITECTURE-BLOCKS.md` §6.5。
-- 🧱 **r955 架构：第一个状态持有者**：`MainActivity` 的 65 个 `remember` + 12 个局部业务函数
-  是真实瓶颈（不是 `when`）。本轮把**索引域**整块搬到 `ui/state/FeatureScanController.kt`：
-  `featureScan` / `featureVersion` + `scanMediaFeatures` 62 行逻辑（逐字未改）+ 冷启动读 meta。
-  `MainActivity` 净减約 35 行，逻辑可单测（新 3 条）。**分域路线与"加功能/页面/控件"步骤见 `docs/ARCHITECTURE-BLOCKS.md`。**
-- 🧊 **r954 玻璃收口**：实际是「1 核心 + 4 包装 + 1 死链」，不是 6 套实现。
-  删死链 **−664 行**（`LiquidGlass` 6 个组件 + `LiquidGlassV2.kt` 整文件）、压掉 `BackdropLiquidGlassBox` 一层；
-  6 文件 → **5**、视觉字面量 352 → **334**、包 −49 KB。
-  **像素验证零观感**：顶栏 4 玻璃按钮 / 底部 ModeToggle（`AdaptiveGlass`）/ 计数行，与改动前 **0 像素**。
-- 🏗 **r953 UI 架构契约层（本轮）**：新增 `ui/theme/LqDesignSpec.kt` —— 20 个语义角色 + 5 个圆角档
-  + 8 个字号的**可注入 spec**，`TabulaTheme(designVariant=…)` 是唯一开关；
-  `LqColor` / `LqRadius` / `LqFont` 降级为转发门面（全仓引用自动跟随）。
-  护栏 `VisualLiteralBaselineTest`（视觉字面量**只许降不许升**，负向验证过）；
-  存量 461 → **352 处**（圆角等值替换 56 / 图标色归档 42 / 重复清单配色 16→4）。
-  **界面零观感变化**（token 测试 34 条全绿，取值逐位未改）。详见 `docs/ARCHITECTURE-UI.md`。
-- 🔙 **r951 Native（iOS）风格重构已被回滚（r952，用户 2026-12-10 21:0x 拍板「不好看，恢复之前」）**：
-  `git revert 046a1d81` 整体撤销（19 文件 / −1046 +200）—— 暖白画布、琥珀强调色、玻璃面板色、
-  8/24/26/28 圆角、Native 氛围背景、44pt 圆形顶栏按钮、figure 计数**全部回到 r950 的实现**；
-  `DESIGN.md` 与 `ui/theme/NativeDesign.kt` 同时删除（不再存在，别照 §10 改代码）。
-  ⚠️ **不要再主动提这套风格**；如用户将来要重做，`git show 046a1d81` 可完整捞回。详见 `## r952`。
-- ✅ **r950 「第一次下滑划不动」第三次复发的真因**（详见 `## r950`）：卡片**标题行 + 上内边距 ≈60dp 是拖动死区**
-  （既不滚也不响应）。Robolectric 定点实验：在标题行上滑，滚动位移 **0**；撤掉修复仍为 0、加上后 >0（负向验证过）。
-  修法：卡片根节点把「未被消费」的垂直位移补进 `scrollState`（整张卡片都能拖）+ 收起门槛 96dp→**32dp**。
-  ⚠️ 这条**盖过** r947/r948 两次的解释（「手势进行中进树」与「手指在照片区」都只覆盖部分情形）。
-- ✅ **r948 两条复测遗留**（详见 `## r948`）：
-  ① 长按出文字卡后「第一次下滑划不动」—— **r947 的根因只说对了一半**：浮层落位后本身能滚（Robolectric 实测），
-  真常态是**手指还停在照片区**、而照片区在浮层打开时没有任何消费者 ⇒ 加了一层只盖照片区的转发层
-  （点=收起 / 上下拖=滚文字 / 到顶下拖 96dp=收起）；代价：浮层打开期间暂停左右翻页。
-  ② 整理范围-时间「类型=视频」时月格/日格全空 ⇒ 聚合多记 `videoCover`，渲染走 `VideoPoster` 取首帧。
-- ✅ **r947 四个用户报障**（详见 `## r947`）：
-  ① 点图误弹「图里的文字」→ OCR 改为**长按 + 抬手后**才开（原来按下 80ms 就弹）；
-  ② 搜索结果查看器顶部白色「命中片段」卡遮挡照片 → 整块删除，只留长按浮层；
-  ③ 长按弹出文字卡后第一次下滑划不动 → 当轮判为「浮层在手势中进树」，**r948 证明只说对了一半**，见下条。
-  ④ 整理范围-时间筛选不联动年份条 → `CleanupScopeFilter.applyForPicker`（类型+绝对时间，不含已选段）。
-- ✅ **r946 完成页三枚按钮**（P2 两条合并）：`LqButton` 加 `contentBandWidth`（固定宽内容带 + 左对齐），
-  完成页按最长标签算共享带 ⇒ 图标与文字起点成列；带内 2 行实测最大高度作三枚共同下限 ⇒ 等高。
-  英文 411dp/1.0 文字左边缘 505/520/497 → 全部 **497px**；英文 320dp/2.0 三枚 **260px 等高**；
-  中文 1.0 仍整组居中（44dp / 位置逐像素未变）。**真机未验**，见下条。
-- ✅ **r945 三件**：① 死代码二批 **144 行**（AlbumCleanupEngine 6 个访问器 / `isCacheStale` / `poke` / `probeRecentPhotos` / `nasVerdictCount`）；
-  ② 9 条 lint 清理（3 处 State 装箱、4 处 KTX 扩展、1 处 `ClickableViewAccessibility` 压制）⇒ warning 232→**225**；
-  ③ **详情抽屉横屏归零修复**：`ViewerInfoSheetReserve.of(视口)` 取「380 与视口 45%」的较小值，横屏 411dp 降到 185dp。
-- ✅ **r944 死代码清理**：按 `docs/DEADCODE-AUDIT-r922.md` 删掉 **50 个零引用公共 API + 9 个附随孤儿 = 960 行 / 13 文件**
-  （SystemAlbumSyncManager 旧同步链路、ImageHashCache 单条 API、AlbumManager 旧查询、LocalImageRepository 旧查询、
-  AppPreferences 旧冷却口径等）；两个 Room `@TypeConverter` 与 `analyzeAlbum` 等 4 处误删已回滚。S10e 已装并冒烟。
-- ✅ **r943 两处**：① `NasDeckCard.kt` 第一行元数据改用与 `ImageCard` **逐字符相同**的
-  `(Body / fontScale).coerceIn(Micro, Body)`，320dp + 2.0 不再省略成 `2026-11-25 2…`；
-  ② 新增纯函数 `DeckSessionSummary.afterRestore` + `DeckLocalState.recycledKeys`，回收站「还原」后把那张
-  从「本次整理」里减掉（只减本会话删过的、幂等）；并补上「撤销删除时 `markedBytes` 没回退」的漏记。
-  验证见 `## r943` §三。
-- ✅ **r942（前一轮）**：完成页在 `fontScale ≥ 1.75` / 视口 `< 560dp` 时切紧凑版式（压 ≈112dp）+
-  本地卡元数据字号反向收缩。**r941**：完成页常显底部胶囊。**r940**：关于页卡距、OCR 文字层手势、
-  完成页图标/字节行/回图库胶囊。
-- ✅ **P1-11…P1-15 记在 `docs/TODO.md`**（OCR 手势闸门 / 关于页卡距 / 完成页排版 / 会话小结 / NAS 元数据）。
-- ✅ **P1-7 牌堆状态机三层 + DRAW 副本全部收口**：`CardStack.kt` 270 → `SwipeableCardStackContent.kt` **1116** →
-  `DeckDragState` 89 / `DeckClassifyState` 166 / `DeckGeniePreload` 240；`DrawModeParams.kt` **1570**。
-  **这一层不要再无脑往下拆**；下一步只能动「两个外壳合并」（已定案不做，见 §4）。
-- ⚠️ **真机当前离线**（2026-12-01 12:3x 起）：`adb devices` 空、`adb mdns services` 无广播，`reconnect offline` 拉不回。
-  r946 的完成页是「Robolectric 几何断言 + 离屏渲染」验的，**没上真机**；下一手拿到设备后先装 758 走一遍完成页。
-- **P1-7 拆分现状**：`NasSyncViewModel` **1767**；`DeckScreen` **2466**；`MainActivity` **2705** —— **已定案「拆不动」**。
-- ✅ **P0-2 release 端到端已全通（r924）**。**未完成队列 = `docs/TODO.md`（唯一入口）**。
-- ⚠️ **测试期注意**：截图不要落 `/sdcard` 根目录；`screencap` 偶发卡旧帧（`--hint-for-seamless` 也可能无效，
-  必要时 `adb reboot`）；回收站页截图恒白屏 ⇒ 用 `uiautomator dump` 取证。
-- **仍未验**：① 隔离区「提交」永久删除（按约定不做）；② 大小不同页**有数据**的情况；③ 相似照片算法**准确率**；
-  ④ **ColorOS/realme/一加 的胶囊**（S10e 是三星）；⑤ **DRAW 下视频卡没有中心播放按钮**（既有设计差异）。
-- ⚠️ 下面 **§1 末的「历史」小节与 §2 起**都是 r765 时代的历史快照，绝大多数已销账，**不要当现状读**；现状只看本节 + `docs/TODO.md`。
+- **基线**：`master` 干净；**r958 的代码提交 = `bc59c134`**，其后只应有文档提交（`git log --oneline | head`）；
+  代码 **r958**，版本 **769 / 0.62.81-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **出货包**：`两清-r958-输入框收口-0.62.81.apk`（debug，134,752,231 B，md5 `2af40205eff8ca3c83feaae5ee507232`），
+  已装小米 14 并回读 **769**。旧包全在仓库根目录，**不删**（出货留档）。
+- **门禁（r958 全量实跑）**：`testDebugUnitTest` **1736 / 0 失败 / 8 skipped** + detekt **0** +
+  lint **0 Error / 225 warning**；dex 20 个、最高 **207** `NasDeckScreenKt`（红线 255）。
+- **这一轮改了什么**：输入框审计收口 —— 21 处 → 四种语义，只合该合的两种
+  （`components/LqSearchRow` / `components/LqFormField`），另三处保留。细节与验收数据见 `## r958`。
+- **唯一没做完的事**：r958 的**真机目视没做**。12-10 23:2x 装机时设备已锁屏（PIN 未知）；
+  12-11 09:0x 复查 `adb mdns services` 无广播（设备不在无线调试网内）。解锁并联网后有 **3 分钟清单**，见 `## r958` §五。
+- **一句话判断**：代码侧干净（门禁全绿、护栏到位），风险集中在「r958 的观感没人眼看过」这一条。
 
-### 1. 接手第一件事（r943 起；旧的 r765 清单已销账，见本节末「历史」）
+### 1. 接手第一件事（照做，别跳；约 15 分钟）
 
-**① 确认基线**：`git log -1` + `app/build.gradle.kts:34`（应为 **755 / 0.62.67**）；`git status` 应干净。
+1. **核基线**：`git log -1` → `git status`（应干净）→ `sed -n '33,36p' app/build.gradle.kts`（应 769 / 0.62.81）。
+2. **读三份判据**（只读这三份就够开工）：
+   `.workbuddy/skills/liangqing-dev/SKILL.md`（硬规则）、
+   `docs/ARCHITECTURE-BLOCKS.md`（代码分层 + **§6.5 一致性台账**）、
+   `docs/ARCHITECTURE-UI.md`（换界面机制）。
+3. **跑全量门禁**（≈9 分钟，**必须** `--rerun-tasks`；在 Git Bash 里也只能这样写）：
+   ```
+   cmd //c ".\gradlew.bat :app:testDebugUnitTest :app:detekt :app:lintDebug :app:assembleDebug --console=plain --rerun-tasks" > .shots/gate-rNNN.log 2>&1
+   ```
+   期望 **1736 / 0 / 8** + detekt 0 + lint 0 Error / 225 warning。
+4. **找设备**（设备默认是**小米 14**，不是 S10e）：
+   ```
+   adb start-server; adb mdns services          # 现取 ip:port，认 adb-e152f205-LjxeRr
+   adb connect <ip:port>
+   adb -s <ip:port> exec-out screencap -p > .shots/now.png   # 判态先看这张，别信旧 dump
+   ```
+   主力机**只做只读 / 安装**：别推测试图、别抢前台；前台是别的 App 时先停手问用户。
+5. **再开工**：从 §2 队列取第一项；**动代码前先把方案做成"选择题"给用户**（做法 / 影响面 / 代价 / 风险 / 原因 + 标「（推荐）」，一轮 ≤4 问，答完才动手）。
 
-**② 设备（两台都已装最新包）**
-- **真机 Galaxy S10e**：`adb devices` 里那串 `adb-R58M21V1JTB-Zzsjom._adb-tls-connect._tcp`
-  （Android 12 / 1080×2280 / density 540 = **320dp**）。🔴 红线：**不删、不改、不归类用户照片**；
-  要验「拖过阈值但不落地」用**单次连续触点** `motionevent DOWN → MOVE… → UP@起点`（两次 `input swipe` 会在越阈值点松手）。
-- **模拟器 `emulator-5554`**（AVD tdashcam_phone / 1080×2400 / 411dp）：照片可随便造、随便删；
-  需要 320dp 场景时 `wm density 540`（验完 `wm density 420` 还原）。
+**常用命令**（都在仓库根执行；工具都是入库的）：
+- 出货：`python tools/lq_ship.py --name "两清-r<号>-<中文摘要>-<版本>.apk"`（硬校验文件名版本 + dex 红线）
+- 装机：`python tools/lq_install.py --serial <ip:port>`（**装完回读版本**，这步不能省）
+- 自检 / 面板：`python tools/lq_env.py`、`python tools/lq_probe.py`、`python tools/lq_dex_audit.py --min 150`
+- 视觉字面量基线收紧（批次做完才跑）：`python tools/lq_visual_baseline.py --write`（**不许手改基线文件**）
 
-**③ 跑门禁（必须全量 + 后台日志）**
-```
-.\gradlew.bat --stop
-.\gradlew.bat :app:testDebugUnitTest :app:detekt :app:lintDebug --console=plain --rerun-tasks > .shots/gate<r>.log 2>&1
-```
-期望 **1697 / 0 / 8**（r943 起：新增 `DeckSessionSummaryTest` 8 条）+ detekt 0 + lint 0 Error / 233 warning。
-⚠️ 不带 `--rerun-tasks` 是增量，不算数；`cmd /c` 在本环境被拦，直接用 `.\gradlew.bat`。
+### 2. 唯一未完成队列（与 `docs/TODO.md` 对齐；TODO 是记账处，这里是优先级）
 
-**④ 出货**
-```
-# 先抬 app/build.gradle.kts 的 versionCode / versionName
-.\gradlew.bat :app:assembleDebug
-python tools/lq_ship.py --name 两清-r<号>-<中文摘要>-<版本>.apk
-```
-脚本硬校验文件名版本 + 全量 dexdump（当前 19 dex，最高 207，`PASS (<255)` 是红线）；`--release` 开关已支持，但出货口径仍是 debug（见 TODO 待拍板 4）。
+1. 🔴 **r958 真机复验（5 分钟，先做这个）**：解锁后按 `## r958` §五 三步走
+   （清单页搜索行 / NAS 六字段含口令眼睛键 / 深浅两色各一遍），结果补进 `## r958` §五，把「未目视」改掉。
+2. 🟠 **图集域状态持有者（已与用户确认的下一项）**：把 `MainActivity` 的 `albums` /
+   `selectedAlbumId` / `isAlbumMode` / `refreshAlbumCleanupInfos()` 搬进 `@Stable` holder，
+   形态照 `ui/state/FeatureScanController.kt`：**只持 applicationContext、状态 `private set` 走方法、并发保护进类、`remember` 不用 ViewModel**。
+   中低风险，但**会动图集切换主流程 ⇒ 必须真机目视**（两条：切图集 / 整理范围过滤）。
+3. 🟡 **P1-16 视觉字面量分批清理**：剩 **334 处**，真正该收约 90；批次表在 `docs/TODO.md`
+   （设置族 ~40 → 图集族 ~50 → 查看器族 ~30 → NAS 族 ~35）。每批要**浅/深两档截图逐像素比对**。
+4. ⚪ **后续分域（风险递增，别提前动）**：媒体池 → 牌堆会话（手感，**没真机滑过绝不放 master**）→ 媒体操作（删除，最高风险）。
+5. ⚪ **仍未验的历史项（沿用，别当成已完成）**：隔离区「提交」永久删除（按约定不做）/ 大小不同页**有数据**的情况 /
+   相似照片算法**准确率** / ColorOS·realme·一加 的胶囊（只验过三星）/ DRAW 下视频卡无中心播放按钮（既有设计差异）/
+   r946 完成页三枚按钮（Robolectric 几何断言过，**没上真机**）。
 
-**⑤ 下一件事只看 `docs/TODO.md`**：P0/P1 都有明确落点；**P2 里带「待拍板 / 未定性」的必须先问用户**
-（release 出货口径、搜索别名 i18n、2.0 档版式细节、归类撤销的小结算口径等）。
+### 3. 五条最容易踩的坑（细则在 `MEMORY-SUBSYSTEMS.md`）
 
-**⑥ 三条铁律**：GATE 红绝不出货；**没实测不许写「已修复」**（写「改了什么 / 验到哪一步 / 哪步没验」）；
-旧 APK 不删（根目录 `*.apk` 是出货留档）。
+1. **别碰已否决的方向**：Native/iOS 风格重构（r951）用户拍板「不好看，恢复之前」已 `git revert`（r952）；
+   `DESIGN.md` 与 `ui/theme/NativeDesign.kt` 已删除，旧文档里那套设计**不存在，别照着改**；
+   牌堆「下拖到底必须落在图集上才提交」也被否。
+2. **手势 / 弹层**：「按一下就弹」必须**抬手后**入场（DOWN 那刻已定 hit path，中途挂进来的节点整段失效）；
+   判断"死区"要**分区量**（r950 的 60dp 死区就是在标题行上滑量出 0 位移才找到的）。
+3. **纯搬移的验收是逐像素零差异**：同状态截图 + `PIL ImageChops.difference(...).getbbox() == None`，不是"看着一样"。
+   ⚠️ Roborazzi 节点截图在 Windows 有数像素采样抖动，**红线以 PIL 复核为准**；`captureRoboImage` 需 `-Proborazzi.test.record=true` 才落盘。
+4. **改 UI 走 token**：`LqTheme.color / shape / type`；页面里新增 `Color(0x…)` 或 `RoundedCornerShape(数字.dp)` 会被
+   `VisualLiteralBaselineTest` 立刻判红（只许降不许升，收紧走 `tools/lq_visual_baseline.py --write`，**不许手改基线**）。
+5. **没实测不许写「已修复」**：只能写「改了什么 / 验到哪一步 / 哪步没验」。数字是快照，引用前重量。
 
-**⑦ 交接前刚验过的（别重复劳动）**：r940 关于页卡距 16dp / OCR 文字层手势 / 完成页图标·字节行·胶囊；
-r941 完成页常显胶囊；r942 大字号完成页紧凑版式 + 卡片元数据不截断；r943 NAS 卡元数据 + 完成页小结随还原回刷。
+### 4. 文档地图（按需读，别全读）
+
+| 文档 | 什么时候读 |
+|---|---|
+| `docs/TODO.md` | 找活干 / 记缺陷。**唯一队列**；做完改 ✅ 并注明轮次，**不许删行** |
+| `docs/ARCHITECTURE-BLOCKS.md` | 加功能 / 抽状态持有者 / 新增控件前看 **§6.5 台账** |
+| `docs/ARCHITECTURE-UI.md` | 改界面 / 加新风格（写 `XxxDesign` → 加枚举 → `specFor` 接上，三步） |
+| `docs/GLASS-EDGE-CHECKLIST.md` | 动液态玻璃（模糊/描边/lensing） |
+| `.workbuddy/memory/MEMORY.md` + `MEMORY-SUBSYSTEMS.md` | 动页面几何 / 隔离区 / NAS / 索引 / 账本前的细则与已知坑 |
+| `## r9xx` 各轮小节 | 复现某次修复的判据、实测数字、被推翻的旧结论 |
+
+### 5. 最近几轮一句话（r947 起；实测数字都点进对应小节）
+
+| 轮次 | 一句话 | 小节 |
+|---|---|---|
+| **r958** | 输入框收口（`LqSearchRow` / `LqFormField`）；零像素差异已证，**真机未目视** | `## r958` |
+| r957 | 统一加载态三入口（`LqLoading` / `LqButtonLoading` / `LqLinearProgress`），真机验过 | `## r957` |
+| r956 | 统一开关 `LqSwitch`，顺带修掉两处触摸区被压成 20/24dp 的**真缺陷** | `## r956` |
+| r955 | 第一个状态持有者：索引域 → `ui/state/FeatureScanController.kt` | `## r955` |
+| r954 | 玻璃收口「1 核心 + 4 包装」，删死链 −664 行，像素零差异 | `## r954` |
+| r953 | UI 契约层 `LqDesignSpec` + 护栏 `VisualLiteralBaselineTest` | `## r953` |
+| r951–r952 | Native/iOS 风格做了又回滚（用户「不好看」），**不要再提** | `## r952` |
+| r947–r950 | 「点图误弹文字 / 第一次划不动」三连排查，真因是 **60dp 拖动死区** | `## r950` |
+
+**不随轮次变的常备口径**：
+- GATE 红绝不出货；**没实测不许写「已修复」**；旧 APK 不删（根目录 `*.apk` 是留档）。
+- 测试期注意：截图别落 `/sdcard` 根目录；`screencap` 偶发卡旧帧（必要时 `adb reboot`）；回收站页截图恒白屏 ⇒ 用 `uiautomator dump` 取证。
+- 已定案「拆不动」：`NasSyncViewModel` 1767 / `DeckScreen` 2466 / `MainActivity` 2705；牌堆那层不要无脑往下拆。
+
+### 6. 历史接手清单（r943 时代 · 数字已过期 · 仅存档）
+
+> 原来的 ①–⑦ 步骤（基线写 755 / 0.62.67、设备写 S10e、期望 1697 tests、"直接用 `.\gradlew.bat`"）
+> **全部过期**，现行步骤见上面 §1。留这一行只为解释旧记录里的口径差异，**别照做**。
 
 #### 历史：r765 交接清单（已销账，仅存档）
 
@@ -156,7 +128,7 @@ r941 完成页常显胶囊；r942 大字号完成页紧凑版式 + 卡片元数�
 
 > 用户如果再报「隔离的照片在隔离区找不到」：**必须拿到**（a）隔离区页截图、（b）设置 → NAS 同步里的隔离区路径、（c）当时 `adb logcat -s LqQuarantine`。这轮已经加了日志，没有这三样还是只能猜。
 
-### 2. 本轮（r765）做完的（附验到哪一步）
+### 7. 历史 · r765 那轮做完的（附验到哪一步）
 
 三条用户报障（原文见 §0.35）：①撤销后清单不回来；②隔离区还原后 NAS 独有找不到 + 弹窗消失；③手机独有牌堆没对齐。
 
@@ -173,7 +145,7 @@ r941 完成页常显胶囊；r942 大字号完成页紧凑版式 + 卡片元数�
 
 新增护栏：`app/src/test/.../app/NasUndoAndRestoreListTest.kt`（6 条）、`.../ui/PhoneOnlyDeckDownSwipeClassifyTest.kt`（2 条）。
 
-### 3. 明确没做完 / 没验（别当成已完成）
+### 8. 历史 · r765 明确没做完 / 没验（别当成已完成）
 
 1. **r765 ①「点撤销 → 条目回到清单」没在设备上证明**：模拟器上 adb 合成点击总赶不上胶囊 3 秒自动消失（或落在宫格上又打开大图）。其余两步（自动退回宫格、回执带撤销）已拍到。
 2. **r765 ②③完全没在设备上跑过**（只有编译 + 源码守卫）。隔离区下滑还原、手机独有牌堆下滑归类都要请用户验。
@@ -182,14 +154,14 @@ r941 完成页常显胶囊；r942 大字号完成页紧凑版式 + 卡片元数�
 5. **570–585 那批真机也没验过**（用户后来直接装了 591）；现在装 592 就一并覆盖，回归点见 §1。
 6. **「隔离区还原只并回 NAS 独有，不并回『大小不同』」**：`restoringQuarantinedNas` 只有 NAS 侧身份，构造不出 `SizeMismatchItem`。撤销路径（`restoringQuarantined`）两清单都回；**只有隔离区还原这条路缺**。这是用户这轮点名要排查的「大小不同等同框架」，**已知未改**，要做需先想清楚用哪一侧的字节数当身份。
 
-### 4. 判定不做（有结论，别当待办动手）
+### 9. 判定不做（结论仍有效，别当待办动手）
 
 - **两个牌堆外壳合并**（`DeckScreen` 2432 行 vs `NasDeckScreen` 866 行）：手势引擎与卡片壳早就合并（`SwipeableCardStack` + `DeckItem.Local/Nas`），没合的是两套不同状态机（本机批次/图集清理/NAS 清理/分批队列/断点恢复）。合并属重构高风险区。
 - **查看器渲染器本体合并**（`SwipeableImagePage` vs `RemoteViewerPage`）：接口层（r745）与缩放策略（r752）已合，剩下约 1000 行差异是本质差异（本地 Coil/HDR/实况 vs 远端 WebDAV 拉图鉴权），继续合收益≈0、风险是手势/缩放回归（r735/r736 炸过两次）。
 - **内容型顶栏 2 处**（`AlbumViewScreen` / `PhotoSearchScreen`）：不是重复实现，是功能结构不同（emoji+双行统计、返回键与搜索框同行）。要统一得先设计新组件。
 - 详见 `docs/SHARED-COMPONENTS-AUDIT.md` §二 / §五。
 
-### 5. 红线 · 每轮流程 · 环境命令（速查）
+### 10. 红线（仍有效）· 历史每轮流程（命令以 §1 为准）
 
 **红线（都踩过）**
 1. NAS 凭据不入仓库 / 日志 / 截图；`lqtest:lqtest` 只用于本机 mock。
@@ -230,7 +202,7 @@ r941 完成页常显胶囊；r942 大字号完成页紧凑版式 + 卡片元数�
 - 模拟器 mock 积压一旦「匹配率过低」触发 block，`BacklogReport.phoneOnly` 直接为**空**（不是 UI 藏起来）——NAS 同步页会写「手机 52 / NAS 60 / 对齐 23 / 手机多 0」。造「手机独有」页面要把探针也放进 mock NAS 的 `Backup/Albums/Camera`（44%→90%），验完删净。
 - 进图库偶发弹「删除原位置的照片」（归档提醒），点「稍后处理」即可，**不是 bug**。
 
-### 6. 架构主线（r718–r765，读一遍省半天）
+### 11. 架构主线（r718–r765，历史背景）
 
 **① 查看器统一（组件层）**
 - `ViewerOverlay.kt`（884 行旧组件）已删除（r741）；`ViewerState`/`SourceRect` 抽到 `components/SourceRect.kt`。
@@ -252,7 +224,7 @@ r941 完成页常显胶囊；r942 大字号完成页紧凑版式 + 卡片元数�
 2. 改共享构件前先 `grep app/src/test` 里同族守卫字符串（多份测试钉过源码）。
 3. **GATE 红时绝不出货**。
 
-### 7. 文档地图
+### 12. 文档地图（r765 版，已被 §4 取代）
 
 - **本文档**：文首 = 当前状态；`## r939` … `## r889` 是按轮次明细（r939 是最近一轮）；再往下（`## 🗂 历史与明细` 之后）是更早的 r8xx / r7xx / r5xx / §1.xx 历史，**只当历史读**。
 - `docs/archive/COMPOSE-PERF-AUDIT-2026-11-24.md`（r770 新加，已归档）：Compose 性能静态审计。结论：热路径已健康；
@@ -309,10 +281,15 @@ r941 完成页常显胶囊；r942 大字号完成页紧凑版式 + 卡片元数�
 
 ### 五、解锁后请补的复验（约 3 分钟，两档主题各一遍）
 
+> **状态：未做。** 12-10 23:2x 装机时设备锁屏（`deviceLocked=1`，PIN 未知）；12-11 09:0x 复查
+> `adb mdns services` **无广播**（设备不在无线调试网内），仍无法截图。**补验完请把本行改成结果 + 日期。**
+
 1. 四清单页 / 相册详情页点顶栏放大镜 → 搜索行（放大镜 + 占位文字 + 输入光标）与旧版一致；
 2. 设置 → NAS 同步 → 6 个字段（地址 / 用户名 / 口令 / 共享名 / 照片目录 / 隔离区目录）标签与边框正常，
    口令右侧眼睛键能切明文/密文；
 3. 两处输入都能正常打字、清空，键盘不遮住当前字段。
+
+> 判据：这三步都只看「有没有变样」，不看新功能 —— r958 是纯合并，**任何观感变化都算失败**。
 
 ## r957（2026-12-10 22:3x–22:4x）—— 一致性：统一加载态（出货 768）
 
