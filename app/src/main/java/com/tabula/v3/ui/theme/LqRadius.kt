@@ -16,13 +16,19 @@ object LqRadius {
     /** 行内标签：整理范围的 ScopeChip、重复清单底部的动作胶囊。 */
     val Chip: Dp get() = ClassicDesign.Light.shapes.chip
 
-    /** 行内徽标（「实验」）。 */
+    /**
+     * 行内徽标（「实验」），以及预览小卡里的小尺寸缩略图
+     * （个性化页 40×55 堆叠卡、30×55 / 45×35 自适应示意卡）。
+     */
     val Badge: Dp get() = ClassicDesign.Light.shapes.badge
 
     /** 宫格瓦片封面（相册页、图库、回收站、四清单同一档）。 */
     val Tile: Dp get() = ClassicDesign.Light.shapes.tile
 
-    /** 图标底 / 数值气泡这类卡片里的小块。 */
+    /**
+     * 卡片里的小块：32dp 图标底、数值气泡，以及预览里的照片卡
+     * （个性化页 50×67 固定比例卡）。
+     */
     val Inset: Dp get() = ClassicDesign.Light.shapes.inset
 
     /** 页面里的预览小卡。 */
