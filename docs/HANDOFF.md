@@ -1,29 +1,30 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r961 交接 · 2026-12-11）
+## 🚨 换手第一屏（r963 交接 · 2026-12-11）
 
 > **只读 §0–§4 就能开工**；逐轮明细在 `## r9xx` 小节（`grep -n "^## r9" docs/HANDOFF.md` 定位）。
 > ⚠️ `#### 历史：r765 交接清单` 与其后的 **§7–§12** 是 **r765 时代快照**（§9 判定不做、§10 红线仍有效），其余**不要当现状读**。
 
 ### 0. 一句话现状
 
-- **基线**：`master` 干净；**r961 的代码提交 = `93246e66`**，其后只应有文档提交（`git log --oneline | head`）；
-  代码 **r961**，版本 **772 / 0.62.84-liangqing**（`app/build.gradle.kts:34`），**未 push**。
-- **出货包**：`两清-r961-设置族字面量收口-0.62.84.apk`（debug，134,752,231 B，md5 `1eda97c959f1464aabd95c34e273c4b9`），
-  **没装机**（`adb devices` 空）。旧包全在仓库根目录，**不删**（出货留档）。
-- **门禁（r961 全量实跑，2m31s）**：`testDebugUnitTest` **1748 / 0 失败 / 8 skipped** + detekt **0** +
+- **基线**：`master` 干净；**r963 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
+  代码 **r963**，版本 **773 / 0.62.85-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **出货包**：`两清-r963-个性化描边令牌化-0.62.85.apk`（debug，134,752,231 B，md5 `273928f472d05696692805a6d814b807`），
+  **已装模拟器**（`emulator-5554`，AVD `tdashcam_phone`，Android 16）并目视过，**未装真机**。旧包全在仓库根目录，**不删**（出货留档）。
+- **门禁（r963 全量实跑，2m58s）**：`testDebugUnitTest` **1749 / 0 失败 / 8 skipped** + detekt **0** +
   lint **0 Error / 227 warning**；dex 20 个、最高 **207** `NasDeckScreenKt`（红线 255）。
-- **这一轮改了什么**：P1-16 设置族批次 —— 8 处视觉字面量换成了**同值**令牌
-  （`LqIconTint` 3 处 / `LqTheme.color.canvas` + `surface` 2 处，共 4 个文件），基线 334 → **326**。见 `## r961`。
-- **唯一没做完的事**：**r958 / r959 / r960 / r961 四轮都没人眼看过**。r958 装机时设备锁屏（PIN 未知），
-  r959–r961 设备都不在无线调试网内。解锁并联网后一并补，清单见 `## r958`–`## r960` 各节 §五
-  （r961 是像素可证的，**不欠复验** —— 它没有改任何取值）。
-- **一句话判断**：代码侧干净（门禁全绿）；风险仍是「三轮结构改动没人眼看过」，且 P1-16 剩下的是
-  **改观感**的活（同角色不同值），需要人拍板，不是 agent 能自己定的。
+- **这一轮改了什么**：P1-16 设置族批次 2 —— `PersonalizationScreen` 11 处描边色换令牌
+  （`iOS18Hairline` = `LqColor.divider` ×8、`iOS18Outline` = `LqColor.fieldBorder` ×3），基线 326 → **315**。见 `## r963`。
+  浅色档逐像素零差异（新加的本页 golden 用 PIL 证），**暗色档有意变化**且已在模拟器上看过。
+- **唯一没做完的事**：**r958 / r959 / r960 三轮真机没人眼看过**（只有模拟器，且模拟器只验了本轮这一页）。
+  r958 装机时设备锁屏（PIN 未知），r959–r961 真机不在网内。解锁并联网后一并补，清单见 `## r958`–`## r960` 各节 §五。
+- **一句话判断**：代码侧干净（门禁全绿）；风险仍是「三轮结构改动没上过真机」，且 P1-16 剩下的 31 处
+  （`SettingsComponents` 10 + `PersonalizationScreen` 剩余 20 + `SettingsScreen` 玻璃暗字 1）
+  要么改令牌档位、要么改几何，**已把两条路对比过，等用户拍板**。
 
 ### 1. 接手第一件事（照做，别跳；约 15 分钟）
 
-1. **核基线**：`git log -1` → `git status`（应干净）→ `sed -n '33,36p' app/build.gradle.kts`（应 772 / 0.62.84）。
+1. **核基线**：`git log -1` → `git status`（应干净）→ `sed -n '33,36p' app/build.gradle.kts`（应 773 / 0.62.85）。
 2. **读三份判据**（只读这三份就够开工）：
    `.workbuddy/skills/liangqing-dev/SKILL.md`（硬规则）、
    `docs/ARCHITECTURE-BLOCKS.md`（代码分层 + **§6.5 一致性台账**）、
@@ -32,7 +33,7 @@
    ```
    cmd //c ".\gradlew.bat :app:testDebugUnitTest :app:detekt :app:lintDebug :app:assembleDebug --console=plain --rerun-tasks" > .shots/gate-rNNN.log 2>&1
    ```
-   期望 **1748 / 0 / 8** + detekt 0 + lint 0 Error / 227 warning。
+   期望 **1749 / 0 / 8** + detekt 0 + lint 0 Error / 227 warning。
 4. **找设备**（设备默认是**小米 14**，不是 S10e）：
    ```
    adb start-server; adb mdns services          # 现取 ip:port，认 adb-e152f205-LjxeRr
@@ -60,9 +61,9 @@
    同样**只过了机器门禁**，复验清单在 `## r960` §五。触发键（权限 / resume / 代数通知）刻意留在 `MainActivity`。
 4. 🟠 **下一块积木：牌堆会话域**（批次 / index / `lockedDirection` / 归类待提交 → `DeckSessionState`）。
    **高风险（手感）**：没真机滑过绝不放 master；**开工前先把方案做成选择题给用户**。
-5. 🟡 **P1-16 视觉字面量分批清理**：剩 **326 处**（r961 清了 8 处）；批次表在 `docs/TODO.md`。
-   ⚠️ 设置族剩下的 42 处**不是「换个名字」**：它们是「同角色、不同值」，换令牌就会改观感
-   （尤其暗色档），已列成拍板清单 —— **等用户一句话再动**，别自己决定。
+5. 🟡 **P1-16 视觉字面量分批清理**：剩 **315 处**（r961 清 8、r963 清 11）；批次表在 `docs/TODO.md`。
+   ⚠️ 设置族剩下的 31 处**不是「换个名字」**：颜色要新增令牌档位（浅/深两档取值不同才安全），
+   圆角 6/8/16dp 在 `LqShapes` 没有同值档。清单与两条路的对比在 `docs/TODO.md` P1-16 —— **等用户拍板再动**。
 6. ⚪ **后续分域（风险递增，别提前动）**：媒体操作（删除，最高风险 —— 现在 `MediaPoolController` 只接管了**记账**，
    真正动文件的 `deleteImages` / `verifyDeletion` / `commitTrashDelete` 还在 `MainActivity`）。
 7. ⚪ **仍未验的历史项（沿用，别当成已完成）**：隔离区「提交」永久删除（按约定不做）/ 大小不同页**有数据**的情况 /
@@ -97,7 +98,8 @@
 
 | 轮次 | 一句话 | 小节 |
 |---|---|---|
-| **r961** | P1-16 设置族 8 处字面量换同值令牌，PIL 证零像素差异；不欠复验 | `## r961` |
+| **r963** | 个性化页 11 处描边色换令牌：浅色 PIL 证零差异，暗色有意变暗，模拟器目视过 | `## r963` |
+| r961 | P1-16 设置族 8 处字面量换同值令牌，PIL 证零像素差异；不欠复验 | `## r961` |
 | r960 | 媒体池态抽成 `MediaPoolController`（`MainActivity` 2652→2584）；门禁绿，**没设备、未目视** | `## r960` |
 | r959 | 图集会话态抽成 `AlbumSessionController`；门禁绿，**没设备、未目视** | `## r959` |
 | r958 | 输入框收口（`LqSearchRow` / `LqFormField`）；零像素差异已证，**真机未目视** | `## r958` |
@@ -248,6 +250,53 @@
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r963（2026-12-11）—— 个性化页 11 处描边色令牌化（浅色零像素，暗色有意变暗；出货 773）
+
+### 一、用户拍板走哪条路
+
+r962 把设置族剩下的 42 处拆成两条路（改页面 / 改令牌）给用户选。用户选「按推荐来」= **只做能零像素清掉的 11 处颜色**：
+浅色档逐位相同（`#E5E5EA` → `hairline`、`#D1D1D6` → `border`），暗色档随之从「白板上的亮线」变成真正的深灰线。
+圆角 26 处**本轮没动**（`LqShapes` 无 6/8/16 同值档，要加档位就改变架构账，另议）。
+
+### 二、改了什么（只在一个文件里）
+
+`PersonalizationScreen.kt`：新增两个 `@Composable` getter，与文件里既有的 `iOS18SheetBackground` 等同一写法：
+
+| getter | 转发到 | 浅 / 深 | 替换处数 |
+|---|---|---|---|
+| `iOS18Hairline` | `LqColor.divider(dark)` | `#E5E5EA` / `#38383A` | 8（预览框描边） |
+| `iOS18Outline` | `LqColor.fieldBorder(dark)` | `#D1D1D6` / `#3A3A3C` | 3（页点未选中 / `iOS18Divider` / 未选中单选圆环） |
+
+文件计数 31 → **20**，基线 326 → **315**（`tools/lq_visual_baseline.py --write`，未手改）。
+剩下的 20 = 颜色 2（`#D0D0D0` / `#E0E0E0` 堆叠卡装饰）+ 圆角 18。
+
+### 三、浅色零差异怎么证的
+
+本页原先**没有任何 golden**，所以先补一个再改代码：`PersonalizationScreenScreenshotTest`
+（`@Config(sdk=[33], qualifiers="w411dp-h891dp-xxhdpi")`，产物 `r963_personalization_light.png`）。
+
+1. 写测试 → record 一次（= 改前基线）→ 拷出 PNG；
+2. 改代码 → 同一条命令再 record；
+3. `PIL ImageChops.difference(before, after).getbbox()` ⇒ **None**，`max channel delta = (0,0)`（1233×2673）。
+
+### 四、暗色档实测（模拟器，r963 出货包）
+
+`emulator-5554`（AVD `tdashcam_phone`，Android 16）+ `cmd uimode night yes`，从引导页 →「Personalize」进本页：
+
+- 首屏两个预览框：改前是**近白描边**（`#E5E5EA` 在黑底上极显眼），改后是 `#38383A` 深灰细线，框仍能收边；
+- 未选中单选圆环 / 未选中页点：`#D1D1D6` → `#3A3A3C`，**能看见但不抢眼**（亮度对比约 1.6:1，iOS 同位置也是 30% 灰）；
+- 第 3 页（Swipe Style）同样看过：16dp / 6dp 描边都正常，未选中圆环可辨。
+
+⚠️ 这一页**既有**的暗色缺陷（不是本轮引入）：预览框内小卡是 `Color.White` 底而文字是 `iOS18TextPrimary`（暗色=白）
+⇒ 深色下字几乎不可见（浅色 golden 里正常）。属 P1-16 剩下的颜色项，要修得先定角色（白底卡在暗色应该用 `LqColor.card`）。
+
+### 五、没做的
+
+- 圆角 26 处（分页框 16dp ×9、小卡 8dp ×2、微卡 6dp ×7 等）：要清就得给 `LqShapes` 加 6/8/16 三档。
+  这与「按角色命名」相悖（`chip10` / `tile12` / `pill22` / `sheet24` / `field12`），**需要拍板**。
+- `SettingsComponents` 10 处（轨道色 2 + 圆角 8）、`SettingsScreen` 玻璃暗字 1 处：同上一批的理由，未动。
+- 真机未验（`adb devices` 只有模拟器）。
 
 ## r961（2026-12-11）—— P1-16 设置族批次：8 处字面量换成同值令牌（出货 772）
 

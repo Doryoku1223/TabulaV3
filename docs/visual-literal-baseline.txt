@@ -1,6 +1,6 @@
 # r953：视觉字面量基线（只许降不许升，护栏是 VisualLiteralBaselineTest）
 # 格式：相对路径<TAB>个数；改小之后跑本脚本 --write 收紧，不要手改。
-# 合计 326 处 / 63 个文件
+# 合计 315 处 / 63 个文件
 app/src/main/java/com/liangqing/photos/ui/CollectionPages.kt	1
 app/src/main/java/com/liangqing/photos/ui/FolderPicker.kt	2
 app/src/main/java/com/liangqing/photos/ui/MediaBrowser.kt	3
@@ -53,7 +53,7 @@ app/src/main/java/com/tabula/v3/ui/screens/DisclaimerScreen.kt	1
 app/src/main/java/com/tabula/v3/ui/screens/DuplicateListScreen.kt	14
 app/src/main/java/com/tabula/v3/ui/screens/OnboardingScreen.kt	4
 app/src/main/java/com/tabula/v3/ui/screens/OtherAlbumsScreen.kt	1
-app/src/main/java/com/tabula/v3/ui/screens/PersonalizationScreen.kt	31
+app/src/main/java/com/tabula/v3/ui/screens/PersonalizationScreen.kt	20
 app/src/main/java/com/tabula/v3/ui/screens/PhotoGridItem.kt	3
 app/src/main/java/com/tabula/v3/ui/screens/PhotoSearchScreen.kt	3
 app/src/main/java/com/tabula/v3/ui/screens/RecycleBinScreen.kt	4

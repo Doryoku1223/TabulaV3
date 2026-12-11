@@ -10,10 +10,10 @@
 > **多任务并行时先看 `docs/DISPATCH-2026-11-26.md`**（r888 的旧派单：轮次与行号已过期，只剩「冲突矩阵」可参考）：那里面有每条的「文件白名单 + 冲突矩阵」
 > （例：大文件页接线与 snooze 落盘都改 `MainActivity.kt`，必须串行；`TopBar.kt` 归无障碍那条独占）。
 
-**当前基线（r961 复核 · 2026-12-11）**：`git log -1` 为准（**未 push**）；
-最近一次出货 **772 / 0.62.84-liangqing**（`两清-r961-设置族字面量收口-0.62.84.apk`，134,752,231 B，md5 `1eda97c959f1464aabd95c34e273c4b9`，**未装机**）。
+**当前基线（r963 复核 · 2026-12-11）**：`git log -1` 为准（**未 push**）；
+最近一次出货 **773 / 0.62.85-liangqing**（`两清-r963-个性化描边令牌化-0.62.85.apk`，134,752,231 B，md5 `273928f472d05696692805a6d814b807`，**已装模拟器 **、未装真机）。
 i18n **`migratable=0`**，实际余量 **325 处 / 40 文件**（r921 归零；不该迁的锁在 `docs/i18n-locked.txt`；**r958 未重测，仍是旧快照**）；
-a11y `contentDescription` 另立一条口径 **2 处**（r929 起，`docs/i18n-baseline-a11y.txt`）；tests **1748 / 0 / 8**；
+a11y `contentDescription` 另立一条口径 **2 处**（r929 起，`docs/i18n-baseline-a11y.txt`）；tests **1749 / 0 / 8**；
 dex **20** 个最高 **207**（`NasDeckScreenKt`，以 `tools/lq_ship.py` 输出为准）。
 release 变体 **已能构建 + 已真机冒烟**（r893 八条 / r922 通知链），**出货口径仍是 debug**，换口径在「待拍板」第 4 条。
 设备口径：**主力机小米 14（`23127PN0CC`）**，S10e 自 2026-12 起离线（旧记录里"两台都装着"已不成立）；
@@ -709,6 +709,14 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 门禁 **1748 / 0 / 8** + detekt 0 + lint 0/227（多出的 2 条不在改动文件上）；出货 771。
 **未目视**（无设备）：复验四条（删一张 / 还原 / 拍完照回前台 / 下拉刷新圈）写在 `docs/HANDOFF.md` `## r960` §五。
 
+### ✅ P1-21 P1-16 批次 2：个性化页 11 处描边色令牌化 → r963（浅色像素零变化，暗色有意变暗）
+
+用户拍板「按推荐来」= 只做浅色逐位相同的 11 处：`PersonalizationScreen` 的 `#E5E5EA` ×8 → `LqColor.divider`、
+`#D1D1D6` ×3 → `LqColor.fieldBorder`（写成 `iOS18Hairline` / `iOS18Outline` 两个 `@Composable` getter，与文件内既有写法一致）。
+本页原先**没有 golden**，先补 `PersonalizationScreenScreenshotTest` 录一张改前基线，改后再录，PIL `bbox None`（1233×2673）。
+暗色档**有意变化**（近白描边 → `#38383A` / `#3A3A3C`），模拟器（`emulator-5554`，AVD `tdashcam_phone`）深浅两档目视过，首屏与第 3 页都正常。
+门禁 **1749 / 0 / 8** + detekt 0 + lint 0/227；基线 326 → **315**；出货 773。
+
 ### ✅ P1-20 P1-16 批次 1 的可做部分：设置族同值字面量 → r961（8 处，像素零变化）
 
 按 P1-16 的「设置族」批次对值，**同角色且同值**的只有 8 处：`SettingsRowEnv` 的 4 处
@@ -723,23 +731,31 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 ### 🟡 P1-16 UI 视觉字面量分批清理（r953 建好机制，剩 326 处）
 
 **现状**：`LqDesignSpec` 契约层已通（换界面不再改页面），护栏 `VisualLiteralBaselineTest`
-锁住增长（只许降不许升，负向验证过）。存量 **461 → 326 处 / 63 文件**（r961 清 8）。
+锁住增长（只许降不许升，负向验证过）。存量 **461 → 315 处 / 63 文件**（r961 清 8、r963 清 11）。
 
 **r961 已做（批次 1 的一半）**：只清「同角色 + **同值**」的 8 处 —— `SettingsRowEnv` 清零
 （靛蓝紫/绿/红 → `LqIconTint`）、`DisplaySettingsScreen` / `ReminderSettingsScreen` 清零、
 `SettingsScreen` 3 → 1。零像素差异已证（PIL `getbbox() == None`，1233×2673）。
 
-**⚠️ 设置族剩下的 42 处要人拍板，别自己动**（换令牌就会改暗色观感）：
+**r963 已做（用户拍板「按推荐来」）**：只清能**零像素**清掉的颜色 —— `PersonalizationScreen` 11 处描边
+（`#E5E5EA` ×8 → `divider`、`#D1D1D6` ×3 → `fieldBorder`）。浅色逐位相同（新 golden + PIL `bbox None`），
+**暗色档有意变暗**（`#38383A` / `#3A3A3C`），已在模拟器深浅两档目视过。基线 326 → **315**。
 
-| 位置 | 处数 | 为什么不能直接换 |
-|---|---|---|
-| `PersonalizationScreen` 描边色 | 约 14 | 用的是不分明暗的 #E5E5EA / #D1D1D6；令牌 `hairline` / `border` 暗色档是 #38383A / #3A3A3C |
-| `PersonalizationScreen` 其他值 | 约 10 | #D0D0D0 / #E0E0E0 / #D1D1D6 是上下文占位/轨道色，无同值令牌 |
-| `PersonalizationScreen` 圆角 | 7 | 16 / 8 / 6.dp 在 `LqShapes` 里没有同值档（10/12/22/24） |
-| `SettingsComponents` 滑块轨道 | 2 | 深色那支与 `wellStrong` 同值，浅色 #E0E0E0 与任何令牌都不同值 |
-| `SettingsScreen` 液态玻璃暗字 | 1 | #D0D0D0 是玻璃档专用，无对应角色 |
+**⚠️ 设置族剩下 31 处（r963 逐行实数，旧的 42 / 「描边 14 + 其他 10 + 圆角 7」是粗估，不要再用）**：
 
-两个选法：**A** 改页面（接受暗色观感变化，需真机看图）；**B** 改令牌（新增 #E5E5EA 这一档，影响全 App）。
+| 位置 | 处数 | 构成 | 为什么不能直接换 |
+|---|---|---|---|
+| `PersonalizationScreen` 圆角 | 18 | 16dp ×9 / 8dp ×2 / 6dp ×7（`clip` + `border` 各算一处） | `LqShapes` 只有 10/12/22/24，没有 6/8/16 |
+| `SettingsComponents` 圆角 | 8 | 6dp ×1 / 20dp ×1 / 8dp ×6 | 同上 |
+| `PersonalizationScreen` 装饰灰 | 2 | 堆叠卡 `#D0D0D0` / `#E0E0E0` | 纯装饰占位，无同角色令牌（同值档也找不到） |
+| `SettingsComponents` 轨道色 | 2 | `if (dark) #2C2C2E else #E0E0E0`（两个字面量各算一处） | 深色那支与 `wellStrong` 同值，浅色 `#E0E0E0` 与任何令牌都不同值 |
+| `SettingsScreen` 玻璃暗字 | 1 | `#D0D0D0` | 玻璃档专用，无对应角色 |
+
+两个选法（r962 已给用户对比过）：**A** 只改颜色（零像素，已做 11 处）；
+**B** 全清（需新增约 8 个令牌，含 4 个单点令牌 + 3 个按数值命名的圆角档，与「按角色命名」相悖）。
+
+**顺带记下的暗色缺陷（不是本轮引入）**：`PersonalizationScreen` 预览框内小卡 = `Color.White` 底 + `iOS18TextPrimary`（暗色=白）
+⇒ 深色下字几乎不可见。修它要先定角色（白小卡在暗色应用 `LqColor.card`），属上表颜色项。
 
 **为什么不是"一次清完"**：基线 352 处 = 约 178 处颜色字面量 + 149 处圆角字面量，其中
 真正"与别处同角色、该收口"的约 **90 处**；其余是**独特局部设计**（重复清单暖灰 `#2C2C2A/#888780`、
@@ -753,7 +769,8 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 |---|---|---|
 | 已做 | 圆角等值替换 56 / 图标色 42 / 重复清单 16→4 | −109 |
 | 已做（r961） | 设置族同值部分：`SettingsRowEnv` 清零 + `SettingsScreen` 2 + `Display` 1 + `Reminder` 1 | −8 |
-| 待拍板 | 设置族其余 42 处（同角色不同值，见上表） | ~42 |
+| 已做（r963） | 个性化页 11 处描边色：`divider` ×8 + `fieldBorder` ×3（浅色零像素，暗色有意变暗） | −11 |
+| 待拍板 | 设置族其余 31 处（颜色 3 + 圆角 26 + 玻璃暗字 1 + 轨道色 1，见上表） | ~31 |
 | 待做 2 | 图集族（CategorizedAlbumsView / AlbumViewScreen / 图库网格） | ~50 |
 | 待做 3 | 查看器族（SwipeableImagePage / ViewerViewChrome / MediaInfoSheet） | ~30 |
 | 待做 4 | NAS 族（NasSyncScreen / NasHistoryScreen） | ~35 |
