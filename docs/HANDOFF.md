@@ -1,30 +1,29 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r964 交接 · 2026-12-11）
+## 🚨 换手第一屏（r965 交接 · 2026-12-11）
 
 > **只读 §0–§4 就能开工**；逐轮明细在 `## r9xx` 小节（`grep -n "^## r9" docs/HANDOFF.md` 定位）。
 > ⚠️ `#### 历史：r765 交接清单` 与其后的 **§7–§12** 是 **r765 时代快照**（§9 判定不做、§10 红线仍有效），其余**不要当现状读**。
 
 ### 0. 一句话现状
 
-- **基线**：`master` 干净；**r964 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
-  代码 **r964**，版本 **774 / 0.62.86-liangqing**（`app/build.gradle.kts:34`），**未 push**。
-- **出货包**：`两清-r964-个性化预览卡暗色底-0.62.86.apk`（debug，134,752,231 B，md5 `2c4e6308de947cc604ae9401ce02a457`），
-  **已装模拟器**（`emulator-5554`，AVD `tdashcam_phone`，Android 16，暗色档）并目视过，**未装真机**。旧包全在仓库根目录，**不删**（出货留档）。
-- **门禁（r964 全量实跑，2m16s）**：`testDebugUnitTest` **1750 / 0 失败 / 8 skipped** + detekt **0** +
+- **基线**：`master` 干净；**r965 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
+  代码 **r965**，版本 **775 / 0.62.87-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **出货包**：`两清-r965-设置族31处字面量收口-0.62.87.apk`（debug，134,735,851 B，md5 `29293403385587f388fb6d296fbc76c3`），
+  **未装设备**（本轮只跑 Robolectric golden，没起模拟器）。旧包全在仓库根目录，**不删**（出货留档）。
+- **门禁（r965 全量实跑，2m16s）**：`testDebugUnitTest` **1755 / 0 失败 / 8 skipped** + detekt **0** +
   lint **0 Error / 225 warning**；dex 20 个、最高 **207** `NasDeckScreenKt`（红线 255）。
-- **这一轮改了什么**：修掉用户报的暗色缺陷 —— 个性化页首屏预览小卡原先写死 `Color.White` 底、文字走 `iOS18TextPrimary`（暗色=白）
-  ⇒ **白底白字**。底色改按角色取 `iOS18PreviewCard` = `LqColor.cardElevated(dark)`（浅色纯白、深色 `#2C2C2E`），
-  浅色 golden 用 PIL 证**零像素差异**，深色这张新 golden + 模拟器暗色档都确认字看得见。见 `## r964`。
+- **这一轮改了什么**：P1-16 设置族的最后 **31 处**视觉字面量收口（用户拍板：删死代码 + 加 4 个圆角档 + 7 个常量）。
+  `SettingsComponents.kt` 10→0、`PersonalizationScreen.kt` 20→0、`SettingsScreen.kt` 1→0，基线 **315 → 284**；
+  三张既有 golden 用 PIL 证**浅色/暗色都零像素差异**，另加设置页深色 golden。见 `## r965`。
 - **唯一没做完的事**：**r958 / r959 / r960 三轮真机没人眼看过**（只有模拟器，且模拟器只验了本轮这一页）。
   r958 装机时设备锁屏（PIN 未知），r959–r961 真机不在网内。解锁并联网后一并补，清单见 `## r958`–`## r960` 各节 §五。
-- **一句话判断**：代码侧干净（门禁全绿）；风险仍是「三轮结构改动没上过真机」，且 P1-16 剩下的 31 处
-  （`SettingsComponents` 10 + `PersonalizationScreen` 剩余 20 + `SettingsScreen` 玻璃暗字 1）
-  要么改令牌档位、要么改几何，**已把两条路对比过，等用户拍板**。
+- **一句话判断**：代码侧干净（门禁全绿）；P1-16 的**设置族已结项**（剩下的都在别的域）；风险仍是「三轮结构改动没上过真机」，
+  本轮也只过机器门禁，没上设备。
 
 ### 1. 接手第一件事（照做，别跳；约 15 分钟）
 
-1. **核基线**：`git log -1` → `git status`（应干净）→ `sed -n '33,36p' app/build.gradle.kts`（应 773 / 0.62.85）。
+1. **核基线**：`git log -1` → `git status`（应干净）→ `sed -n '33,36p' app/build.gradle.kts`（应 775 / 0.62.87）。
 2. **读三份判据**（只读这三份就够开工）：
    `.workbuddy/skills/liangqing-dev/SKILL.md`（硬规则）、
    `docs/ARCHITECTURE-BLOCKS.md`（代码分层 + **§6.5 一致性台账**）、
@@ -61,10 +60,8 @@
    同样**只过了机器门禁**，复验清单在 `## r960` §五。触发键（权限 / resume / 代数通知）刻意留在 `MainActivity`。
 4. 🟠 **下一块积木：牌堆会话域**（批次 / index / `lockedDirection` / 归类待提交 → `DeckSessionState`）。
    **高风险（手感）**：没真机滑过绝不放 master；**开工前先把方案做成选择题给用户**。
-5. 🟡 **P1-16 视觉字面量分批清理**：剩 **315 处**（r961 清 8、r963 清 11；r964 只换角色不改计数）；批次表在 `docs/TODO.md`。
-   ⚠️ r964 修的预览小卡底色**不计入基线**（口径只数 `Color(0x…)` / `RoundedCornerShape(N.dp)`，`Color.White` 本来就不在内）。
-   ⚠️ 设置族剩下的 31 处**不是「换个名字」**：颜色要新增令牌档位（浅/深两档取值不同才安全），
-   圆角 6/8/16dp 在 `LqShapes` 没有同值档。清单与两条路的对比在 `docs/TODO.md` P1-16 —— **等用户拍板再动**。
+5. ✅ **P1-16 设置族已结项 —— r965**：31 处清零，基线 **284**（r961 清 8、r963 清 11、r965 清 31；r964 只换角色不改计数）。
+   剩下的批次（别的域）在 `docs/TODO.md` P1-16；动新一批前仍要先把方案做成选择题给用户。
 6. ⚪ **后续分域（风险递增，别提前动）**：媒体操作（删除，最高风险 —— 现在 `MediaPoolController` 只接管了**记账**，
    真正动文件的 `deleteImages` / `verifyDeletion` / `commitTrashDelete` 还在 `MainActivity`）。
 7. ⚪ **仍未验的历史项（沿用，别当成已完成）**：隔离区「提交」永久删除（按约定不做）/ 大小不同页**有数据**的情况 /
@@ -99,7 +96,8 @@
 
 | 轮次 | 一句话 | 小节 |
 |---|---|---|
-| **r964** | 个性化页预览小卡暗色白底白字 → 底色按角色取 `cardElevated`；浅色零像素，暗色 golden + 模拟器确认 | `## r964` |
+| **r965** | P1-16 设置族 31 处字面量清零（删死代码 + 4 个圆角档 + 7 个常量），基线 315→284；三张 golden 零像素 | `## r965` |
+| r964 | 个性化页预览小卡暗色白底白字 → 底色按角色取 `cardElevated`；浅色零像素，暗色 golden + 模拟器确认 | `## r964` |
 | r963 | 个性化页 11 处描边色换令牌：浅色 PIL 证零差异，暗色有意变暗，模拟器目视过 | `## r963` |
 | r961 | P1-16 设置族 8 处字面量换同值令牌，PIL 证零像素差异；不欠复验 | `## r961` |
 | r960 | 媒体池态抽成 `MediaPoolController`（`MainActivity` 2652→2584）；门禁绿，**没设备、未目视** | `## r960` |
@@ -252,6 +250,46 @@
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r965（2026-12-11）—— P1-16 设置族 31 处字面量清零（基线 315→284；出货 775）
+
+### 一、用户拍板的两件事
+
+1. **删死代码** `SettingsSliderItem`（76 行、全仓零调用，被 `BeautifulSliderItem` 取代）—— 顺带消掉 3 处字面量；
+2. **插画灰用同值常量**（`LqPreviewStack`），不留 2 处裸字面量。
+
+### 二、改了什么
+
+| 文件 | 改前 | 改后 | 怎么改 |
+|---|---|---|---|
+| `ui/theme/LqDesignSpec.kt` | — | — | `LqShapes` 加 4 档：`badge`=6dp / `inset`=8dp / `frame`=16dp / `group`=20dp（+ 4 个 `xxxShape()`） |
+| `ui/theme/LqRadius.kt` | — | — | 门面补 `Badge` / `Inset` / `Frame` / `Group` 四个 getter |
+| `ui/theme/LqPreviewStack.kt`（新） | — | — | `Back1`=#D0D0D0 / `Back2`=#E0E0E0（示意图形，深浅同值） |
+| `ui/theme/Theme.kt` | — | — | `TabulaColors.LiquidGlass.TextSecondaryDark`=#D0D0D0 |
+| `ui/screens/SettingsComponents.kt` | 10 | **0** | 徽标 6dp→`Badge`、分组卡 20dp→`Group`、图标底/气泡 8dp→`Inset`；死代码 3 处随之消失 |
+| `ui/screens/PersonalizationScreen.kt` | 20 | **0** | 预览卡 16dp→`Frame`、内层 8dp→`Inset`、插画 6dp→`Badge`、两处灰→`LqPreviewStack` |
+| `ui/screens/SettingsScreen.kt` | 1 | **0** | 玻璃深色小字→`TextSecondaryDark` |
+
+全部是**同值替换**：令牌取值与原来的字面量逐位相同，所以浅色与暗色的像素都不该动。
+`LqPalette` 未动，所以 `LqColorTokenTest` 无需改；新增 `LqShapeTokenTest` 4 条断言钉住四个档位（含 `LqRadius` 转发）。
+
+### 三、零像素差异怎么证的
+
+改前先把三张既有 golden 拷出（`r599_settings_light` / `r963_personalization_light` / `r964_personalization_dark`），
+改后重录，`PIL ImageChops.difference(before, after).getbbox()` 三张全是 **None**、`max channel delta = 0`（1233×2673）。
+
+### 四、新加的设置页深色 golden
+
+`SettingsScreenshotTest` 拆出 `render(isDark)`，新增 `settingsDarkGolden`（产物 `r965_settings_dark.png`）。
+⚠️ 第一版只翻 `LocalIsDarkTheme` → 渲出「浅色 spec + 深色判据」的**假深色**（白卡白字）；
+必须同时 `LocalDesignSpec provides ClassicDesign.Dark`（页面卡片读的是 `LqTheme.color.*`）。
+修好后目视：深灰卡、白字、图标底跟随，可读。浅色路径传的就是默认值，重录后仍 PIL 零差异。
+
+### 五、没做的
+
+- **没上设备**：本轮只有 Robolectric golden + 全量门禁，没起模拟器、更没真机。
+- 同页第 2/3 页的装饰白块（`CardStylePreviewBox` / `SwipeStylePreviewBox` 里的 `Color.White` 小矩形）仍不在基线口径内，**未动**。
+- 设置族之外的批次（其余 30 个文件 284 处）未动，清单在 `docs/TODO.md` P1-16。
 
 ## r964（2026-12-11）—— 个性化页预览小卡暗色白底白字（用户报障；出货 774）
 

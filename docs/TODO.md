@@ -10,10 +10,10 @@
 > **多任务并行时先看 `docs/DISPATCH-2026-11-26.md`**（r888 的旧派单：轮次与行号已过期，只剩「冲突矩阵」可参考）：那里面有每条的「文件白名单 + 冲突矩阵」
 > （例：大文件页接线与 snooze 落盘都改 `MainActivity.kt`，必须串行；`TopBar.kt` 归无障碍那条独占）。
 
-**当前基线（r964 复核 · 2026-12-11）**：`git log -1` 为准（**未 push**）；
-最近一次出货 **774 / 0.62.86-liangqing**（`两清-r964-个性化预览卡暗色底-0.62.86.apk`，134,752,231 B，md5 `2c4e6308de947cc604ae9401ce02a457`，**已装模拟器 **、未装真机）。
+**当前基线（r965 复核 · 2026-12-11）**：`git log -1` 为准（**未 push**）；
+最近一次出货 **775 / 0.62.87-liangqing**（`两清-r965-设置族31处字面量收口-0.62.87.apk`，134,735,851 B，md5 `29293403385587f388fb6d296fbc76c3`，**未装设备**）。
 i18n **`migratable=0`**，实际余量 **325 处 / 40 文件**（r921 归零；不该迁的锁在 `docs/i18n-locked.txt`；**r958 未重测，仍是旧快照**）；
-a11y `contentDescription` 另立一条口径 **2 处**（r929 起，`docs/i18n-baseline-a11y.txt`）；tests **1750 / 0 / 8**；
+a11y `contentDescription` 另立一条口径 **2 处**（r929 起，`docs/i18n-baseline-a11y.txt`）；tests **1755 / 0 / 8**；
 dex **20** 个最高 **207**（`NasDeckScreenKt`，以 `tools/lq_ship.py` 输出为准）。
 release 变体 **已能构建 + 已真机冒烟**（r893 八条 / r922 通知链），**出货口径仍是 debug**，换口径在「待拍板」第 4 条。
 设备口径：**主力机小米 14（`23127PN0CC`）**，S10e 自 2026-12 起离线（旧记录里"两台都装着"已不成立）；
@@ -709,6 +709,19 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 门禁 **1748 / 0 / 8** + detekt 0 + lint 0/227（多出的 2 条不在改动文件上）；出货 771。
 **未目视**（无设备）：复验四条（删一张 / 还原 / 拍完照回前台 / 下拉刷新圈）写在 `docs/HANDOFF.md` `## r960` §五。
 
+### ✅ P1-23 P1-16 批次 3：设置族最后 31 处字面量清零 → r965（基线 315→284）
+
+用户拍板两件事：**删死代码** `SettingsSliderItem`（76 行、零调用）、**插画灰用同值常量**。
+做法（全部**同值替换**，所以不该有像素变化）：
+- `LqShapes` 新增 4 档：`badge`=6dp / `inset`=8dp / `frame`=16dp / `group`=20dp（+ `LqRadius` 四个 getter）；
+- 新增 `LqPreviewStack.Back1`=#D0D0D0 / `Back2`=#E0E0E0（示意图形，深浅同值）；
+- 新增 `TabulaColors.LiquidGlass.TextSecondaryDark`=#D0D0D0；
+- `SettingsComponents` 10→0、`PersonalizationScreen` 20→0、`SettingsScreen` 1→0。
+验收：三张既有 golden（设置浅色 / 个性化浅色 / 个性化深色）改前/改后 `PIL bbox None`、`max delta 0`（1233×2673）。
+新增 `settingsDarkGolden`（`r965_settings_dark.png`）+ `LqShapeTokenTest` 4 条。
+⚠️ 深色 golden 必须同时 `LocalDesignSpec provides ClassicDesign.Dark`，只翻 `LocalIsDarkTheme` 会渲出白卡白字的假深色。
+门禁 **1755 / 0 / 8** + detekt 0 + lint 0/225；基线 315 → **284**；出货 775。**没上设备**。
+
 ### ✅ P1-22 个性化页预览小卡暗色白底白字 → r964（用户报障，底色按角色取 `cardElevated`）
 
 现象：个性化首屏（Top Bar Display）两个预览小卡暗色下**白底白字**，字看不见。
@@ -739,10 +752,14 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 门禁 **1748 / 0 / 8** + detekt 0 + lint 0/227；出货 772。
 **剩下的 42 处需要人拍板**（同角色不同值，换令牌就改暗色观感）—— 清单就在下面 P1-16 里。
 
-### 🟡 P1-16 UI 视觉字面量分批清理（r953 建好机制，剩 326 处）
+### 🟡 P1-16 UI 视觉字面量分批清理（r953 建好机制，设置族已结项）
 
 **现状**：`LqDesignSpec` 契约层已通（换界面不再改页面），护栏 `VisualLiteralBaselineTest`
-锁住增长（只许降不许升，负向验证过）。存量 **461 → 315 处 / 63 文件**（r961 清 8、r963 清 11）。
+锁住增长（只许降不许升，负向验证过）。存量 **461 → 284 处 / 60 文件**（r961 清 8、r963 清 11、r965 清 31）。
+
+**r965（用户拍板「删死代码 + 同值常量」）**：设置族 31 处清零 —— `SettingsComponents` 10→0、
+`PersonalizationScreen` 20→0、`SettingsScreen` 1→0；新增 `LqShapes` 四档（badge/inset/frame/group）、
+`LqPreviewStack` 两色、`LiquidGlass.TextSecondaryDark`，删死代码 `SettingsSliderItem`。详见上面 P1-23。
 
 **r961 已做（批次 1 的一半）**：只清「同角色 + **同值**」的 8 处 —— `SettingsRowEnv` 清零
 （靛蓝紫/绿/红 → `LqIconTint`）、`DisplaySettingsScreen` / `ReminderSettingsScreen` 清零、
@@ -755,21 +772,18 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 （`#E5E5EA` ×8 → `divider`、`#D1D1D6` ×3 → `fieldBorder`）。浅色逐位相同（新 golden + PIL `bbox None`），
 **暗色档有意变暗**（`#38383A` / `#3A3A3C`），已在模拟器深浅两档目视过。基线 326 → **315**。
 
-**⚠️ 设置族剩下 31 处（r963 逐行实数，旧的 42 / 「描边 14 + 其他 10 + 圆角 7」是粗估，不要再用）**：
+**设置族 31 处（r963 逐行实数快照）—— r965 已全清**：
 
-| 位置 | 处数 | 构成 | 为什么不能直接换 |
+| 位置 | 处数 | 构成 | r965 怎么处置 |
 |---|---|---|---|
-| `PersonalizationScreen` 圆角 | 18 | 16dp ×9 / 8dp ×2 / 6dp ×7（`clip` + `border` 各算一处） | `LqShapes` 只有 10/12/22/24，没有 6/8/16 |
-| `SettingsComponents` 圆角 | 8 | 6dp ×1 / 20dp ×1 / 8dp ×6 | 同上 |
-| `PersonalizationScreen` 装饰灰 | 2 | 堆叠卡 `#D0D0D0` / `#E0E0E0` | 纯装饰占位，无同角色令牌（同值档也找不到） |
-| `SettingsComponents` 轨道色 | 2 | `if (dark) #2C2C2E else #E0E0E0`（两个字面量各算一处） | 深色那支与 `wellStrong` 同值，浅色 `#E0E0E0` 与任何令牌都不同值 |
-| `SettingsScreen` 玻璃暗字 | 1 | `#D0D0D0` | 玻璃档专用，无对应角色 |
+| `PersonalizationScreen` 圆角 | 18 | 16dp ×6 / 8dp ×2 / 6dp ×10 | → `LqRadius.Frame` / `Inset` / `Badge` |
+| `SettingsComponents` 圆角 | 8 | 6dp ×1 / 20dp ×1 / 8dp ×6 | → `Badge` / `Group` / `Inset`（其中 2 处随死代码一起删） |
+| `PersonalizationScreen` 装饰灰 | 2 | 堆叠卡 `#D0D0D0` / `#E0E0E0` | → `LqPreviewStack.Back1` / `Back2`（同值） |
+| `SettingsComponents` 轨道色 | 2 | `if (dark) #2C2C2E else #E0E0E0` | 在死代码 `SettingsSliderItem` 里，**随函数一起删** |
+| `SettingsScreen` 玻璃暗字 | 1 | `#D0D0D0` | → `LiquidGlass.TextSecondaryDark`（同值） |
 
-两个选法（r962 已给用户对比过）：**A** 只改颜色（零像素，已做 11 处）；
-**B** 全清（需新增约 8 个令牌，含 4 个单点令牌 + 3 个按数值命名的圆角档，与「按角色命名」相悖）。
-
-**顺带记下的暗色缺陷（不是本轮引入）**：`PersonalizationScreen` 预览框内小卡 = `Color.White` 底 + `iOS18TextPrimary`（暗色=白）
-⇒ 深色下字几乎不可见。修它要先定角色（白小卡在暗色应用 `LqColor.card`），属上表颜色项。
+**顺带记下的暗色缺陷（不是本轮引入，已修）**：`PersonalizationScreen` 预览框内小卡 = `Color.White` 底 + `iOS18TextPrimary`（暗色=白）
+⇒ 深色下字几乎不可见。 **r964 已改为 `LqColor.cardElevated`**（上面 P1-22）。
 
 **为什么不是"一次清完"**：基线 352 处 = 约 178 处颜色字面量 + 149 处圆角字面量，其中
 真正"与别处同角色、该收口"的约 **90 处**；其余是**独特局部设计**（重复清单暖灰 `#2C2C2A/#888780`、
@@ -784,7 +798,7 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 | 已做 | 圆角等值替换 56 / 图标色 42 / 重复清单 16→4 | −109 |
 | 已做（r961） | 设置族同值部分：`SettingsRowEnv` 清零 + `SettingsScreen` 2 + `Display` 1 + `Reminder` 1 | −8 |
 | 已做（r963） | 个性化页 11 处描边色：`divider` ×8 + `fieldBorder` ×3（浅色零像素，暗色有意变暗） | −11 |
-| 待拍板 | 设置族其余 31 处（颜色 3 + 圆角 26 + 玻璃暗字 1 + 轨道色 1，见上表） | ~31 |
+| 已做（r965） | 设置族其余 31 处：圆角 23 + 插画灰 2 + 玻璃暗字 1 + 死代码 3（含轨道色 2） | −31 |
 | 待做 2 | 图集族（CategorizedAlbumsView / AlbumViewScreen / 图库网格） | ~50 |
 | 待做 3 | 查看器族（SwipeableImagePage / ViewerViewChrome / MediaInfoSheet） | ~30 |
 | 待做 4 | NAS 族（NasSyncScreen / NasHistoryScreen） | ~35 |
