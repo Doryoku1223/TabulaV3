@@ -11,7 +11,7 @@
 > （例：大文件页接线与 snooze 落盘都改 `MainActivity.kt`，必须串行；`TopBar.kt` 归无障碍那条独占）。
 
 **当前基线（r965 复核 · 2026-12-11）**：`git log -1` 为准（**未 push**）；
-最近一次出货 **775 / 0.62.87-liangqing**（`两清-r965-设置族31处字面量收口-0.62.87.apk`，134,735,851 B，md5 `29293403385587f388fb6d296fbc76c3`，**未装设备**）。
+最近一次出货 **775 / 0.62.87-liangqing**（`两清-r965-设置族31处字面量收口-0.62.87.apk`，134,735,851 B，md5 `29293403385587f388fb6d296fbc76c3`，**已装模拟器、未装真机**）。
 i18n **`migratable=0`**，实际余量 **325 处 / 40 文件**（r921 归零；不该迁的锁在 `docs/i18n-locked.txt`；**r958 未重测，仍是旧快照**）；
 a11y `contentDescription` 另立一条口径 **2 处**（r929 起，`docs/i18n-baseline-a11y.txt`）；tests **1755 / 0 / 8**；
 dex **20** 个最高 **207**（`NasDeckScreenKt`，以 `tools/lq_ship.py` 输出为准）。
@@ -720,7 +720,8 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 验收：三张既有 golden（设置浅色 / 个性化浅色 / 个性化深色）改前/改后 `PIL bbox None`、`max delta 0`（1233×2673）。
 新增 `settingsDarkGolden`（`r965_settings_dark.png`）+ `LqShapeTokenTest` 4 条。
 ⚠️ 深色 golden 必须同时 `LocalDesignSpec provides ClassicDesign.Dark`，只翻 `LocalIsDarkTheme` 会渲出白卡白字的假深色。
-门禁 **1755 / 0 / 8** + detekt 0 + lint 0/225；基线 315 → **284**；出货 775。**没上设备**。
+门禁 **1755 / 0 / 8** + detekt 0 + lint 0/225；基线 315 → **284**；出货 775。
+已装模拟器（Android 16）浅/暗两档目视 6 屏（设置首屏 / 显示设置 / 个性化 1–3 页），圆角与插画灰没走样；**真机未验**。
 
 ### ✅ P1-22 个性化页预览小卡暗色白底白字 → r964（用户报障，底色按角色取 `cardElevated`）
 
