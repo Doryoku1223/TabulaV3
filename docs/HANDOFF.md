@@ -1,21 +1,21 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r963 交接 · 2026-12-11）
+## 🚨 换手第一屏（r964 交接 · 2026-12-11）
 
 > **只读 §0–§4 就能开工**；逐轮明细在 `## r9xx` 小节（`grep -n "^## r9" docs/HANDOFF.md` 定位）。
 > ⚠️ `#### 历史：r765 交接清单` 与其后的 **§7–§12** 是 **r765 时代快照**（§9 判定不做、§10 红线仍有效），其余**不要当现状读**。
 
 ### 0. 一句话现状
 
-- **基线**：`master` 干净；**r963 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
-  代码 **r963**，版本 **773 / 0.62.85-liangqing**（`app/build.gradle.kts:34`），**未 push**。
-- **出货包**：`两清-r963-个性化描边令牌化-0.62.85.apk`（debug，134,752,231 B，md5 `273928f472d05696692805a6d814b807`），
-  **已装模拟器**（`emulator-5554`，AVD `tdashcam_phone`，Android 16）并目视过，**未装真机**。旧包全在仓库根目录，**不删**（出货留档）。
-- **门禁（r963 全量实跑，2m58s）**：`testDebugUnitTest` **1749 / 0 失败 / 8 skipped** + detekt **0** +
-  lint **0 Error / 227 warning**；dex 20 个、最高 **207** `NasDeckScreenKt`（红线 255）。
-- **这一轮改了什么**：P1-16 设置族批次 2 —— `PersonalizationScreen` 11 处描边色换令牌
-  （`iOS18Hairline` = `LqColor.divider` ×8、`iOS18Outline` = `LqColor.fieldBorder` ×3），基线 326 → **315**。见 `## r963`。
-  浅色档逐像素零差异（新加的本页 golden 用 PIL 证），**暗色档有意变化**且已在模拟器上看过。
+- **基线**：`master` 干净；**r964 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
+  代码 **r964**，版本 **774 / 0.62.86-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **出货包**：`两清-r964-个性化预览卡暗色底-0.62.86.apk`（debug，134,752,231 B，md5 `2c4e6308de947cc604ae9401ce02a457`），
+  **已装模拟器**（`emulator-5554`，AVD `tdashcam_phone`，Android 16，暗色档）并目视过，**未装真机**。旧包全在仓库根目录，**不删**（出货留档）。
+- **门禁（r964 全量实跑，2m16s）**：`testDebugUnitTest` **1750 / 0 失败 / 8 skipped** + detekt **0** +
+  lint **0 Error / 225 warning**；dex 20 个、最高 **207** `NasDeckScreenKt`（红线 255）。
+- **这一轮改了什么**：修掉用户报的暗色缺陷 —— 个性化页首屏预览小卡原先写死 `Color.White` 底、文字走 `iOS18TextPrimary`（暗色=白）
+  ⇒ **白底白字**。底色改按角色取 `iOS18PreviewCard` = `LqColor.cardElevated(dark)`（浅色纯白、深色 `#2C2C2E`），
+  浅色 golden 用 PIL 证**零像素差异**，深色这张新 golden + 模拟器暗色档都确认字看得见。见 `## r964`。
 - **唯一没做完的事**：**r958 / r959 / r960 三轮真机没人眼看过**（只有模拟器，且模拟器只验了本轮这一页）。
   r958 装机时设备锁屏（PIN 未知），r959–r961 真机不在网内。解锁并联网后一并补，清单见 `## r958`–`## r960` 各节 §五。
 - **一句话判断**：代码侧干净（门禁全绿）；风险仍是「三轮结构改动没上过真机」，且 P1-16 剩下的 31 处
@@ -61,7 +61,8 @@
    同样**只过了机器门禁**，复验清单在 `## r960` §五。触发键（权限 / resume / 代数通知）刻意留在 `MainActivity`。
 4. 🟠 **下一块积木：牌堆会话域**（批次 / index / `lockedDirection` / 归类待提交 → `DeckSessionState`）。
    **高风险（手感）**：没真机滑过绝不放 master；**开工前先把方案做成选择题给用户**。
-5. 🟡 **P1-16 视觉字面量分批清理**：剩 **315 处**（r961 清 8、r963 清 11）；批次表在 `docs/TODO.md`。
+5. 🟡 **P1-16 视觉字面量分批清理**：剩 **315 处**（r961 清 8、r963 清 11；r964 只换角色不改计数）；批次表在 `docs/TODO.md`。
+   ⚠️ r964 修的预览小卡底色**不计入基线**（口径只数 `Color(0x…)` / `RoundedCornerShape(N.dp)`，`Color.White` 本来就不在内）。
    ⚠️ 设置族剩下的 31 处**不是「换个名字」**：颜色要新增令牌档位（浅/深两档取值不同才安全），
    圆角 6/8/16dp 在 `LqShapes` 没有同值档。清单与两条路的对比在 `docs/TODO.md` P1-16 —— **等用户拍板再动**。
 6. ⚪ **后续分域（风险递增，别提前动）**：媒体操作（删除，最高风险 —— 现在 `MediaPoolController` 只接管了**记账**，
@@ -98,7 +99,8 @@
 
 | 轮次 | 一句话 | 小节 |
 |---|---|---|
-| **r963** | 个性化页 11 处描边色换令牌：浅色 PIL 证零差异，暗色有意变暗，模拟器目视过 | `## r963` |
+| **r964** | 个性化页预览小卡暗色白底白字 → 底色按角色取 `cardElevated`；浅色零像素，暗色 golden + 模拟器确认 | `## r964` |
+| r963 | 个性化页 11 处描边色换令牌：浅色 PIL 证零差异，暗色有意变暗，模拟器目视过 | `## r963` |
 | r961 | P1-16 设置族 8 处字面量换同值令牌，PIL 证零像素差异；不欠复验 | `## r961` |
 | r960 | 媒体池态抽成 `MediaPoolController`（`MainActivity` 2652→2584）；门禁绿，**没设备、未目视** | `## r960` |
 | r959 | 图集会话态抽成 `AlbumSessionController`；门禁绿，**没设备、未目视** | `## r959` |
@@ -251,6 +253,46 @@
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
+## r964（2026-12-11）—— 个性化页预览小卡暗色白底白字（用户报障；出货 774）
+
+### 一、现象与根因
+
+用户报：个性化首屏（Top Bar Display）两个预览小卡在**暗色下白底白字，字基本看不见**。
+根因在 `TopBarPreviewBox` 内层小卡：底色写死 `.background(Color.White)`，而文字走 `iOS18TextPrimary`
+（`LqColor.primaryText(dark)`，暗色 = 纯白）—— 两层都是白。外层预览框（`iOS18SheetBackground`）本来就随主题，所以只有这一层露出来。
+
+### 二、改法（按角色取底，不是按明暗硬编码）
+
+新增与既有 getter 同写法的 `iOS18PreviewCard`，转发 **`LqColor.cardElevated(dark)`**：
+
+| 场景 | 浅色 | 深色 |
+|---|---|---|
+| 预览小卡底 | `#FFFFFF`（与 `Color.White` 逐位相同） | `#2C2C2E` |
+
+为什么是 `cardElevated` 而不是 `card`：外层已经是 `card`（深色 `#1C1C1E`），里面这层要「抬升一档」才有层次；
+`cardElevated` 的定义正是「贴在页面底色上的小卡 / 浮层」。`card` 在深色会与外套同色，小卡直接消失。
+白字对 `#2C2C2E` 约 12:1，过小字 AA。
+
+### 三、浅色零差异怎么证的
+
+改前先 record 一次 `r963_personalization_light.png` 并拷出，改后再 record，
+`PIL ImageChops.difference(before, after).getbbox()` ⇒ **None**，`max channel delta = (0,0)`（1233×2673）。
+（`Color.White` 本就不在视觉字面量基线口径里，所以 `docs/visual-literal-baseline.txt` 仍是 **315**、本次未动。）
+
+### 四、暗色怎么确认的
+
+1. **新增 `personalizationDarkGolden`**（同一测试类，`CompositionLocalProvider(LocalIsDarkTheme provides true)`，
+   产物 `r964_personalization_dark.png`）：两个小卡是深灰底 + 白字，`3/15` / `2026 Jan` 清晰；
+2. **模拟器目视**（`emulator-5554`，`cmd uimode night yes`，装 r964 出货包，引导页 →「Personalize」）：
+   首屏两个预览框深色底、小卡比外套浅一档、字清楚；「Continue」页点正常。验完 `adb emu kill` 关闭。
+
+### 五、没做的
+
+- 同页第 2/3 页的装饰性白块（`CardStylePreviewBox` / `SwipeStylePreviewBox` 里的 `Color.White` 小矩形）**没动**：
+  它们没有文字，暗色下就是「卡片示意」的白块，本轮只修用户报的白底白字。要一起换是另一件事。
+- 设置族剩余的 31 处仍等拍板（清单见 `docs/TODO.md` P1-16）。
+- 真机未验（`adb devices` 只有模拟器）。
+
 ## r963（2026-12-11）—— 个性化页 11 处描边色令牌化（浅色零像素，暗色有意变暗；出货 773）
 
 ### 一、用户拍板走哪条路
@@ -288,8 +330,8 @@ r962 把设置族剩下的 42 处拆成两条路（改页面 / 改令牌）给�
 - 未选中单选圆环 / 未选中页点：`#D1D1D6` → `#3A3A3C`，**能看见但不抢眼**（亮度对比约 1.6:1，iOS 同位置也是 30% 灰）；
 - 第 3 页（Swipe Style）同样看过：16dp / 6dp 描边都正常，未选中圆环可辨。
 
-⚠️ 这一页**既有**的暗色缺陷（不是本轮引入）：预览框内小卡是 `Color.White` 底而文字是 `iOS18TextPrimary`（暗色=白）
-⇒ 深色下字几乎不可见（浅色 golden 里正常）。属 P1-16 剩下的颜色项，要修得先定角色（白底卡在暗色应该用 `LqColor.card`）。
+⚠️ 这一页当时**既有**的暗色缺陷（不是 r963 引入）：预览框内小卡是 `Color.White` 底而文字是 `iOS18TextPrimary`（暗色=白）
+⇒ 深色下字几乎不可见。**r964 已按角色修掉**（`cardElevated`），见上一节。
 
 ### 五、没做的
 

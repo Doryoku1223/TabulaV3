@@ -10,10 +10,10 @@
 > **多任务并行时先看 `docs/DISPATCH-2026-11-26.md`**（r888 的旧派单：轮次与行号已过期，只剩「冲突矩阵」可参考）：那里面有每条的「文件白名单 + 冲突矩阵」
 > （例：大文件页接线与 snooze 落盘都改 `MainActivity.kt`，必须串行；`TopBar.kt` 归无障碍那条独占）。
 
-**当前基线（r963 复核 · 2026-12-11）**：`git log -1` 为准（**未 push**）；
-最近一次出货 **773 / 0.62.85-liangqing**（`两清-r963-个性化描边令牌化-0.62.85.apk`，134,752,231 B，md5 `273928f472d05696692805a6d814b807`，**已装模拟器 **、未装真机）。
+**当前基线（r964 复核 · 2026-12-11）**：`git log -1` 为准（**未 push**）；
+最近一次出货 **774 / 0.62.86-liangqing**（`两清-r964-个性化预览卡暗色底-0.62.86.apk`，134,752,231 B，md5 `2c4e6308de947cc604ae9401ce02a457`，**已装模拟器 **、未装真机）。
 i18n **`migratable=0`**，实际余量 **325 处 / 40 文件**（r921 归零；不该迁的锁在 `docs/i18n-locked.txt`；**r958 未重测，仍是旧快照**）；
-a11y `contentDescription` 另立一条口径 **2 处**（r929 起，`docs/i18n-baseline-a11y.txt`）；tests **1749 / 0 / 8**；
+a11y `contentDescription` 另立一条口径 **2 处**（r929 起，`docs/i18n-baseline-a11y.txt`）；tests **1750 / 0 / 8**；
 dex **20** 个最高 **207**（`NasDeckScreenKt`，以 `tools/lq_ship.py` 输出为准）。
 release 变体 **已能构建 + 已真机冒烟**（r893 八条 / r922 通知链），**出货口径仍是 debug**，换口径在「待拍板」第 4 条。
 设备口径：**主力机小米 14（`23127PN0CC`）**，S10e 自 2026-12 起离线（旧记录里"两台都装着"已不成立）；
@@ -709,6 +709,17 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 门禁 **1748 / 0 / 8** + detekt 0 + lint 0/227（多出的 2 条不在改动文件上）；出货 771。
 **未目视**（无设备）：复验四条（删一张 / 还原 / 拍完照回前台 / 下拉刷新圈）写在 `docs/HANDOFF.md` `## r960` §五。
 
+### ✅ P1-22 个性化页预览小卡暗色白底白字 → r964（用户报障，底色按角色取 `cardElevated`）
+
+现象：个性化首屏（Top Bar Display）两个预览小卡暗色下**白底白字**，字看不见。
+根因：`TopBarPreviewBox` 内层小卡写死 `.background(Color.White)`，文字走 `iOS18TextPrimary`（暗色 = 纯白）。
+改法：新增 `iOS18PreviewCard` = `LqColor.cardElevated(dark)`（浅色 `#FFFFFF` 逐位相同 / 深色 `#2C2C2E`）。
+为什么不用 `card`：外层已经是 `card`（深色 `#1C1C1E`），里面这层要抬升一档才有层次。
+验收：浅色 golden 改前/改后 `PIL bbox None`、`max channel delta (0,0)`（1233×2673）；
+新增 `personalizationDarkGolden`（`LocalIsDarkTheme provides true`）+ 模拟器暗色档（`cmd uimode night yes`）目视，字清楚。
+门禁 **1750 / 0 / 8** + detekt 0 + lint 0/225；基线仍 **315**（`Color.White` 不在口径内）；出货 774。
+**没做**：同页第 2/3 页的装饰性白块（无文字、暗色下当「卡片示意」）没动；真机未验。
+
 ### ✅ P1-21 P1-16 批次 2：个性化页 11 处描边色令牌化 → r963（浅色像素零变化，暗色有意变暗）
 
 用户拍板「按推荐来」= 只做浅色逐位相同的 11 处：`PersonalizationScreen` 的 `#E5E5EA` ×8 → `LqColor.divider`、
@@ -736,6 +747,9 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 **r961 已做（批次 1 的一半）**：只清「同角色 + **同值**」的 8 处 —— `SettingsRowEnv` 清零
 （靛蓝紫/绿/红 → `LqIconTint`）、`DisplaySettingsScreen` / `ReminderSettingsScreen` 清零、
 `SettingsScreen` 3 → 1。零像素差异已证（PIL `getbbox() == None`，1233×2673）。
+
+**r964**：`PersonalizationScreen` 预览小卡底 `Color.White` → `cardElevated`（暗色白底白字，用户报障）。
+该处本就不是 `Color(0x…)` 字面量，**基线计数不变（315）**；详见上面 P1-22。
 
 **r963 已做（用户拍板「按推荐来」）**：只清能**零像素**清掉的颜色 —— `PersonalizationScreen` 11 处描边
 （`#E5E5EA` ×8 → `divider`、`#D1D1D6` ×3 → `fieldBorder`）。浅色逐位相同（新 golden + PIL `bbox None`），
