@@ -57,7 +57,7 @@ data class ViewerSwipeHints(
             upTint = TabulaColors.EyeGold,
             upIcon = Icons.Outlined.Inventory2,
             downText = context.getString(R.string.vsh_nas_down),
-            downTint = LqViewerTone.Muted,
+            downTint = LqViewerTone.Neutral,
             downIcon = Icons.Outlined.Block
         )
 

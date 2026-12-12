@@ -119,7 +119,9 @@ internal fun OcrTextSheet(
                     } while (event.changes.any { it.pressed })
                 }
             }
-            .background(LqViewerTone.Sheet, RoundedCornerShape(topStart = LqRadius.Group, topEnd = LqRadius.Group))
+            // r969：顶圆角与详情抽屉统一走 `LqRadius.Sheet`（24dp，弹层那一档）。
+            // 这里曾是 `Group`（20dp）—— 分组卡那一档，借来做抽屉顶是串档。
+            .background(LqViewerTone.Sheet, RoundedCornerShape(topStart = LqRadius.Sheet, topEnd = LqRadius.Sheet))
             .navigationBarsPadding()
             .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = sheetBottomPad)
     ) {

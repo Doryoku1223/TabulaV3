@@ -85,8 +85,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 
-/** 信息面板的唯一强调色（r968：从本地常量改成 [LqViewerTone.Accent]，值不变）。 */
-
 /**
  * 收起态的信息胶囊。默认只留这一枚，不挡画面；点一下展开抽屉。
  *
@@ -235,7 +233,9 @@ fun MediaInfoSheet(
                         }
                     }
                 }
-                .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                // r969：顶圆角与查看器 OCR 浮层统一走 `LqRadius.Sheet`（24dp，弹层那一档）。
+                // 曾是这里 26dp、OCR 浮层 20dp（`Group`）—— 同一层皮两套圆角，纯属各写各的。
+                .clip(RoundedCornerShape(topStart = LqRadius.Sheet, topEnd = LqRadius.Sheet))
                 .background(LqViewerTone.Sheet)
                 // task: inset-audit —— 与全仓其余 41 处统一成同一套导航栏 inset 写法
                 // （原先写的是 windowInsetsPadding 包一层 WindowInsets.navigationBars，语义相同、只是多一种拼法）。
@@ -247,7 +247,7 @@ fun MediaInfoSheet(
                     .padding(top = 9.dp, bottom = 4.dp)
                     .width(40.dp)
                     .height(4.dp)
-                    .clip(RoundedCornerShape(LqRadius.Dot))
+                    .clip(RoundedCornerShape(LqRadius.Bar))
                     .background(Color.White.copy(alpha = 0.22f))
                     .align(Alignment.CenterHorizontally)
             )
@@ -278,7 +278,7 @@ fun MediaInfoSheet(
                     Modifier
                         .padding(start = 8.dp)
                         .size(26.dp)
-                        .clip(RoundedCornerShape(50))
+                        .clip(GlassShape.Pill)
                         .background(Color.White.copy(alpha = 0.10f))
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss() },
                     contentAlignment = Alignment.Center
@@ -699,7 +699,7 @@ private fun VideoProgressBar(
                 .fillMaxWidth()
                 .height(4.dp)
                 .align(Alignment.CenterStart)
-                .clip(RoundedCornerShape(LqRadius.Dot))
+                .clip(RoundedCornerShape(LqRadius.Bar))
                 .background(Color.White.copy(alpha = 0.16f))
         )
         Box(
@@ -707,7 +707,7 @@ private fun VideoProgressBar(
                 .fillMaxWidth(buffered)
                 .height(4.dp)
                 .align(Alignment.CenterStart)
-                .clip(RoundedCornerShape(LqRadius.Dot))
+                .clip(RoundedCornerShape(LqRadius.Bar))
                 .background(Color.White.copy(alpha = 0.24f))
         )
         Box(
@@ -715,7 +715,7 @@ private fun VideoProgressBar(
                 .fillMaxWidth(shown)
                 .height(4.dp)
                 .align(Alignment.CenterStart)
-                .clip(RoundedCornerShape(LqRadius.Dot))
+                .clip(RoundedCornerShape(LqRadius.Bar))
                 .background(LqViewerTone.Accent)
         )
         if (widthPx > 0f) {
@@ -724,7 +724,7 @@ private fun VideoProgressBar(
                     .offset { IntOffset((shown * widthPx).toInt(), 0) }
                     .size(13.dp)
                     .align(Alignment.CenterStart)
-                    .clip(RoundedCornerShape(50))
+                    .clip(GlassShape.Pill)
                     .background(Color.White)
             )
         }

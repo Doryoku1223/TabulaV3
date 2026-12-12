@@ -52,11 +52,13 @@ object LqRadius {
     /** 小胶囊 / 描边小按钮：整理范围页的「重置」「扫描」（r967）。 */
     val MicroChip: Dp get() = ClassicDesign.Light.shapes.microChip
 
-    /** 细条：拖拽手柄、进度条轨道（r967）。 */
+    /**
+     * 细条：拖拽手柄、进度条轨道（r967）。
+     *
+     * r968 曾加过一档 `dot = 3dp` 给查看器抽屉把手 / 视频进度条，但那两处条高都是 4dp ——
+     * 圆角会被钳到半高 2dp，画出来与这一档逐像素相同，所以撤掉，别再加第二档。
+     */
     val Bar: Dp get() = ClassicDesign.Light.shapes.bar
-
-    /** 更细的一档：查看器抽屉把手、视频进度条、信息行的小色块（r968）。 */
-    val Dot: Dp get() = ClassicDesign.Light.shapes.dot
 
     fun shape(radius: Dp) = androidx.compose.foundation.shape.RoundedCornerShape(radius)
 }
