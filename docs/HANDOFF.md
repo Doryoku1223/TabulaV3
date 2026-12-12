@@ -1,32 +1,31 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r968 交接 · 2026-12-12）
+## 🚨 换手第一屏（r970 交接 · 2026-12-12）
 
 > **只读 §0–§4 就能开工**；逐轮明细在 `## r9xx` 小节（`grep -n "^## r9" docs/HANDOFF.md` 定位）。
 > ⚠️ `#### 历史：r765 交接清单` 与其后的 **§7–§12** 是 **r765 时代快照**（§9 判定不做、§10 红线仍有效），其余**不要当现状读**。
 
 ### 0. 一句话现状
 
-- **基线**：`master` 干净；**r968 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
-  代码 **r968**，版本 **778 / 0.62.90-liangqing**（`app/build.gradle.kts:34`），**未 push**。
-- **出货包**：`两清-r968-查看器族23处视觉字面量收口-0.62.90.apk`（debug，134,735,847 B，md5 `25b39338445aa120981f9624673636da`），
-  **未装设备**（golden 已证零像素，没重跑目视）。旧包全在仓库根目录，**不删**。
-- **门禁（r968 全量实跑，6m55s）**：`testDebugUnitTest` **1766 / 0 失败 / 8 skipped**（+4 = 新查看器预览）
-  + detekt **0** + lint **0 Error / 225 warning / 2 Information**；dex 20 个、最高 **207** `NasDeckScreenKt`（红线 255）。
-- **这一轮改了什么**：P1-16 **查看器族 23 处**视觉字面量全清（`MediaInfoSheet` 14、`ViewerViewChrome` 6、
-  `ViewerSwipeHints` 2、`RemoteViewerPage` 1，四个文件全部归零）。新建 **`ui/theme/LqViewerTone.kt`**
-  装 10 个固定深色值（查看器永远是深色，不能塞进按明暗取值的 `LqPalette`）；`Sheet` / `Accent` 直接取深色档
-  调色板的卡片面 / 主动作面，不另抄十六进制。
-  基线 **234 → 211 处 / 48 → 44 文件**。像素证据：现有 EXIF golden + 4 张新查看器预览，15 张 `bbox None`。见 `## r968`。
-- **上一轮（r967）**：图集族 50 处全清，12 文件归零，基线 284→234，7 张新 golden 零像素。见 `## r967`。
-- **唯一没做完的事**：**r958 / r959 / r960 / r965–r968 都没上真机人眼看过**（只有模拟器与 Robolectric golden）。
+- **基线**：`master` 干净；**r970 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
+  代码 **r970**，版本 **779 / 0.62.91-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **出货包**：`两清-r970-NAS族40处视觉字面量收口-0.62.91.apk`（debug，134,735,847 B，md5 `fe83d63e7ecfb927796179c22de9b657`），
+  **未装设备**（21 张 golden 已证零像素，没重跑目视）。旧包全在仓库根目录，**不删**。
+- **门禁（r970 全量实跑，2m52s）**：`testDebugUnitTest` **1773 / 0 失败 / 8 skipped**（+7 = 2 张新 NAS 浏览预览 + 5 条新令牌断言）
+  + detekt **0** + lint **0 Error / 225 warning**；dex 20 个、最高 **207** `NasDeckScreenKt`（红线 255）。
+- **这一轮改了什么**：P1-16 **NAS 族 40 处**视觉字面量清零（9 个文件），基线 **211 → 172 处 / 44 → 36 文件**。
+  新建 **`ui/theme/LqSurfaceTone.kt`** 装四个此前没有的「面 / 细线」角色（照片占位底、灰蓝描边、强分隔线、输入框描边），
+  `LqShapes` 新增 **`thumbnail` = 4dp**；其余 29 处换已有同值令牌。像素证据：21 张 golden 改前改后 PIL **`bbox None`**。见 `## r970`。
+- **上一轮（r968 + r969 复查）**：查看器族 23 处全清并新建 `LqViewerTone`，复查撤 `dot`、顶圆角统一 24dp（有意改像素）；基线 234→211。见 `## r968`。
+- **唯一没做完的事**：**r958 / r959 / r960 / r965–r970 都没上真机人眼看过**（只有模拟器与 Robolectric golden）。
   r958 装机时设备锁屏（PIN 未知），r959–r961 真机不在网内。解锁并联网后一并补，清单见 `## r958`–`## r960` 各节 §五。
-- **一句话判断**：代码侧干净（门禁全绿）；P1-16 的**设置族 + 图集族 + 查看器族已结项**（下一批是 NAS 族）；
-  风险仍是「几轮结构改动没上过真机」，且查看器是**触摸密集**的一域，真机复验比前两批更要紧。
+- **一句话判断**：代码侧干净（门禁全绿）；P1-16 的**设置族 + 图集族 + 查看器族 + NAS 族已结项**；
+  剩余 172 处分散在其他组件（`TutorialScreen` 23、`MonthDrilldownPicker` 10、玻璃组件等），**下一批动前先出选择题**。
+  风险仍是「几轮结构改动没上过真机」。
 
 ### 1. 接手第一件事（照做，别跳；约 15 分钟）
 
-1. **核基线**：`git log -1` → `git status`（应干净）→ `sed -n '33,36p' app/build.gradle.kts`（应 778 / 0.62.90）。
+1. **核基线**：`git log -1` → `git status`（应干净）→ `sed -n '33,36p' app/build.gradle.kts`（应 779 / 0.62.91）。
 2. **读三份判据**（只读这三份就够开工）：
    `.workbuddy/skills/liangqing-dev/SKILL.md`（硬规则）、
    `docs/ARCHITECTURE-BLOCKS.md`（代码分层 + **§6.5 一致性台账**）、
@@ -99,7 +98,8 @@
 
 | 轮次 | 一句话 | 小节 |
 |---|---|---|
-| **r968** | P1-16 查看器族 23 处全清（4 文件归零，新建 `LqViewerTone`），基线 234→211；15 张预览 golden 零像素 | `## r968` |
+| **r970** | P1-16 NAS 族 40 处全清（9 文件），新建 `LqSurfaceTone` + `LqShapes.thumbnail`，基线 211→172；21 张 golden 零像素 | `## r970` |
+| r968 + r969 | P1-16 查看器族 23 处全清（新建 `LqViewerTone`），复查撤 `dot`、抽屉顶圆角统一 24dp；基线 234→211 | `## r968` |
 | r967 | P1-16 图集族 50 处字面量全清（12 文件归零，新增 6 个同值令牌），基线 284→234；7 张新图集 golden 改前改后 PIL 零像素 | `## r967` |
 | r966 | `LqShapes` 9 个零调用 `xxxShape()` 删除 + 注释校准，基线不变，零像素 | `## r966` |
 | r965 | P1-16 设置族 31 处字面量清零（删死代码 + 4 个圆角档 + 7 个常量），基线 315→284；三张 golden 零像素，模拟器浅/暗 6 屏目视过 | `## r965` |
@@ -256,6 +256,54 @@
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r970（2026-12-12）—— P1-16 NAS 族 40 处字面量清零（基线 211→172；出货 779）
+
+### 一、用户拍板的四件事（选择题）
+
+1. 已有同值令牌的 **29 处**：9 个文件一次换完；
+2. 没有同值令牌的 **10 处**：**新增 4 个角色**一次收干净（逐位同值，不改观感）；
+3. 圆角里 4dp 两处：**新增一档**；3dp 一处（宫格「录屏」方签）**保留字面量 + 注释**；
+4. 像素证据：**旧 golden A/B + 新增 NAS 构件预览**（三个 NAS 屏都要 ViewModel，整屏 JVM 预览渲染不了）。
+
+### 二、改了什么（9 个文件、40 处 → 1 处有意保留）
+
+| 文件 | 改前 | 改后 | 换成 |
+|---|---|---|---|
+| `NasSyncScreen.kt` | 13 | 0 | `#1C1C1E`/`#FFFFFF` 三支 `when` → `LqColor.card()`（液态玻璃走 `GlassSurface`）、`#D0D0D0` → `LiquidGlass.TextSecondaryDark`、`#FF9500`×3 → `Amber`、`#FF3B30`×2 → `RedAlt`、`#34C759`×2 → `GreenAlt`、`#2C2C2E`/`#EFEFF1` → `hairlineStrong()`、`#66FFFFFF`/`#C7C7CD` → `inputBorder()`、14dp → `InnerBox` |
+| `NasDuplicateGroupsScreen.kt` | 10 | 0 | `#FF9500`×5 → `Amber`、`#FF453A`×2 → `Red`、`#7C8698`@55% → `Stroke`、16dp → `Card`、8dp → `Inset`、6dp → `Badge` |
+| `NasDeckCard.kt` | 5 | 0 | `#1A1A1A`×2（含注释里那处） → `PhotoBackdrop`、`#FFD54F`×2 → `TabulaColors.EyeGold`、8dp → `Inset` |
+| `NasHistoryScreen.kt` | 4 | 0 | 同上三支 `when` → `LqColor.card()`、`#D0D0D0` → `TextSecondaryDark`、`#FF9500` → `Amber`、8dp → `Inset` |
+| `MediaBrowser.kt` | 3 | 1 | 4dp → `LqRadius.Thumbnail`、8dp → `Inset`；**3dp 保留**（见下） |
+| `FolderPicker.kt` | 2 | 0 | 16dp → `Card`、8dp → `Inset` |
+| `CollectionPages.kt` | 1 | 0 | `#FF9500` → `Amber` |
+| `NasActionStyle.kt` | 1 | 0 | `#7C8698`@75% → `LqSurfaceTone.Stroke` |
+| `QuarantineScreen.kt` | 1 | 0 | 4dp → `LqRadius.Thumbnail` |
+
+**新令牌**：`ui/theme/LqSurfaceTone.kt` —— `PhotoBackdrop`(#1A1A1A)、`Stroke`(#7C8698)、
+`hairlineStrong(dark)`（浅 #EFEFF1 / 深 #2C2C2E）、`inputBorder(dark)`（浅 #C7C7CD / 深 40% 白）；
+`LqShapes.thumbnail = 4.dp` + `LqRadius.Thumbnail`。全部逐位同值。
+
+为什么 `inputBorder` 不并进已有的 `LqColor.fieldBorder`：那是**搜索框**那档（#D1D1D6 / #3A3A3C），
+这是设置页 `OutlinedTextField` 的描边，两者在真机上对比度各自调过，合并会换观感。`LqSurfaceToneTest` 钉住了「不同档」。
+
+**唯一保留字面量的地方**：`MediaBrowser` 宫格「录屏」方签的 `RoundedCornerShape(3.dp)`。
+方签高约 20dp，并到 4dp 会改像素（相邻档只差 1dp，不值这个代价），用户拍板保留并在现场写了注释。
+
+**顺带发现**：`GlassContrastGuardrailTest` 有一条钉子直接钉了 `NasActionStyle` 那行字面量，
+令牌化后它红了 —— 钉子改成守「显式 borderColor + `LqSurfaceTone.Stroke`」，具体值由新单测钉住。
+
+### 三、验证
+
+- **门禁**（`testDebugUnitTest :app:detekt :app:lintDebug :app:assembleDebug --rerun-tasks`，2m52s）：
+  **1773 / 0 失败 / 8 skipped**（+7：2 张 NAS 浏览预览 + 5 条 `LqSurfaceToneTest` 断言）；detekt **0**；
+  lint **0 Error / 225 warning**（与 r968 同数）；dex 20 个、最高 **207** `NasDeckScreenKt`。
+- **零像素证据**：`git stash` 回 r969 分别录制，PIL `ImageChops.difference(...).getbbox()` ⇒ **21/21 `None`**，
+  其中包含两张新预览 `preview_NasBrowserGridLight_light.png`（非选择模式：3dp 方签 + 实况徽标 + 选中圈缺席）
+  与 `preview_NasBrowserListDark_dark.png`（选择模式：22dp 选中圈 + 列表行）。
+  golden 不在版本库（`build/outputs/roborazzi`、`build/intermediates/roborazzi`）。
+- **没验的**：三个 NAS 屏（`NasSyncScreen` / `NasHistoryScreen` / `NasDuplicateGroupsScreen`）要 ViewModel，
+  JVM 预览渲染不了整屏，**没有整屏截图对照**；也没上真机。
 
 ## r968（2026-12-12）—— P1-16 查看器族 23 处字面量全清（基线 234→211；出货 778）
 

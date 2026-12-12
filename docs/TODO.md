@@ -763,11 +763,18 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 门禁 **1748 / 0 / 8** + detekt 0 + lint 0/227；出货 772。
 **剩下的 42 处需要人拍板**（同角色不同值，换令牌就改暗色观感）—— 清单就在下面 P1-16 里。
 
-### 🟡 P1-16 UI 视觉字面量分批清理（r953 建好机制，设置族 + 图集族 + 查看器族已结项）
+### 🟡 P1-16 UI 视觉字面量分批清理（r953 建好机制，设置族 + 图集族 + 查看器族 + NAS 族已结项）
 
 **现状**：`LqDesignSpec` 契约层已通（换界面不再改页面），护栏 `VisualLiteralBaselineTest`
-锁住增长（只许降不许升，负向验证过）。存量 **461 → 211 处 / 44 文件**
-（r961 清 8、r963 清 11、r965 清 31、r967 清 50、r968 清 23）。下一批：**NAS 族**（动前先出选择题）。
+锁住增长（只许降不许升，负向验证过）。存量 **461 → 172 处 / 36 文件**
+（r961 清 8、r963 清 11、r965 清 31、r967 清 50、r968 清 23、r970 清 39）。
+剩余集中处：`TutorialScreen` 23、`MonthDrilldownPicker` 10、`LiquidGlass` 8、`GlassBottomSheet` 6、
+`MainActivity` 3、`GlassControls` 3、`LqButton` 3……—— **下一批动前先出选择题**。
+
+**r970（用户拍板「29 处已有令牌全清 + 4 个新角色 + 4dp 新档 + 3dp 保留」）**：NAS 族 9 个文件 **40 处 → 3dp 1 处保留**。
+新建 `ui/theme/LqSurfaceTone.kt`（`PhotoBackdrop` / `Stroke` / `hairlineStrong()` / `inputBorder()`）+ `LqShapes.thumbnail = 4dp`；
+新增 `LqSurfaceToneTest` 5 条断言；`GlassContrastGuardrailTest` 的 `NasActionStyle` 钉子同步改成令牌写法。
+21 张 golden 改前改后 PIL `bbox None`（含 2 张新 NAS 浏览预览）。基线 211 → **172**。详见 `docs/HANDOFF.md` `## r970`。
 
 **r968（用户拍板「A+B+C 全清 + 固定深色另立一板色」）**：查看器族 4 个文件 **23 处 → 0**
 （`MediaInfoSheet` 14、`ViewerViewChrome` 6、`ViewerSwipeHints` 2、`RemoteViewerPage` 1）。
