@@ -775,6 +775,10 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 新建 `ui/theme/LqSurfaceTone.kt`（`PhotoBackdrop` / `Stroke` / `hairlineStrong()` / `inputBorder()`）+ `LqShapes.thumbnail = 4dp`；
 新增 `LqSurfaceToneTest` 5 条断言；`GlassContrastGuardrailTest` 的 `NasActionStyle` 钉子同步改成令牌写法。
 21 张 golden 改前改后 PIL `bbox None`（含 2 张新 NAS 浏览预览）。基线 211 → **172**。详见 `docs/HANDOFF.md` `## r970`。
+**r971 复查（零像素）**：`NasSyncScreen` / `NasHistoryScreen` 的 `textColor` 三支 `when` 收成 `LqColor.primaryText(isDarkTheme)`；
+`LqSurfaceTone` 四个角色**不并回 `LqPalette`**（固定色两条进不了调色板；半明暗两条只是 `hairline` / `border` 的旁支，
+**等第二个页面族也要这一对时再并**，判据写进 KDoc）；`LqShapes.thumbnail` = 4dp 这档必要（并 6/8dp 都改像素，
+下一个候选是 `StatisticsScreen.kt:1534`）。门禁 1773 / 0 / 8，出货 780。详见 `docs/HANDOFF.md` `## r971`。
 
 **r968（用户拍板「A+B+C 全清 + 固定深色另立一板色」）**：查看器族 4 个文件 **23 处 → 0**
 （`MediaInfoSheet` 14、`ViewerViewChrome` 6、`ViewerSwipeHints` 2、`RemoteViewerPage` 1）。

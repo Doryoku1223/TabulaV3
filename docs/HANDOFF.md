@@ -1,21 +1,21 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r970 交接 · 2026-12-12）
+## 🚨 换手第一屏（r971 交接 · 2026-12-12）
 
 > **只读 §0–§4 就能开工**；逐轮明细在 `## r9xx` 小节（`grep -n "^## r9" docs/HANDOFF.md` 定位）。
 > ⚠️ `#### 历史：r765 交接清单` 与其后的 **§7–§12** 是 **r765 时代快照**（§9 判定不做、§10 红线仍有效），其余**不要当现状读**。
 
 ### 0. 一句话现状
 
-- **基线**：`master` 干净；**r970 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
-  代码 **r970**，版本 **779 / 0.62.91-liangqing**（`app/build.gradle.kts:34`），**未 push**。
-- **出货包**：`两清-r970-NAS族40处视觉字面量收口-0.62.91.apk`（debug，134,735,847 B，md5 `fe83d63e7ecfb927796179c22de9b657`），
-  **未装设备**（21 张 golden 已证零像素，没重跑目视）。旧包全在仓库根目录，**不删**。
-- **门禁（r970 全量实跑，2m52s）**：`testDebugUnitTest` **1773 / 0 失败 / 8 skipped**（+7 = 2 张新 NAS 浏览预览 + 5 条新令牌断言）
+- **基线**：`master` 干净；**r971 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
+  代码 **r971**，版本 **780 / 0.62.92-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **出货包**：`两清-r971-复查r970并简化textColor-0.62.92.apk`（debug，134,735,847 B，md5 `a8c5f65ff76978dd44ee4bf30cfee30d`），
+  **未装设备**（本轮只改取值写法，逐位同值，没重跑 golden 目视）。旧包全在仓库根目录，**不删**。
+- **门禁（r971 全量实跑，3m01s）**：`testDebugUnitTest` **1773 / 0 失败 / 8 skipped**
   + detekt **0** + lint **0 Error / 225 warning**；dex 20 个、最高 **207** `NasDeckScreenKt`（红线 255）。
-- **这一轮改了什么**：P1-16 **NAS 族 40 处**视觉字面量清零（9 个文件），基线 **211 → 172 处 / 44 → 36 文件**。
-  新建 **`ui/theme/LqSurfaceTone.kt`** 装四个此前没有的「面 / 细线」角色（照片占位底、灰蓝描边、强分隔线、输入框描边），
-  `LqShapes` 新增 **`thumbnail` = 4dp**；其余 29 处换已有同值令牌。像素证据：21 张 golden 改前改后 PIL **`bbox None`**。见 `## r970`。
+- **这一轮改了什么**：r970 的**新眼睛复查**（零像素）—— `NasSyncScreen` / `NasHistoryScreen` 里三支 `when` 的
+  `textColor` 收成 `LqColor.primaryText(isDarkTheme)`；`LqSurfaceTone` 的 KDoc 改成写清「两类色调」
+  （固定色两条 / 一对明暗值两条）与「什么条件才并进 `LqPalette`」。结论是四个角色都不并、`thumbnail` 这档必要。见 `## r971`。
 - **上一轮（r968 + r969 复查）**：查看器族 23 处全清并新建 `LqViewerTone`，复查撤 `dot`、顶圆角统一 24dp（有意改像素）；基线 234→211。见 `## r968`。
 - **唯一没做完的事**：**r958 / r959 / r960 / r965–r970 都没上真机人眼看过**（只有模拟器与 Robolectric golden）。
   r958 装机时设备锁屏（PIN 未知），r959–r961 真机不在网内。解锁并联网后一并补，清单见 `## r958`–`## r960` 各节 §五。
@@ -34,7 +34,7 @@
    ```
    cmd //c ".\gradlew.bat :app:testDebugUnitTest :app:detekt :app:lintDebug :app:assembleDebug --console=plain --rerun-tasks" > .shots/gate-rNNN.log 2>&1
    ```
-   期望 **1766 / 0 / 8** + detekt 0 + lint 0 Error / 225 warning。
+   期望 **1773 / 0 / 8** + detekt 0 + lint 0 Error / 225 warning。
 4. **找设备**（设备默认是**小米 14**，不是 S10e）：
    ```
    adb start-server; adb mdns services          # 现取 ip:port，认 adb-e152f205-LjxeRr
@@ -98,7 +98,8 @@
 
 | 轮次 | 一句话 | 小节 |
 |---|---|---|
-| **r970** | P1-16 NAS 族 40 处全清（9 文件），新建 `LqSurfaceTone` + `LqShapes.thumbnail`，基线 211→172；21 张 golden 零像素 | `## r970` |
+| **r971** | r970 复查：两个 NAS 屏的 `textColor` 三支 `when` 收成 `LqColor.primaryText(isDarkTheme)`；四个 `LqSurfaceTone` 角色结论不并，`thumbnail` 这档必要；门禁 1773 / 0 | `## r971` |
+| r970 | P1-16 NAS 族 40 处全清（9 文件），新建 `LqSurfaceTone` + `LqShapes.thumbnail`，基线 211→172；21 张 golden 零像素 | `## r970` |
 | r968 + r969 | P1-16 查看器族 23 处全清（新建 `LqViewerTone`），复查撤 `dot`、抽屉顶圆角统一 24dp；基线 234→211 | `## r968` |
 | r967 | P1-16 图集族 50 处字面量全清（12 文件归零，新增 6 个同值令牌），基线 284→234；7 张新图集 golden 改前改后 PIL 零像素 | `## r967` |
 | r966 | `LqShapes` 9 个零调用 `xxxShape()` 删除 + 注释校准，基线不变，零像素 | `## r966` |
@@ -256,6 +257,40 @@
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r971（2026-12-12）—— r970 新眼睛复查：两个 `textColor` 三支 `when` 收成一次取值（出货 780）
+
+### 一、三个复查问题的结论
+
+1. **`LqSurfaceTone` 四个角色该不该并回 `LqPalette`**：不并。两类分别有理由 ——
+   `PhotoBackdrop` / `Stroke` 与明暗无关（进调色板就得在浅色实例里写深色值，同 `LqViewerTone` 的理由）；
+   `hairlineStrong` / `inputBorder` 形态上是调色板角色，但只是 `hairline` / `border` 的**另一档旁支**、
+   目前只有 NAS 设置族一个消费者。并进去等于给以后每套 spec 加两个「同族第二档」要填，换不来页面好处；
+   **判据写进了 KDoc：等第二个页面族也要这一对时再并**。四个值之间也没有可互相合并的同值（`hairlineStrong`
+   的深色档已直接取 `ClassicDesign.Dark.palette.surfaceRaised`，不另抄十六进制）。
+2. **`LqShapes.thumbnail` = 4dp 这档要不要**：必要。6dp（`badge`）/ 8dp（`inset`）并档都会改像素，
+   而 4dp 已有 2 个消费者（`MediaBrowser` 宫格封面、`QuarantineScreen`「已暂存」角标），
+   下一个正好是 `StatisticsScreen.kt:1534` 那处 4dp 圆角（还没轮到的批次）。
+3. **`when` 收 `if` 的写法**：r970 那两处（`cardColor`）已经最简，不再动。
+   但同屏的 `textColor` 还留着三支 `when`，其中两支是 `Color.White` / `Color.Black` ——
+   正是 `LqColor.primaryText(dark)` 那一对（`LqColorTokenTest` 钉着纯黑 / 纯白），所以三支可收成一次取值。
+
+### 二、改了什么（2 个文件取色 + 1 个文件注释）
+
+- `NasSyncScreen.kt` / `NasHistoryScreen.kt`：`val textColor = when { isLiquidGlass -> primaryText(...); isDarkTheme -> White; else -> Black }`
+  → `val textColor = LqColor.primaryText(isDarkTheme)`（5 行 → 1 行，逐位同值；四条分支组合逐一对照过：
+  玻璃+深 → 白、玻璃+浅 → 黑、深 → 白、浅 → 黑，与 `primaryText` 完全一致）。
+- `LqSurfaceTone.kt`：KDoc 从「这四个都不是调色板角色」改成写清两类 + 合并判据（见上），代码零改动。
+- 顺带核对、**没改**：`lqCardColor(isDark)` 只是 `LqColor.card` 的转发（r495 拍板内容层卡片玻璃态也用实色），
+  而这两个 NAS 屏在液态玻璃下仍取 `GlassSurface` —— 与 r495 口径不一致，但那是**观感决定**（改了就换像素），
+  留待用户在 NAS 族视觉复查时定，不在本轮动。
+
+### 三、验证
+
+- **门禁**（`testDebugUnitTest :app:detekt :app:lintDebug :app:assembleDebug --rerun-tasks`，3m01s）：
+  **1773 / 0 失败 / 8 skipped**（与 r970 同数，没加也没减测试）+ detekt **0** + lint **0 Error / 225 warning**。
+- **像素**：本轮只换取色写法，取值逐个对照相等，**没有重跑 golden A/B**（`LqColorTokenTest` 已钉死纯黑白）。
+- **没验的**：`NasSyncScreen` / `NasHistoryScreen` 仍无整屏 golden（要 ViewModel），也没上真机。
 
 ## r970（2026-12-12）—— P1-16 NAS 族 40 处字面量清零（基线 211→172；出货 779）
 
