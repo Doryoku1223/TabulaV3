@@ -1,6 +1,6 @@
 # r953：视觉字面量基线（只许降不许升，护栏是 VisualLiteralBaselineTest）
 # 格式：相对路径<TAB>个数；改小之后跑本脚本 --write 收紧，不要手改。
-# 合计 284 处 / 60 个文件
+# 合计 234 处 / 48 个文件
 app/src/main/java/com/liangqing/photos/ui/CollectionPages.kt	1
 app/src/main/java/com/liangqing/photos/ui/FolderPicker.kt	2
 app/src/main/java/com/liangqing/photos/ui/MediaBrowser.kt	3
@@ -11,13 +11,7 @@ app/src/main/java/com/liangqing/photos/ui/NasHistoryScreen.kt	4
 app/src/main/java/com/liangqing/photos/ui/NasSyncScreen.kt	13
 app/src/main/java/com/liangqing/photos/ui/QuarantineScreen.kt	1
 app/src/main/java/com/tabula/v3/MainActivity.kt	3
-app/src/main/java/com/tabula/v3/ui/components/AlbumCleanupScopePage.kt	12
-app/src/main/java/com/tabula/v3/ui/components/AlbumDialogs.kt	8
-app/src/main/java/com/tabula/v3/ui/components/AlbumSelectionSheet.kt	1
-app/src/main/java/com/tabula/v3/ui/components/AppAlbumCard.kt	3
 app/src/main/java/com/tabula/v3/ui/components/BatchCompletionScreen.kt	1
-app/src/main/java/com/tabula/v3/ui/components/CategorizedAlbumsView.kt	6
-app/src/main/java/com/tabula/v3/ui/components/CleanupScopeSection.kt	4
 app/src/main/java/com/tabula/v3/ui/components/FilterDockSheet.kt	1
 app/src/main/java/com/tabula/v3/ui/components/FixedTagBar.kt	1
 app/src/main/java/com/tabula/v3/ui/components/GlassBottomSheet.kt	6
@@ -44,15 +38,9 @@ app/src/main/java/com/tabula/v3/ui/components/ViewerViewChrome.kt	6
 app/src/main/java/com/tabula/v3/ui/components/liquidglass/BackdropGlassSurface.kt	1
 app/src/main/java/com/tabula/v3/ui/components/quickaction/QuickActionButton.kt	2
 app/src/main/java/com/tabula/v3/ui/screens/AboutScreen.kt	8
-app/src/main/java/com/tabula/v3/ui/screens/AlbumContentLeaves.kt	2
-app/src/main/java/com/tabula/v3/ui/screens/AlbumPickerDialog.kt	2
-app/src/main/java/com/tabula/v3/ui/screens/AlbumTagManagementScreen.kt	7
-app/src/main/java/com/tabula/v3/ui/screens/AlbumTopBarArea.kt	2
-app/src/main/java/com/tabula/v3/ui/screens/AlbumViewScreen.kt	2
 app/src/main/java/com/tabula/v3/ui/screens/DisclaimerScreen.kt	1
 app/src/main/java/com/tabula/v3/ui/screens/DuplicateListScreen.kt	14
 app/src/main/java/com/tabula/v3/ui/screens/OnboardingScreen.kt	4
-app/src/main/java/com/tabula/v3/ui/screens/OtherAlbumsScreen.kt	1
 app/src/main/java/com/tabula/v3/ui/screens/PhotoGridItem.kt	3
 app/src/main/java/com/tabula/v3/ui/screens/PhotoSearchScreen.kt	3
 app/src/main/java/com/tabula/v3/ui/screens/RecycleBinScreen.kt	4

@@ -55,6 +55,7 @@ import com.tabula.v3.ui.components.MonthTimelinePolicy
 import com.tabula.v3.ui.components.LqSearchRow
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqFont
+import com.tabula.v3.ui.theme.LqIconTint
 import com.tabula.v3.ui.util.AlbumCountLabel
 import com.tabula.v3.ui.util.HapticFeedback
 import kotlinx.collections.immutable.ImmutableList
@@ -429,7 +430,7 @@ internal fun AlbumViewDropdownMenu(
                     Icon(
                         if (isExcludedFromRecommend) Icons.Outlined.CheckCircle else Icons.Outlined.Block,
                         contentDescription = null,
-                        tint = if (isExcludedFromRecommend) Color(0xFF34C759) else secondaryTextColor,
+                        tint = if (isExcludedFromRecommend) LqIconTint.GreenAlt else secondaryTextColor,
                         modifier = Modifier.size(20.dp)
                     )
                 },
@@ -491,7 +492,7 @@ internal fun AlbumViewDropdownMenu(
                     Icon(
                         Icons.Outlined.Visibility,
                         contentDescription = null,
-                        tint = Color(0xFF34C759),
+                        tint = LqIconTint.GreenAlt,
                         modifier = Modifier.size(20.dp)
                     )
                 },

@@ -266,8 +266,8 @@ internal fun CleanupScopeSection(
                 }
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(9.dp))
-                        .border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(9.dp))
+                        .clip(RoundedCornerShape(LqRadius.MicroChip))
+                        .border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(LqRadius.MicroChip))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -343,8 +343,8 @@ internal fun CleanupScopeSection(
                 // 扫描按钮与筛选 chip 同一外观（圆角描边），不再是一行裸文字
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(9.dp))
-                        .border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(9.dp))
+                        .clip(RoundedCornerShape(LqRadius.MicroChip))
+                        .border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(LqRadius.MicroChip))
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                             HapticFeedback.lightTap(context)
                             onScan()

@@ -113,6 +113,7 @@ import java.text.SimpleDateFormat
 import com.tabula.v3.ui.components.lqScreenBackground
 import com.tabula.v3.ui.components.rememberReduceMotion
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqIconTint
 import com.tabula.v3.ui.theme.LqRadius
 
 /**
@@ -811,7 +812,7 @@ private fun AlbumCleanupItem(
         Box(
             modifier = Modifier
                 .size(56.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(LqRadius.Inset))
                 // r825：封面占位块也要在浅色页面底上可见（缺封面时它就是唯一底色）。
                 .background(LqColor.fillStrong(isDarkTheme))
         ) {
@@ -827,7 +828,7 @@ private fun AlbumCleanupItem(
                 )
             } ?: run {
                 // 无封面时显示颜色块
-                val albumColor = album.color?.let { Color(it) } ?: Color(0xFF7986CB)
+                val albumColor = album.color?.let { Color(it) } ?: LqIconTint.AlbumFallback
                 Box(
                     modifier = Modifier
                         .matchParentSize()
@@ -881,7 +882,7 @@ private fun AlbumCleanupItem(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = statusText,
-                    color = if (info?.isCompleted == true) Color(0xFF34C759) else secondaryTextColor,
+                    color = if (info?.isCompleted == true) LqIconTint.GreenAlt else secondaryTextColor,
                     fontSize = LqFont.Caption
                 )
             }
@@ -898,7 +899,7 @@ private fun AlbumCleanupItem(
                 Icon(
                     imageVector = Icons.Filled.CheckCircle,
                     contentDescription = stringResource(R.string.scope_status_completed),
-                    tint = Color(0xFF34C759),
+                    tint = LqIconTint.GreenAlt,
                     modifier = Modifier.size(22.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -908,7 +909,7 @@ private fun AlbumCleanupItem(
                     fontSize = LqFont.Caption,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(9.dp))
+                        .clip(RoundedCornerShape(LqRadius.MicroChip))
                         .background(accentColor.copy(alpha = 0.12f))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -926,7 +927,7 @@ private fun AlbumCleanupItem(
                 Icon(
                     imageVector = Icons.Filled.CheckCircle,
                     contentDescription = stringResource(R.string.scope_status_completed),
-                    tint = Color(0xFF34C759),
+                    tint = LqIconTint.GreenAlt,
                     modifier = Modifier.size(28.dp)
                 )
             } else {
@@ -1060,7 +1061,7 @@ private fun CleanupModeToggle(
     val containerColor = LqColor.fillStrong(isDarkTheme)
     
     // 滑块背景色
-    val selectedBgColor = if (isDarkTheme) Color(0xFF48484A) else Color.White
+    val selectedBgColor = LqColor.selectionThumb(isDarkTheme)
     
     // 文字颜色
     val selectedTextColor = LqColor.primaryText(isDarkTheme)
@@ -1108,7 +1109,7 @@ private fun CleanupModeToggle(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(LqRadius.Inset))
                         .background(
                             if (showAsSelected) selectedBgColor else Color.Transparent
                         )
@@ -1325,8 +1326,7 @@ private fun NasKindListItem(
                 }
     val bg = when {
         selected -> accentColor.copy(alpha = 0.10f)
-        isDarkTheme -> Color(0xFF1C1C1E)
-        else -> Color.White
+        else -> LqColor.card(isDarkTheme)
     }
     Row(
         modifier = Modifier
@@ -1340,13 +1340,9 @@ private fun NasKindListItem(
         Box(
             modifier = Modifier
                 .size(56.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(LqRadius.Inset))
                 .background(
-                    when {
-                        selected -> accentColor.copy(alpha = 0.15f)
-                        isDarkTheme -> Color(0xFF2C2C2E)
-                        else -> Color(0xFFE5E5EA)
-                    }
+                    if (selected) accentColor.copy(alpha = 0.15f) else LqColor.fillStrong(isDarkTheme)
                 ),
             contentAlignment = Alignment.Center
         ) {

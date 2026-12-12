@@ -65,6 +65,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -87,6 +88,7 @@ import com.tabula.v3.ui.components.LqButton
 import com.tabula.v3.ui.components.LqButtonTone
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
+import com.tabula.v3.ui.theme.LqIconTint
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 import androidx.compose.ui.draw.scale
@@ -139,8 +141,8 @@ fun AlbumTagManagementScreen(
     val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = LqColor.secondaryText()
     val accentBlue = LqColor.AccentBlue
-    val accentOrange = Color(0xFFFF9500)
-    val accentRed = Color(0xFFFF3B30)
+    val accentOrange = LqIconTint.Amber
+    val accentRed = LqIconTint.RedAlt
     val dividerColor = LqColor.divider(isDarkTheme)
 
     // ========== 本地排序状态 ==========
@@ -381,7 +383,7 @@ fun AlbumTagManagementScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(LqRadius.Card))
                         .background(cardColor)
                 ) {
                     ManualLockDaysItem(
@@ -416,7 +418,7 @@ fun AlbumTagManagementScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(LqRadius.Card))
                         .background(cardColor)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -720,7 +722,7 @@ private fun TagEmptyCard(
         },
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(LqRadius.Card))
             .background(cardColor)
             .padding(vertical = 28.dp, horizontal = 20.dp)
     )
@@ -1154,10 +1156,10 @@ private fun TagOrderDraggableRow(
     // 只切**整组的外沿**：首行切上两角、尾行切下两角。四个角一起切会在首行与第二行之间
     // 留出一道内凹，看起来像一行被咬了一口（r169 报障），而中间行本来就是直角。
     val rowShape = when {
-        slot == 0 && slot == lastIndex -> RoundedCornerShape(16.dp)          // 只有一行
-        slot == 0 -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
-        slot == lastIndex -> RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
-        else -> RoundedCornerShape(0.dp)
+        slot == 0 && slot == lastIndex -> RoundedCornerShape(LqRadius.Card)          // 只有一行
+        slot == 0 -> RoundedCornerShape(topStart = LqRadius.Card, topEnd = LqRadius.Card)
+        slot == lastIndex -> RoundedCornerShape(bottomStart = LqRadius.Card, bottomEnd = LqRadius.Card)
+        else -> RectangleShape
     }
     // 阴影轮廓必须和这一行**实际画出来的圆角**一致，否则中间行（直角）会拖出一圈圆角阴影
     var rowTopScreenY by remember { mutableFloatStateOf(0f) }

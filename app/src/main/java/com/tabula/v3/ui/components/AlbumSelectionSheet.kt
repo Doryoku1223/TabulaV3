@@ -107,7 +107,7 @@ fun AlbumSelectionSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = backgroundColor,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        shape = RoundedCornerShape(topStart = LqRadius.Group, topEnd = LqRadius.Group),
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -117,7 +117,7 @@ fun AlbumSelectionSheet(
                     .background(
                         color = if (isDarkTheme) Color.White.copy(alpha = 0.3f)
                         else Color.Black.copy(alpha = 0.2f),
-                        shape = RoundedCornerShape(2.dp)
+                        shape = RoundedCornerShape(LqRadius.Bar)
                     )
             )
         }

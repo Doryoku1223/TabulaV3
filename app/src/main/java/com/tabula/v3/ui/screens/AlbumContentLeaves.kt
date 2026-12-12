@@ -32,6 +32,7 @@ import com.tabula.v3.ui.components.BatchActionItem
 import com.tabula.v3.ui.components.EmptyStateView
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqFont
+import com.tabula.v3.ui.theme.LqIconTint
 
 // r904：AlbumContentViewBody 第三轮拆分的三块外围件——全部是「读值 + 回调」形状，
 // 零业务写回（批量栏写的三个布尔只是「打开哪个弹层」，不碰数据）。
@@ -126,7 +127,7 @@ internal fun AlbumBatchActionBar(
                 BatchActionItem(
                     icon = Icons.Outlined.ContentCopy,
                     label = stringResource(R.string.gallery_action_copy_to_album),
-                    tint = Color(0xFF30D158),
+                    tint = LqIconTint.Green,
                     onClick = onCopy
                 )
             }
@@ -149,7 +150,7 @@ internal fun AlbumBatchActionBar(
                 BatchActionItem(
                     icon = Icons.Outlined.Delete,
                     label = stringResource(R.string.gallery_action_delete),
-                    tint = Color(0xFFFF3B30),
+                    tint = LqIconTint.RedAlt,
                     onClick = onDelete
                 )
             }

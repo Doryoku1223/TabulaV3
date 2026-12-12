@@ -55,6 +55,7 @@ import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqIconTint
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import com.tabula.v3.ui.theme.LqRadius
@@ -149,7 +150,7 @@ fun AlbumEditDialog(
     val secondaryColor = LqColor.secondaryText()
     val inputBgColor = LqColor.inputFill(isDarkTheme)
     val accentColor = LqColor.AccentBlue // iOS 蓝
-    val errorColor = Color(0xFFFF3B30) // iOS 红
+    val errorColor = LqIconTint.RedAlt // iOS 红
 
     val focusRequester = remember { FocusRequester() }
 
@@ -251,13 +252,15 @@ fun AlbumEditDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(LqRadius.Card))
                         .background(
                             Brush.linearGradient(
                                 colors = if (isDarkTheme) {
-                                    listOf(Color(0xFF2C2C2E), Color(0xFF1C1C1E))
+                                    // 抬升面 → 卡片面（深色 #2C2C2E → #1C1C1E）
+                                    listOf(LqColor.cardElevated(true), LqColor.card(true))
                                 } else {
-                                    listOf(Color(0xFFE5E5EA), Color(0xFFF2F2F7))
+                                    // 轨道档 → 卡片内次级填充（浅色 #E5E5EA → #F2F2F7）
+                                    listOf(LqColor.fillStrong(false), LqColor.fillOnCard(false))
                                 }
                             )
                         )
@@ -266,7 +269,7 @@ fun AlbumEditDialog(
                 ) {
                     // 玻璃效果标签预览（自动适配液态玻璃/毛玻璃）
                     AdaptiveGlass(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(LqRadius.InnerBox),
                         blurRadius = 24.dp,
                         tint = if (isDarkTheme) {
                             Color.Black.copy(alpha = 0.55f)
@@ -287,7 +290,7 @@ fun AlbumEditDialog(
                             )
                         ),
                         noiseAlpha = 0f,
-                        backdropConfig = BackdropLiquidGlassConfig.Default.copy(cornerRadius = 14.dp),
+                        backdropConfig = BackdropLiquidGlassConfig.Default.copy(cornerRadius = LqRadius.InnerBox),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -309,7 +312,7 @@ fun AlbumEditDialog(
                     onValueChange = { name = it },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(LqRadius.InnerBox))
                         .background(inputBgColor)
                         .padding(horizontal = 16.dp, vertical = 14.dp)
                         .focusRequester(focusRequester),

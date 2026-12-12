@@ -26,15 +26,15 @@ object LqRadius {
     val Tile: Dp get() = ClassicDesign.Light.shapes.tile
 
     /**
-     * 卡片里的小块：32dp 图标底、数值气泡，以及预览里的照片卡
-     * （个性化页 50×67 固定比例卡）。
+     * 卡片里的小块：32dp 图标底、数值气泡，预览里的照片卡
+     * （个性化页 50×67 固定比例卡），以及 44–60dp 的缩略图方块。
      */
     val Inset: Dp get() = ClassicDesign.Light.shapes.inset
 
     /** 页面里的预览小卡。 */
     val Frame: Dp get() = ClassicDesign.Light.shapes.frame
 
-    /** 设置分组卡外壳。 */
+    /** 设置分组卡外壳；空状态品牌图标（160dp TaTa 图）也取它。 */
     val Group: Dp get() = ClassicDesign.Light.shapes.group
 
     /** 浮在画面上的胶囊外壳：信息胶囊、分享胶囊。 */
@@ -42,6 +42,18 @@ object LqRadius {
 
     /** 弹层：对话框、底部抽屉。 */
     val Sheet: Dp get() = ClassicDesign.Light.shapes.sheet
+
+    /** 卡片 / 分组行 / 弹窗内预览块 / 图集封面方块（r967）。 */
+    val Card: Dp get() = ClassicDesign.Light.shapes.card
+
+    /** 内嵌小块：弹窗里的玻璃标签预览、输入框、往年今天横幅（r967）。 */
+    val InnerBox: Dp get() = ClassicDesign.Light.shapes.innerBox
+
+    /** 小胶囊 / 描边小按钮：整理范围页的「重置」「扫描」（r967）。 */
+    val MicroChip: Dp get() = ClassicDesign.Light.shapes.microChip
+
+    /** 细条：拖拽手柄、进度条轨道（r967）。 */
+    val Bar: Dp get() = ClassicDesign.Light.shapes.bar
 
     fun shape(radius: Dp) = androidx.compose.foundation.shape.RoundedCornerShape(radius)
 }

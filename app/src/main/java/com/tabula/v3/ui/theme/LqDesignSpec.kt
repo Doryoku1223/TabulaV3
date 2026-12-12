@@ -75,6 +75,8 @@ data class LqPalette(
     val track: Color,
     /** 输入框填充。浅 #F2F2F7、深 #3A3A3C。 */
     val input: Color,
+    /** 分段控件选中滑块的底：浅纯白、深 #48484A（比 [surfaceRaised] 再亮一档才显出来）。 */
+    val selectionThumb: Color,
     /** 反色按钮底（浅色页上的"白按钮"）。浅纯白、深 #2D2D2D。 */
     val controlSurface: Color,
     /** [controlSurface] 上的字。浅 #1A1A1A、深纯白。 */
@@ -91,6 +93,8 @@ data class LqPalette(
     val danger: Color,
     /** 成功。#4CAF50。 */
     val success: Color,
+    /** 选中蒙层（图集封面那层 20% 蓝）：明暗同值 #33007AFF。 */
+    val selectionVeil: Color,
     // ── 反色浮层 ────────────────────────────────────────
     /** 深色 toast / snackbar（浅色主题下是深底）。浅 #1C1C1E、深 #2C2C2E。 */
     val inverse: Color,
@@ -124,7 +128,15 @@ data class LqShapes(
     /** 弹层：对话框、底部抽屉。 */
     val sheet: Dp = 24.dp,
     /** 输入框 / 小卡片。 */
-    val field: Dp = 12.dp
+    val field: Dp = 12.dp,
+    /** 卡片 / 分组行 / 弹窗内预览块 / 图集封面方块。 */
+    val card: Dp = 16.dp,
+    /** 内嵌小块：弹窗里的玻璃标签预览、输入框、往年今天横幅。 */
+    val innerBox: Dp = 14.dp,
+    /** 小胶囊 / 描边小按钮（整理范围页的「重置」「扫描」）。 */
+    val microChip: Dp = 9.dp,
+    /** 细条：拖拽手柄、进度条轨道。 */
+    val bar: Dp = 2.dp
 )
 
 /** 字号档位（八档，与 [LqFont] 一一对应）。 */
@@ -195,6 +207,7 @@ object ClassicDesign {
             ink2 = Color(0xFF666666),
             track = Color(0xFFE5E5EA),
             input = Color(0xFFF2F2F7),
+            selectionThumb = Color.White,
             controlSurface = Color.White,
             onControl = Color(0xFF1A1A1A),
             action = Color(0xFF1A1A1A),
@@ -202,6 +215,7 @@ object ClassicDesign {
             accent = Color(0xFF007AFF),
             danger = Color(0xFFE53935),
             success = Color(0xFF4CAF50),
+            selectionVeil = Color(0x33007AFF),
             inverse = Color(0xFF1C1C1E),
             onInverse = Color.White
         )
@@ -221,6 +235,7 @@ object ClassicDesign {
             ink2 = Color(0xFFB0B0B0),
             track = Color(0xFF3A3A3C),
             input = Color(0xFF3A3A3C),
+            selectionThumb = Color(0xFF48484A),
             controlSurface = Color(0xFF2D2D2D),
             onControl = Color.White,
             action = Color(0xFFFFD54F),
@@ -228,6 +243,7 @@ object ClassicDesign {
             accent = Color(0xFF007AFF),
             danger = Color(0xFFE53935),
             success = Color(0xFF4CAF50),
+            selectionVeil = Color(0x33007AFF),
             inverse = Color(0xFF2C2C2E),
             onInverse = Color.White
         )

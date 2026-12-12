@@ -1235,7 +1235,7 @@ private fun AlbumContentViewBody(p: AlbumContentParams) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Box(Modifier.size(56.dp).clip(RoundedCornerShape(8.dp))) {
+                            Box(Modifier.size(56.dp).clip(RoundedCornerShape(LqRadius.Inset))) {
                                 AsyncImage(
                                     model = image.uri,
                                     contentDescription = image.displayName,
@@ -1702,7 +1702,7 @@ private fun TataEmptyAlbumState(
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .size(160.dp)
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(LqRadius.Group))
             )
 
             Spacer(modifier = Modifier.height(28.dp))

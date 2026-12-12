@@ -185,7 +185,7 @@ private fun OtherAlbumRow(
         Box(
             modifier = Modifier
                 .size(44.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(LqRadius.Inset))
                 .background(LqColor.fillStrong(isDarkTheme))
         ) {
             if (coverUri != null) {

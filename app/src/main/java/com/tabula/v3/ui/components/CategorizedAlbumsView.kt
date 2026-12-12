@@ -282,8 +282,8 @@ fun CategorizedAlbumsView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA))
+                        .clip(RoundedCornerShape(LqRadius.InnerBox))
+                        .background(LqColor.fillStrong(isDarkTheme))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -814,7 +814,7 @@ internal fun SystemBucketRow(
         Box(
             modifier = Modifier
                 .size(60.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(LqRadius.Inset))
                 .background(LqColor.fillStrong(isDarkTheme))
         ) {
             if (coverImage != null) {
@@ -963,7 +963,7 @@ internal fun CreateAlbumCardHorizontal(
         Box(
             modifier = Modifier
                 .size(coverSize)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(LqRadius.Card))
                 .background(LqColor.fillStrong(isDarkTheme)),
             contentAlignment = Alignment.Center
         ) {
@@ -1036,7 +1036,7 @@ internal fun OtherAlbumsCard(
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(LqRadius.Inset))
                     .background(LqColor.fillStrong(isDarkTheme)),
                 contentAlignment = Alignment.Center
             ) {

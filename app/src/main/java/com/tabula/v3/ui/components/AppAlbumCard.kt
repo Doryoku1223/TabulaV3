@@ -98,7 +98,7 @@ internal fun AppAlbumCard(
         Box(
             modifier = Modifier
                 .size(coverSize)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(LqRadius.Card))
                 .background(LqColor.card(isDarkTheme))
         ) {
             if (disableImageLoading) {
@@ -143,7 +143,7 @@ internal fun AppAlbumCard(
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(if (isSelected) Color(0x33007AFF) else Color.Transparent)
+                        .background(if (isSelected) LqColor.SelectionVeil else Color.Transparent)
                 )
                 SelectionIndicator(
                     isSelected = isSelected,
@@ -290,7 +290,7 @@ internal fun AppAlbumGridCard(
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(if (isSelected) Color(0x33007AFF) else Color.Transparent)
+                        .background(if (isSelected) LqColor.SelectionVeil else Color.Transparent)
                 )
                 SelectionIndicator(
                     isSelected = isSelected,

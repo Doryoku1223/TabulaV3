@@ -56,6 +56,9 @@ object LqIconTint {
 
     /** iOS 洋红（极少用，保留原值）。 */
     val Pink = Color(0xFFFF2D55)
+
+    /** 图集没有自定义颜色时的兜底封面色（靛蓝一档，非 iOS 标准色）。 */
+    val AlbumFallback = Color(0xFF7986CB)
 }
 
 /** 值为 0xRRGGBB → 色板成员的映射（供源码迁移脚本与测试核对用）。 */
@@ -72,5 +75,6 @@ internal val LqIconTint.byHex: Map<Long, String>
         0xFFFF6B35 to "Coral",
         0xFFFF453A to "Red",
         0xFFFF3B30 to "RedAlt",
-        0xFFFF2D55 to "Pink"
+        0xFFFF2D55 to "Pink",
+        0xFF7986CB to "AlbumFallback"
     )

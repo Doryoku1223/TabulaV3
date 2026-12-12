@@ -168,4 +168,14 @@ object LqColor {
 
     /** 反色浮层（深色 toast / snackbar：浅色主题下是深底）：深色 #2C2C2E、浅色 #1C1C1E。 */
     fun inverseSurface(dark: Boolean): Color = spec(dark).palette.inverse
+
+    /**
+     * 分段控件选中滑块的底（r967）：深色 #48484A、浅色纯白。
+     *
+     * 为什么不用 [cardElevated]：深色下它（#2C2C2E）与轨道 [fillStrong] 同色，滑块整块消失。
+     */
+    fun selectionThumb(dark: Boolean): Color = spec(dark).palette.selectionThumb
+
+    /** 选中蒙层（图集封面那层 20% 蓝）：明暗同值 #33007AFF，所以与 [AccentBlue] 一样是常量。 */
+    val SelectionVeil: Color get() = ClassicDesign.Light.palette.selectionVeil
 }

@@ -52,6 +52,7 @@ import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.di.CoilSetup
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqFont
+import com.tabula.v3.ui.theme.LqRadius
 import kotlinx.collections.immutable.ImmutableList
 
 /**
@@ -147,7 +148,7 @@ internal fun AlbumPickerDialog(
                             .size(36.dp, 4.dp)
                             .background(
                                 color = Color.Gray.copy(alpha = 0.4f),
-                                shape = RoundedCornerShape(2.dp)
+                                shape = RoundedCornerShape(LqRadius.Bar)
                             )
                     )
                 }
@@ -199,7 +200,7 @@ internal fun AlbumPickerDialog(
                                 Box(
                                     modifier = Modifier
                                         .size(48.dp)
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(RoundedCornerShape(LqRadius.Inset))
                                         .background(
                                             color = if (album.color != null) 
                                                 Color(album.color).copy(alpha = 0.2f) 
