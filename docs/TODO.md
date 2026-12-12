@@ -771,8 +771,12 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 
 **r968（用户拍板「A+B+C 全清 + 固定深色另立一板色」）**：查看器族 4 个文件 **23 处 → 0**
 （`MediaInfoSheet` 14、`ViewerViewChrome` 6、`ViewerSwipeHints` 2、`RemoteViewerPage` 1）。
-新建 `ui/theme/LqViewerTone.kt`（9 个固定深色值）+ `LqShapes.dot`=3dp；
+新建 `ui/theme/LqViewerTone.kt`（10 个固定深色值）；
 15 张预览 golden 改前改后 PIL `bbox None`。基线 234 → **211**。详见 `docs/HANDOFF.md` `## r968`。
+**r969 复查**：撤掉多余的 `LqShapes.dot`（4 处条高都是 4dp，圆角被钳到 2dp = `bar`）、`Sheet`/`Accent` 改取深色档调色板、
+`Muted` 改名 `Neutral` —— 都是零像素。
+抽屉顶圆角已按推荐档统一：`MediaInfoSheet` 26dp 与 `ViewerViewChrome` 20dp（`Group`）都改走 `LqRadius.Sheet`（24dp）；
+这是**有意改像素**，两张 golden 的差异只在两个顶角的弧带（见 `docs/HANDOFF.md` `## r968` 验证段）。
 
 **r967（用户拍板「50 处全清 + 新建图集 golden」）**：图集族 12 个文件 **50 处 → 0**（色 23 + 圆角 27）。
 新建 6 个逐位同值令牌：`LqShapes` 的 `card`=16 / `innerBox`=14 / `microChip`=9 / `bar`=2、

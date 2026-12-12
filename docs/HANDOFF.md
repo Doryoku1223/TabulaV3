@@ -15,7 +15,8 @@
   + detekt **0** + lint **0 Error / 225 warning / 2 Information**；dex 20 个、最高 **207** `NasDeckScreenKt`（红线 255）。
 - **这一轮改了什么**：P1-16 **查看器族 23 处**视觉字面量全清（`MediaInfoSheet` 14、`ViewerViewChrome` 6、
   `ViewerSwipeHints` 2、`RemoteViewerPage` 1，四个文件全部归零）。新建 **`ui/theme/LqViewerTone.kt`**
-  装 7 个固定深色值（查看器永远是深色，不能塞进按明暗取值的 `LqPalette`），另加 `LqShapes.dot`=3dp。
+  装 10 个固定深色值（查看器永远是深色，不能塞进按明暗取值的 `LqPalette`）；`Sheet` / `Accent` 直接取深色档
+  调色板的卡片面 / 主动作面，不另抄十六进制。
   基线 **234 → 211 处 / 48 → 44 文件**。像素证据：现有 EXIF golden + 4 张新查看器预览，15 张 `bbox None`。见 `## r968`。
 - **上一轮（r967）**：图集族 50 处全清，12 文件归零，基线 284→234，7 张新 golden 零像素。见 `## r967`。
 - **唯一没做完的事**：**r958 / r959 / r960 / r965–r968 都没上真机人眼看过**（只有模拟器与 Robolectric golden）。
@@ -98,7 +99,7 @@
 
 | 轮次 | 一句话 | 小节 |
 |---|---|---|
-| **r968** | P1-16 查看器族 23 处全清（4 文件归零，新建 `LqViewerTone` + `LqShapes.dot`），基线 234→211；15 张预览 golden 零像素 | `## r968` |
+| **r968** | P1-16 查看器族 23 处全清（4 文件归零，新建 `LqViewerTone`），基线 234→211；15 张预览 golden 零像素 | `## r968` |
 | r967 | P1-16 图集族 50 处字面量全清（12 文件归零，新增 6 个同值令牌），基线 284→234；7 张新图集 golden 改前改后 PIL 零像素 | `## r967` |
 | r966 | `LqShapes` 9 个零调用 `xxxShape()` 删除 + 注释校准，基线不变，零像素 | `## r966` |
 | r965 | P1-16 设置族 31 处字面量清零（删死代码 + 4 个圆角档 + 7 个常量），基线 315→284；三张 golden 零像素，模拟器浅/暗 6 屏目视过 | `## r965` |
@@ -268,13 +269,38 @@
 
 | 文件 | 改前 | 改后 | 换成 |
 |---|---|---|---|
-| `MediaInfoSheet.kt` | 14 | 0 | `Accent`（本地 `#FFD54F`）→ `LqViewerTone.Accent`、`#141416`@62% → `Pill`、`#1C1C1E` → `Sheet`、`#9FE0B0`/`#F2F2F5` → `ValueAccent`/`Value`、`#FF6B6B` → `Danger`、`#101113`/`#0B0C0E` → `ControlsGradientStart`/`End`、3dp×4 → `LqRadius.Dot`、14dp → `InnerBox`、9dp → `MicroChip` |
+| `MediaInfoSheet.kt` | 14 | 0 | `Accent`（本地 `#FFD54F`）→ `LqViewerTone.Accent`、`#141416`@62% → `Pill`、`#1C1C1E` → `Sheet`、`#9FE0B0`/`#F2F2F5` → `ValueAccent`/`Value`、`#FF6B6B` → `Danger`、`#101113`/`#0B0C0E` → `ControlsGradientStart`/`End`、3dp×4 → `LqRadius.Bar`（见下「r969 复查」）、14dp → `InnerBox`、9dp → `MicroChip` |
 | `ViewerViewChrome.kt` | 6 | 0 | `#1C1C1E` → `Sheet`、`#0A84FF` → `Link`、8dp → `Inset`、`#141416`@62% → `Pill`、20dp×2 → `Group` |
-| `ViewerSwipeHints.kt` | 2 | 0 | `#34C759` → `LqIconTint.GreenAlt`、`#8E8E93` → `LqViewerTone.Muted` |
+| `ViewerSwipeHints.kt` | 2 | 0 | `#34C759` → `LqIconTint.GreenAlt`、`#8E8E93` → `LqViewerTone.Neutral`（r969 由 `Muted` 改名） |
 | `RemoteViewerPage.kt` | 1 | 0 | `#FF6B6B` → `LqViewerTone.Danger` |
 
-**新令牌**：`LqViewerTone`（9 个值：`Sheet` / `Pill` / `Accent` / `Link` / `Danger` / `ValueAccent` / `Value` / `Muted` /
-控制栏渐层两色）、`LqShapes.dot = 3.dp` + `LqRadius.Dot`。全部逐位同值。
+**新令牌**：`LqViewerTone`（10 个值：`Sheet` / `Pill` / `Accent` / `Link` / `Danger` / `ValueAccent` / `Value` / `Neutral` /
+控制栏渐层两色）。全部逐位同值。
+
+**r969 复查（用户要求「用新眼睛看一遍」）改了三处，都是零像素**：
+
+1. `LqShapes.dot = 3.dp` + `LqRadius.Dot` **撤掉**。它只用在 4 处、4 处条高都是 4dp，而圆角超过半高会被钳到
+   2dp ⇒ 画出来与已有的 `bar`（2dp）逐像素相同。现在 4 处都走 `LqRadius.Bar`，文档里那两句「更细的一档」也删了。
+2. `Sheet` / `Accent` 改成 `ClassicDesign.Dark.palette.surface` / `.action`（值仍是 #1C1C1E / #FFD54F）：
+   同一个值不再在两个文件里各写一遍，深色卡片换色时抽屉自动跟上。
+3. `Muted` → `Neutral`：这个值（#8E8E93）在这里当**胶囊底**用，名字却像文字灰，而全 App 真正的文字次要灰是
+   `LqColor.secondaryText`（#666666 / #B0B0B0）。KDoc 写清「别拿它当字色」。顺手删掉 `MediaInfoSheet` 里那行
+   悬空的注释（`/** 信息面板的唯一强调色… */` 后面已经没有声明了）。
+4. `MediaInfoSheet` 里两处 `RoundedCornerShape(50)`（抽屉右上关闭圆钮 26dp、进度条拖柄 13dp）改走 `GlassShape.Pill`
+   （= `CircleShape`）：护栏只统计 `RoundedCornerShape(数字.dp)` 形式，这两处扫不到，但同一层「圆形」不该有两种写法。
+
+5. **顶圆角统一到 `LqRadius.Sheet`（24dp）** —— r968 复查时留的那处真不一致，用户拍板按推荐档统一：
+   `MediaInfoSheet` 抽屉顶 26dp、`ViewerViewChrome` OCR 浮层顶 20dp（借的 `Group`，分组卡那一档）。
+   24dp 是 `LqShapes.sheet` 的既有值、语义就是「弹层：对话框、底部抽屉」（`LqRadius.Sheet` 早被 `AlbumDialogs` /
+   `AboutScreen` / `QuickActionButton` 用着），两边各让 2dp，不新造第三个值。**这一处是有意改像素**，证据见下。
+
+验证：golden 不是版本库文件（在 `build/outputs/roborazzi`），所以做了 A/B —— `git stash` 回 r968 录 15 张，`stash pop`
+再录，PIL `ImageChops.difference(...).getbbox()` ⇒ **15/15 完全相同**；`detekt` 0；`PreviewScreenshotTest` 15 / `GlassShapeTokenTest` 4 /
+`MediaInfoSheetWideLiftTest` 4 / `VideoControlsPlacementTest` 4 / `VisualLiteralBaselineTest` 2 全绿，基线仍 211 处 / 44 文件（未新增、未删字面量）。
+
+**第 5 条（顶圆角）的 A/B**：同样 23 张里只有 2 张变 —— `preview_InfoPanelPreview_light.png` 与
+`preview_ViewerOcrPanelPreview_light.png`，其余 21 张逐像素相同。差异全在两个顶角：中间 0 像素，左右各 317 / 458 像素，
+弧带高度 = 较大那一档半径（78px / 72px ＝ 26dp / 24dp × 3），即只有弧度变平一点、底色和内容零位移。
 
 **为什么查看器单独一板色**：它永远是深色（照片是暗底），而 `LqPalette` 按明暗成对取值；
 把深色值写进浅色实例是给下一个人埋坑。KDoc 已写清这个理由。
@@ -285,8 +311,8 @@
 2. 改代码前 record 一次（含既有 `InfoPanelPreview`），拷出 15 张 `preview_*.png`；改完再 record；
 3. PIL `ImageChops.difference(...).getbbox()` ⇒ **15 张全部 None**。
 
-**覆盖面**：`MediaInfoSheet` 的抽屉底 / 胶囊底 / 强调色 / 行文字 / 链接蓝 / 3dp 细条都在图里；
-`SwipeHintLayers` 的 20dp 胶囊与上滑绿 / NAS 下滑灰各一张。**没进图的**：`VideoProgressBar` 的 3dp 圆角、
+**覆盖面**：`MediaInfoSheet` 的抽屉底 / 胶囊底 / 强调色 / 行文字 / 链接蓝 / 细条圆角都在图里；
+`SwipeHintLayers` 的 20dp 胶囊与上滑绿 / NAS 下滑灰各一张。**没进图的**：`VideoProgressBar` 的圆角、
 `#FF6B6B` 错误态、`#101113`/`#0B0C0E` 控制栏渐层（要真视频播放 / 真失败才出得来），靠逐位同值推理。
 
 ### 四、门禁与出货
