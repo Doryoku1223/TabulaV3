@@ -130,3 +130,15 @@ preview golden 维持 11 张不变（verify 绿）。
 **探针**：`.shots/mk_gps_probe.py`（GPS IFD 度分秒 RATIONAL + DateTimeOriginal）→
 /sdcard/Pictures/lq-r590-{cd1,cd2,bj,nogps}.jpg；验完已 rm + content delete（No result found）。
 播种后若图集少照片：先查 `is_pending`（MediaProvider 对 App 隐藏 pending 行，HANDOFF 第六节 27）。
+
+## r967：图集族 golden（`AlbumFamilyScreenshotTest`）
+
+7 张：`AppAlbumCard` 浅/暗（选中态，钉 16dp 封面圆角 + 选中蒙层）、`CleanupScopeSection` 浅/暗（钉 9dp 小按钮）、
+`AlbumCleanupScopePage` 浅/暗（钉 8dp 缩略图 / 兜底封面色 / 分段控件滑块底 / fillStrong）、`OtherAlbumsScreen` 浅（钉 8dp 缩略图）。
+
+这批的来源是 P1-16 图集族 50 处字面量同值搬移：**改前先 record、改后再 record，PIL `bbox None`** 才算过。
+跑法：`:app:testDebugUnitTest --tests com.tabula.v3.ui.components.AlbumFamilyScreenshotTest -Proborazzi.test.record=true --rerun-tasks`。
+
+⚠️ **截不到的部分**：对话框 / 底部抽屉 / 下拉菜单（`AlbumDialogs`、`AlbumPickerDialog`、`AlbumSelectionSheet`、
+`AlbumTopBarArea` 的菜单）在 Robolectric 里是独立 window，`onRoot()` 拿不到；`AlbumTagManagementScreen` /
+`AlbumViewScreen` 依赖 ViewModel 起不来。这些只能靠「逐位同值」推理或真机截图。

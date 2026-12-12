@@ -763,10 +763,17 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 门禁 **1748 / 0 / 8** + detekt 0 + lint 0/227；出货 772。
 **剩下的 42 处需要人拍板**（同角色不同值，换令牌就改暗色观感）—— 清单就在下面 P1-16 里。
 
-### 🟡 P1-16 UI 视觉字面量分批清理（r953 建好机制，设置族已结项）
+### 🟡 P1-16 UI 视觉字面量分批清理（r953 建好机制，设置族 + 图集族已结项）
 
 **现状**：`LqDesignSpec` 契约层已通（换界面不再改页面），护栏 `VisualLiteralBaselineTest`
-锁住增长（只许降不许升，负向验证过）。存量 **461 → 284 处 / 60 文件**（r961 清 8、r963 清 11、r965 清 31）。
+锁住增长（只许降不许升，负向验证过）。存量 **461 → 234 处 / 48 文件**
+（r961 清 8、r963 清 11、r965 清 31、r967 清 50）。下一批：**查看器族**（动前先出选择题）。
+
+**r967（用户拍板「50 处全清 + 新建图集 golden」）**：图集族 12 个文件 **50 处 → 0**（色 23 + 圆角 27）。
+新建 6 个逐位同值令牌：`LqShapes` 的 `card`=16 / `innerBox`=14 / `microChip`=9 / `bar`=2、
+`LqPalette` 的 `selectionThumb` / `selectionVeil`、`LqIconTint.AlbumFallback`。
+7 张新图集 golden 改前改后 PIL `bbox None`（覆盖 28/50；余 22 在弹层与 VM 重页面，**没截图对照**）。
+基线 284 → **234**。详见 `docs/HANDOFF.md` `## r967`。
 
 **r965（用户拍板「删死代码 + 同值常量」）**：设置族 31 处清零 —— `SettingsComponents` 10→0、
 `PersonalizationScreen` 20→0、`SettingsScreen` 1→0；新增 `LqShapes` 四档（badge/inset/frame/group）、

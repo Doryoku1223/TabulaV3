@@ -1,33 +1,32 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r966 交接 · 2026-12-11）
+## 🚨 换手第一屏（r967 交接 · 2026-12-12）
 
 > **只读 §0–§4 就能开工**；逐轮明细在 `## r9xx` 小节（`grep -n "^## r9" docs/HANDOFF.md` 定位）。
 > ⚠️ `#### 历史：r765 交接清单` 与其后的 **§7–§12** 是 **r765 时代快照**（§9 判定不做、§10 红线仍有效），其余**不要当现状读**。
 
 ### 0. 一句话现状
 
-- **基线**：`master` 干净；**r966 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
-  代码 **r966**，版本 **776 / 0.62.88-liangqing**（`app/build.gradle.kts:34`），**未 push**。
-- **出货包**：`两清-r966-九个零调用圆角helper收口-0.62.88.apk`（debug，134,735,847 B，md5 `d5d0553172ca6a902a44cea72760a6f6`），
-  **未装设备**（模拟器与真机都没装；本轮是删死码 + 改注释，界面零变化，没重跑目视）。
+- **基线**：`master` 干净；**r967 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
+  代码 **r967**，版本 **777 / 0.62.89-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **出货包**：`两清-r967-图集族50处视觉字面量收口-0.62.89.apk`（debug，134,735,847 B，md5 `3fb019cf042a42d23f46e1e0b41a0864`），
+  **未装设备**（模拟器与真机都没装；本轮是数据/常量同值搬移，golden 已证零像素，没重跑目视）。
   旧包全在仓库根目录，**不删**（出货留档）。
-- **门禁（r966 全量实跑，6m41s）**：`testDebugUnitTest` **1755 / 0 失败 / 8 skipped** + detekt **0** +
-  lint **0 Error / 225 warning / 2 Information**；dex 20 个、最高 **207** `NasDeckScreenKt`（红线 255）。
-- **这一轮改了什么**：只做代码卫生 —— 删掉 `LqShapes` 里 9 个**全仓零调用**的 `xxxShape()` 快捷方法
-  （4 个 r965 新加的 + 5 个更早的），并把 `badge` / `inset` 两档注释补成真实用途
-  （6dp 也用于预览小卡里的小缩略图、8dp 也用于预览里的照片卡）。**零像素变化**（删的是没人调用的代码），
-  基线仍 **284 处 / 60 文件**。见 `## r966`。
-- **上一轮（r965）**：P1-16 设置族最后 **31 处**视觉字面量收口，基线 315 → 284，三张 golden PIL 零差异，
-  模拟器浅/暗 6 屏目视过。见 `## r965`。
-- **唯一没做完的事**：**r958 / r959 / r960 三轮真机没人眼看过**（只有模拟器，且模拟器只验了本轮这一页）。
+- **门禁（r967 全量实跑，4m30s）**：`testDebugUnitTest` **1762 / 0 失败 / 8 skipped**（+7 = 新图集 golden）
+  + detekt **0** + lint **0 Error / 225 warning / 2 Information**；dex 20 个、最高 **207** `NasDeckScreenKt`（红线 255）。
+- **这一轮改了什么**：P1-16 **图集族 50 处**视觉字面量全清（12 个文件全部归零）：色 23 处、圆角 27 处。
+  同值的直接换现有令牌；没有同值档的新建了 6 个（`LqShapes` 四档 + `LqPalette` 两个角色 + `LqIconTint.AlbumFallback`），
+  全部**逐位同值**。基线 **284 → 234 处 / 60 → 48 文件**（工具收紧，没手改）。
+  验收：新建 7 张图集 golden，改前改后 PIL `ImageChops.difference(...).getbbox() == None`。见 `## r967`。
+- **上一轮（r966）**：删 `LqShapes` 9 个零调用 `xxxShape()` + 校准 `badge`/`inset` 注释，基线仍 284。见 `## r966`。
+- **唯一没做完的事**：**r958 / r959 / r960 / r965 / r966 / r967 都没上真机人眼看过**（只有模拟器与 Robolectric golden）。
   r958 装机时设备锁屏（PIN 未知），r959–r961 真机不在网内。解锁并联网后一并补，清单见 `## r958`–`## r960` 各节 §五。
-- **一句话判断**：代码侧干净（门禁全绿）；P1-16 的**设置族已结项**（剩下的都在别的域）；风险仍是「三轮结构改动没上过真机」，
-  r965 在模拟器浅/暗 6 屏目视过，r966 只删死码所以没再目视，但两者都**没上真机**。
+- **一句话判断**：代码侧干净（门禁全绿）；P1-16 的**设置族 + 图集族已结项**（剩下的是查看器族、NAS 族）；
+  风险仍是「几轮结构改动没上过真机」，r965 在模拟器浅/暗 6 屏目视过，r966/r967 都没再目视（前者只删死码，后者 golden 零像素）。
 
 ### 1. 接手第一件事（照做，别跳；约 15 分钟）
 
-1. **核基线**：`git log -1` → `git status`（应干净）→ `sed -n '33,36p' app/build.gradle.kts`（应 776 / 0.62.88）。
+1. **核基线**：`git log -1` → `git status`（应干净）→ `sed -n '33,36p' app/build.gradle.kts`（应 777 / 0.62.89）。
 2. **读三份判据**（只读这三份就够开工）：
    `.workbuddy/skills/liangqing-dev/SKILL.md`（硬规则）、
    `docs/ARCHITECTURE-BLOCKS.md`（代码分层 + **§6.5 一致性台账**）、
@@ -36,7 +35,7 @@
    ```
    cmd //c ".\gradlew.bat :app:testDebugUnitTest :app:detekt :app:lintDebug :app:assembleDebug --console=plain --rerun-tasks" > .shots/gate-rNNN.log 2>&1
    ```
-   期望 **1755 / 0 / 8** + detekt 0 + lint 0 Error / 225 warning。
+   期望 **1762 / 0 / 8** + detekt 0 + lint 0 Error / 225 warning。
 4. **找设备**（设备默认是**小米 14**，不是 S10e）：
    ```
    adb start-server; adb mdns services          # 现取 ip:port，认 adb-e152f205-LjxeRr
@@ -100,7 +99,9 @@
 
 | 轮次 | 一句话 | 小节 |
 |---|---|---|
-| **r965** | P1-16 设置族 31 处字面量清零（删死代码 + 4 个圆角档 + 7 个常量），基线 315→284；三张 golden 零像素，模拟器浅/暗 6 屏目视过 | `## r965` |
+| **r967** | P1-16 图集族 50 处字面量全清（12 文件归零，新增 6 个同值令牌），基线 284→234；7 张新图集 golden 改前改后 PIL 零像素 | `## r967` |
+| r966 | `LqShapes` 9 个零调用 `xxxShape()` 删除 + 注释校准，基线不变，零像素 | `## r966` |
+| r965 | P1-16 设置族 31 处字面量清零（删死代码 + 4 个圆角档 + 7 个常量），基线 315→284；三张 golden 零像素，模拟器浅/暗 6 屏目视过 | `## r965` |
 | r964 | 个性化页预览小卡暗色白底白字 → 底色按角色取 `cardElevated`；浅色零像素，暗色 golden + 模拟器确认 | `## r964` |
 | r963 | 个性化页 11 处描边色换令牌：浅色 PIL 证零差异，暗色有意变暗，模拟器目视过 | `## r963` |
 | r961 | P1-16 设置族 8 处字面量换同值令牌，PIL 证零像素差异；不欠复验 | `## r961` |
@@ -255,6 +256,64 @@
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
+## r967（2026-12-12）—— P1-16 图集族 50 处字面量全清（基线 284→234；出货 777）
+
+### 一、用户拍板的两件事
+
+1. **范围**：`① + ② + ③`，图集族 **50 处全清**（不只是同值色，连没有同值档的 14dp / 9dp / 2dp / 0dp /
+   渐变对 / 选中蒙层 / 兜底封面色一起收）；
+2. **像素证据**：**新建图集 golden**，改前改后跑 PIL `ImageChops.difference(...).getbbox() == None`。
+
+### 二、改了什么（12 个文件、50 处 → 0）
+
+| 文件 | 改前 | 改后 | 换成 |
+|---|---|---|---|
+| `AlbumCleanupScopePage.kt` | 12 | 0 | `#34C759`×3 → `GreenAlt`、8dp×3 → `Inset`、9dp → `MicroChip`、`#7986CB` → `AlbumFallback`、`#48484A`/白 → `selectionThumb`、`#1C1C1E`/白 → `card`、`#2C2C2E`/`#E5E5EA` → `fillStrong` |
+| `AlbumDialogs.kt` | 8 | 0 | `#FF3B30` → `RedAlt`、16dp → `Card`、14dp×2 → `InnerBox`、两对渐层 → `cardElevated`/`card` 与 `fillStrong`/`fillOnCard` |
+| `AlbumTagManagementScreen.kt` | 7 | 0 | `#FF9500` → `Amber`、`#FF3B30` → `RedAlt`、16dp×4 → `Card`、`0.dp` → `RectangleShape` |
+| `CategorizedAlbumsView.kt` | 6 | 0 | 14dp → `InnerBox`、`#2C2C2E`/`#E5E5EA` → `fillStrong`、8dp×2 → `Inset`、16dp → `Card` |
+| `CleanupScopeSection.kt` | 4 | 0 | 9dp×4 → `MicroChip` |
+| `AppAlbumCard.kt` | 3 | 0 | 16dp → `Card`、`0x33007AFF`×2 → `SelectionVeil` |
+| `AlbumContentLeaves.kt` | 2 | 0 | `#30D158` → `Green`、`#FF3B30` → `RedAlt` |
+| `AlbumTopBarArea.kt` | 2 | 0 | `#34C759`×2 → `GreenAlt` |
+| `AlbumViewScreen.kt` | 2 | 0 | 8dp → `Inset`、20dp → `Group` |
+| `AlbumPickerDialog.kt` | 2 | 0 | 2dp → `Bar`、8dp → `Inset` |
+| `AlbumSelectionSheet.kt` | 1 | 0 | 2dp → `Bar`（顺手把抽屉顶角 20dp 也走 `Group`） |
+| `OtherAlbumsScreen.kt` | 1 | 0 | 8dp → `Inset` |
+
+**新建的 6 个令牌（全部逐位同值，所以零观感）**：
+
+- `LqShapes` 加 4 档 + `LqRadius` 4 个门面 getter：`card`=16dp（卡片 / 分组行 / 弹窗预览块 / 图集封面）、
+  `innerBox`=14dp（弹窗玻璃标签预览、输入框、往年今天横幅）、`microChip`=9dp（整理范围页的「重置」「扫描」小按钮）、
+  `bar`=2dp（拖拽手柄 / 进度条轨道）；
+- `LqPalette` 加 2 个角色：`selectionThumb`（深 #48484A / 浅纯白，分段控件滑块底）、
+  `selectionVeil`（#33007AFF，图集封面选中蒙层）；门面是 `LqColor.selectionThumb(dark)` / `LqColor.SelectionVeil`；
+- `LqIconTint.AlbumFallback`（#7986CB，图集没有自定义颜色时的兜底封面色），`byHex` 同步。
+
+### 三、怎么证的零像素差异
+
+1. 新建 `app/src/test/java/com/tabula/v3/ui/components/AlbumFamilyScreenshotTest.kt`，7 张 golden：
+   `AppAlbumCard` 浅/暗（选中态）、`CleanupScopeSection` 浅/暗、`AlbumCleanupScopePage` 浅/暗、`OtherAlbumsScreen` 浅；
+2. 改代码**前**先 record 一次，把 7 张 PNG 拷到系统临时目录；改完再 record 一次；
+3. `PIL ImageChops.difference(before, after).getbbox()` ⇒ **7 张全部 None**。
+
+**覆盖面要说清**：这 7 张覆盖 **28/50** 处。剩下 22 处在**弹层**（`AlbumDialogs` 8、`AlbumPickerDialog` 2、
+`AlbumSelectionSheet` 1、`AlbumTopBarArea` 的下拉菜单 2）与 **VM 重的页面**（`AlbumTagManagementScreen` 7、
+`AlbumViewScreen` 2）—— 这两类在 Robolectric 里截不到（独立 window / 依赖 ViewModel），只能靠「逐位同值」推理，
+**没截图对照**。补验证时按 `## r958` §五 的思路走真机。
+
+### 四、门禁与出货
+
+- 门禁 **1762 / 0 失败 / 8 skipped**（1755 + 7 张新 golden）+ detekt **0** + lint **0 Error / 225 warning / 2 Information**；
+- 基线 `docs/visual-literal-baseline.txt` 由工具收紧：**284 处 / 60 文件 → 234 处 / 48 文件**；
+- 出货 `两清-r967-图集族50处视觉字面量收口-0.62.89.apk`（134,735,847 B，md5 `3fb019cf042a42d23f46e1e0b41a0864`，aapt2 777，dex 20 / 最高 207，红线 PASS）。
+
+### 五、欠的复验
+
+- **没装设备**：模拟器与真机都没跑。golden 只证「Compose 栅格化结果相同」，玻璃/真机字体差异它不管；
+- r958 / r959 / r960 / r965 / r966 / r967 的真机复验全欠着；
+- 下一批按用户拍板顺序是**查看器族**，动前仍要先把方案做成选择题。
+
 ## r966（2026-12-11）—— `LqShapes` 9 个零调用 `xxxShape()` 收口 + `badge`/`inset` 注释校准（出货 776）
 
 ### 一、为什么开这一轮
@@ -290,7 +349,7 @@ r965 出货后用户要求「用新眼睛复查」。复查（只读，未改码
 ### 四、没做的
 
 - 真机仍未验（`adb devices` 只有模拟器，本轮也没起模拟器）。
-- P1-16 剩余 **284 处 / 60 文件**未开工；下一批按用户拍板顺序：**图集族 → 查看器族 → NAS 族**，动新域前先出选择题。
+- P1-16 剩余 **234 处 / 48 文件**未开工（图集族已于 r967 结项）；下一批按用户拍板顺序：**查看器族 → NAS 族**，动新域前先出选择题。
 
 ## r965（2026-12-11）—— P1-16 设置族 31 处字面量清零（基线 315→284；出货 775）
 
