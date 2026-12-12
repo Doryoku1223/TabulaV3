@@ -88,6 +88,7 @@ import com.tabula.v3.ui.theme.TabulaColors
 import java.time.Instant
 import java.time.ZoneId
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqIconTint
 import com.tabula.v3.ui.theme.LqRadius
 
 /**
@@ -1274,7 +1275,7 @@ internal fun NasAutoMaintenanceNotice(vm: NasSyncViewModel, hasBacklog: Boolean)
                 fontSize = LqFont.Micro,
                 color = when {
                     scanning -> LqColor.AccentBlue
-                    failed -> Color(0xFFFF9500)
+                    failed -> LqIconTint.Amber
                     else -> LqColor.secondaryText()
                 }
             )

@@ -88,6 +88,9 @@ import com.tabula.v3.ui.components.ViewerSwipeHints
 import com.tabula.v3.ui.components.lqCardColor
 import com.tabula.v3.ui.components.lqScreenBackground
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqIconTint
+import com.tabula.v3.ui.theme.LqRadius
+import com.tabula.v3.ui.theme.LqSurfaceTone
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import kotlinx.coroutines.delay
@@ -366,7 +369,7 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                                 checked > 0 -> pluralStringResource(R.plurals.nas_dup_verify_done, checked, checked)
                                 else -> stringResource(R.string.nas_dup_verify_auto)
                             },
-                            color = if (differsCount > 0 && !verify.running) Color(0xFFFF9500) else secondaryTextColor,
+                            color = if (differsCount > 0 && !verify.running) LqIconTint.Amber else secondaryTextColor,
                             fontSize = LqFont.Caption,
                             maxLines = 1
                         )
@@ -597,7 +600,7 @@ fun NasDuplicateCollectionScreen(onBack: () -> Unit) {
                     BatchActionItem(
                         icon = Icons.Rounded.DeleteForever,
                         label = stringResource(R.string.nas_dup_quarantine_all_groups),
-                        tint = if (allCount == 0) secondaryTextColor else Color(0xFFFF453A),
+                        tint = if (allCount == 0) secondaryTextColor else LqIconTint.Red,
                         onClick = { if (allCount > 0) batchWholeGroupConfirm = true }
                     )
                 }
@@ -791,7 +794,7 @@ private fun DuplicateGroupCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(LqRadius.Card))
             .background(cardColor)
             // r673：长按整卡进选择；选择态下点卡面切换选中（子行仍各自响应查看/保留）。
             .combinedClickable(
@@ -824,7 +827,7 @@ private fun DuplicateGroupCard(
                         .border(
                             width = 1.dp,
                             color = if (selected) Color.Transparent
-                            else Color(0xFF7C8698).copy(alpha = 0.55f),
+                            else LqSurfaceTone.Stroke.copy(alpha = 0.55f),
                             shape = CircleShape
                         ),
                     contentAlignment = Alignment.Center
@@ -885,7 +888,7 @@ private fun DuplicateGroupCard(
         // r668（用户：「选中同组所有照片，整组保留不起作用」）：全部勾保留 = 一个决定 ——
         // 组从清单消失并持久化（VM 里记签名），不再只是把按钮置灰。
         val victims = com.liangqing.photos.deck.NasDuplicateKeepPlan.victimsOf(group, keptPaths)
-        val movingColor = if (verdict == NasContentCheck.Verdict.DIFFERS) Color(0xFFFF9500) else LqColor.AccentBlue
+        val movingColor = if (verdict == NasContentCheck.Verdict.DIFFERS) LqIconTint.Amber else LqColor.AccentBlue
         Text(
             com.liangqing.photos.deck.NasDuplicateKeepPlan.actionLabel(group, keptPaths).let {
                 stringResource(it.resId, *it.args.toTypedArray())
@@ -918,7 +921,7 @@ private fun DuplicateGroupCard(
             )
             GroupActionChip(
                 text = stringResource(R.string.nas_dup_quarantine_all_groups),
-                color = Color(0xFFFF453A),
+                color = LqIconTint.Red,
                 enabled = members.isNotEmpty(),
                 onClick = onQuarantineAll,
                 modifier = Modifier.weight(1f)
@@ -929,7 +932,7 @@ private fun DuplicateGroupCard(
             // 首行右缘也齐卡边，不再参差。
             com.tabula.v3.ui.components.JustifiedNoteText(
                 text = stringResource(R.string.nas_dup_differs_note),
-                color = Color(0xFFFF9500),
+                color = LqIconTint.Amber,
                 style = androidx.compose.ui.text.TextStyle(
                     fontSize = LqFont.Micro,
                     lineHeight = 15.sp
@@ -969,14 +972,14 @@ private fun VerdictBadge(verdict: NasContentCheck.Verdict?, verifying: Boolean) 
         verdict == NasContentCheck.Verdict.SAME ->
             stringResource(R.string.nas_dup_verdict_same) to com.tabula.v3.ui.theme.TabulaColors.SuccessGreen
         verdict == NasContentCheck.Verdict.DIFFERS ->
-            stringResource(R.string.nas_dup_verdict_differs) to Color(0xFFFF9500)
+            stringResource(R.string.nas_dup_verdict_differs) to LqIconTint.Amber
         verdict == NasContentCheck.Verdict.UNKNOWN ->
             stringResource(R.string.nas_dup_verdict_unknown) to LqColor.secondaryText()
         else -> stringResource(R.string.nas_dup_verdict_size_only) to LqColor.secondaryText()
     }
     Box(
         Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(LqRadius.Badge))
             .background(color.copy(alpha = 0.16f))
             .padding(horizontal = 6.dp, vertical = 2.dp)
     ) {
@@ -1013,7 +1016,7 @@ private fun DuplicateMemberRow(
         Box(
             Modifier
                 .size(60.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(LqRadius.Inset))
                 .onGloballyPositioned { coordinates ->
                     val bounds = coordinates.boundsInRoot()
                     rect = SourceRect(

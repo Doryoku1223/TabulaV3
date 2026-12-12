@@ -372,7 +372,7 @@ fun MediaBrowser(
                             .aspectRatio(1f)
                             .padding(2.dp)
                             .scale(selectionScale)
-                            .clip(RoundedCornerShape(4.dp))
+                            .clip(RoundedCornerShape(LqRadius.Thumbnail))
                             .background(tileColor)
                             .onGloballyPositioned { itemCoords = it }
                             .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, 
@@ -425,6 +425,8 @@ fun MediaBrowser(
                                         modifier = Modifier
                                             .background(
                                                 color = Color.Black.copy(alpha = 0.6f),
+                                                // r970：这一档 3dp **故意保留字面量**：宫格封面走 LqRadius.Thumbnail(4dp)，
+                                                // 而方签只有 3dp 高约 20dp，并到 4dp 会改像素；相邻档差 1dp 不值这个代价。
                                                 shape = RoundedCornerShape(3.dp)
                                             )
                                             .padding(horizontal = 4.dp, vertical = 2.dp)
@@ -546,7 +548,7 @@ fun MediaBrowser(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        thumbnail(item, Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)))
+                        thumbnail(item, Modifier.size(56.dp).clip(RoundedCornerShape(LqRadius.Inset)))
                         Column(Modifier.weight(1f)) {
                             Text(
                                 item.title,

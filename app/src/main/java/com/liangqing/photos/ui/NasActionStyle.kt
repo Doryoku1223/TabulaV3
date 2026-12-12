@@ -2,6 +2,7 @@ package com.liangqing.photos.ui
 
 import androidx.compose.ui.graphics.Color
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqSurfaceTone
 
 /**
  * r266：NAS 同步页的三档按钮规格。
@@ -47,7 +48,7 @@ object NasActionStyle {
             contentColor = if (dark) Color.White else LqColor.OnPrimaryAction,
             outlined = true,
             // r640：浅色实色灰边（与 r640 开关闭态 E9E9EB 同语言）；深色透明白在暗底已可辨。
-            borderColor = if (dark) Color.White.copy(alpha = 0.30f) else Color(0xFF7C8698).copy(alpha = 0.75f)
+            borderColor = if (dark) Color.White.copy(alpha = 0.30f) else LqSurfaceTone.Stroke.copy(alpha = 0.75f)
         )
         NasActionKind.TEXT -> NasActionSpec(
             heightDp = 0,

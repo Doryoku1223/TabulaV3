@@ -96,7 +96,9 @@ class GlassContrastGuardrailTest {
         // r641（报障⑩续）：NasActionStyle SECONDARY 显式描边。
         Pin(
             "com/liangqing/photos/ui/NasActionStyle.kt",
-            "borderColor = if (dark) Color.White.copy(alpha = 0.30f) else Color(0xFF7C8698).copy(alpha = 0.75f)",
+            // r970：取值从字面量收进 LqSurfaceTone.Stroke（逐位同值 #7C8698），
+            // 钉子改成守「显式 borderColor + 用那档灰蓝令牌」；值本身由 LqSurfaceToneTest 钉住。
+            "borderColor = if (dark) Color.White.copy(alpha = 0.30f) else LqSurfaceTone.Stroke.copy(alpha = 0.75f)",
             "r641：NAS 动作条次按钮必须显式 borderColor（默认 outlineVariant=19% 透明白，浅色玻璃隐形）"
         )
     )

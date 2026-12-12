@@ -25,6 +25,9 @@ object LqRadius {
     /** 宫格瓦片封面（相册页、图库、回收站、四清单同一档）。 */
     val Tile: Dp get() = ClassicDesign.Light.shapes.tile
 
+    /** 宫格瓦片里的小图 / 角标（r970）：四清单宫格封面、隔离区「已暂存」角标。 */
+    val Thumbnail: Dp get() = ClassicDesign.Light.shapes.thumbnail
+
     /**
      * 卡片里的小块：32dp 图标底、数值气泡，预览里的照片卡
      * （个性化页 50×67 固定比例卡），以及 44–60dp 的缩略图方块。

@@ -47,6 +47,9 @@ import com.tabula.v3.ui.theme.LqFont
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqRadius
+import com.tabula.v3.ui.theme.LqSurfaceTone
+import com.tabula.v3.ui.theme.TabulaColors
 
 /**
  * 牌堆里的 NAS 卡片。
@@ -81,7 +84,7 @@ fun NasDeckCard(
 
     // r658（用户报障：整理「手机独有」时牌堆全是黑卡，一张图都不显示）：
     // 手机独有条目**没有 NAS 副本**（`nasPaths` 为空），原来这里直接 return，卡片只剩
-    // `Color(0xFF1A1A1A)` 的黑底 + 占位图标。改成退回本机取图 —— 缩略图与手机牌堆同源
+    // `LqSurfaceTone.PhotoBackdrop` 的黑底 + 占位图标。改成退回本机取图 —— 缩略图与手机牌堆同源
     // （`ContentResolver.loadThumbnail`），视频同样取首帧。
     val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(item.key) {
@@ -128,7 +131,7 @@ fun NasDeckCard(
                 spotColor = Color.Black.copy(alpha = 0.35f)
             )
             .clip(shape)
-            .background(Color(0xFF1A1A1A)),
+            .background(LqSurfaceTone.PhotoBackdrop),
         contentAlignment = Alignment.Center
     ) {
         val bitmap = frame
@@ -171,7 +174,7 @@ fun NasDeckCard(
             Modifier
                 .align(Alignment.TopStart)
                 .padding(8.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(LqRadius.Inset))
                 .background(Color.Black.copy(alpha = 0.55f))
                 .padding(horizontal = 7.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -179,7 +182,7 @@ fun NasDeckCard(
             Icon(
                 Icons.Outlined.CloudQueue,
                 contentDescription = null,
-                tint = Color(0xFFFFD54F),
+                tint = TabulaColors.EyeGold,
                 modifier = Modifier.size(11.dp)
             )
             androidx.compose.foundation.layout.Spacer(Modifier.size(4.dp))
@@ -192,7 +195,7 @@ fun NasDeckCard(
                     // task: deckdisposal-i18n —— 短文案也走资源，不再拼硬编码中文。
                     stringResource(com.liangqing.photos.deck.DeckDisposal.shortLabelResFor(item.source))
                 ),
-                color = Color(0xFFFFD54F),
+                color = TabulaColors.EyeGold,
                 fontSize = LqFont.Micro,
                 fontWeight = FontWeight.Medium
             )

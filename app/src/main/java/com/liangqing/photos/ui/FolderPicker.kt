@@ -47,6 +47,7 @@ import com.tabula.v3.ui.screens.Divider
 import com.tabula.v3.ui.screens.SectionHeader
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqRadius
 import kotlin.math.roundToInt
 
 /**
@@ -152,7 +153,7 @@ internal fun FolderPickerDialog(
                         .weight(1f)
                         .padding(start = 16.dp + gutter, end = 16.dp + gutter, top = 4.dp, bottom = 12.dp)
                         .navigationBarsPadding()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(LqRadius.Card))
                         .background(cardColor),
                     contentPadding = PaddingValues(bottom = PICKER_BOTTOM_CLEARANCE)
                 ) {
@@ -239,7 +240,7 @@ internal fun FolderRow(
         Box(
             Modifier
                 .size(32.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(LqRadius.Inset))
                 .background(LqColor.AccentBlue.copy(alpha = 0.15f)),
             contentAlignment = Alignment.Center
         ) {

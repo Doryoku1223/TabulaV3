@@ -344,7 +344,7 @@ fun QuarantineScreen(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .padding(4.dp)
-                                .clip(RoundedCornerShape(4.dp))
+                                .clip(RoundedCornerShape(LqRadius.Thumbnail))
                                 .background(MaterialTheme.colorScheme.error)
                                 .padding(horizontal = 5.dp, vertical = 2.dp)
                         )

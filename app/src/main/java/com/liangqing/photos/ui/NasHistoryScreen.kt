@@ -56,6 +56,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqRadius
+import com.tabula.v3.ui.theme.LqIconTint
 
 /**
  * 「同步历史报告」（spec 198，方案 A）。
@@ -72,19 +73,17 @@ fun NasHistoryScreen(onBack: () -> Unit) {
 
     val isDarkTheme = LocalIsDarkTheme.current
     val backgroundColor = LqColor.background(isDarkTheme)
-    val cardColor = when {
-        LocalLiquidGlassEnabled.current -> TabulaColors.LiquidGlass.GlassSurface
-        isDarkTheme -> Color(0xFF1C1C1E)
-        else -> Color.White
-    }
+    val isLiquidGlass = LocalLiquidGlassEnabled.current
+    // r970：两档面就是 LqColor.card（深 #1C1C1E / 浅纯白）—— 逐位同值，不再写 when 三支。
+    val cardColor = if (isLiquidGlass) TabulaColors.LiquidGlass.GlassSurface else LqColor.card(isDarkTheme)
     val textColor = when {
         // 液态玻璃深色档是深色渐变底，必须白字。
-        LocalLiquidGlassEnabled.current -> LqColor.primaryText(isDarkTheme)
+        isLiquidGlass -> LqColor.primaryText(isDarkTheme)
         isDarkTheme -> Color.White
         else -> Color.Black
     }
-    val secondaryTextColor = if (LocalLiquidGlassEnabled.current && isDarkTheme)
-        Color(0xFFD0D0D0) else LqColor.secondaryText()
+    val secondaryTextColor = if (isLiquidGlass && isDarkTheme)
+        TabulaColors.LiquidGlass.TextSecondaryDark else LqColor.secondaryText()
 
     LaunchedEffect(Unit) { vm.refreshScanHistory() }
 
@@ -160,7 +159,7 @@ private fun ReportCard(
             Text(
                 NasScanReport.headline(row).resolve(context),
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                color = if (row.outcome == NasScanReport.OUTCOME_OK) textColor else Color(0xFFFF9500)
+                color = if (row.outcome == NasScanReport.OUTCOME_OK) textColor else LqIconTint.Amber
             )
             Text(
                 NasScanReport.subline(row).joinToString("") { it.resolve(context) },
@@ -187,7 +186,7 @@ private fun ReportCard(
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(LqRadius.Inset))
                         .clickable(interactionSource = dirInteraction, indication = null) {
                             dirsExpanded = !dirsExpanded
                         }

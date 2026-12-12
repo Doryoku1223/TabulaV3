@@ -86,6 +86,64 @@ internal fun NasTileDark() {
     }
 }
 
+/**
+ * r970：四清单共用的宫格/列表浏览件（NAS 族 40 处视觉字面量都在它下游）。
+ *
+ * 三个 NAS 页面都要 ViewModel，JVM 预览渲染不了整屏；这里只搭「无网络、无 ViewModel」的
+ * 假数据，把宫格封面圆角、方签、实况徽标、选中圈与列表行一次性钉成基线。
+ */
+private fun nasBrowserItems() = listOf(
+    com.liangqing.photos.ui.BrowserItem("a", "IMG_0001", "2026-12-11 09:12", false, isLive = true),
+    com.liangqing.photos.ui.BrowserItem("b", "IMG_0002", "2026-12-11 09:13", false, badges = listOf("录屏")),
+    com.liangqing.photos.ui.BrowserItem("c", "VID_0003", "2026-12-11 09:14", true),
+    com.liangqing.photos.ui.BrowserItem("d", "IMG_0004", "2026-12-11 09:15", false)
+)
+
+@Preview(name = "light", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Composable
+internal fun NasBrowserGridLight() {
+    PreviewSurface(dark = false) {
+        com.liangqing.photos.ui.MediaBrowser(
+            items = nasBrowserItems(),
+            // 非选择模式：右上「录屏」方签（3dp 圆角）与右下实况徽标才会画出来。
+            mode = com.liangqing.photos.ui.MediaViewMode.GRID,
+            selected = emptySet(),
+            onToggle = {},
+            selectionMode = false,
+            onSelect = {},
+            onDeselect = {},
+            columns = 2,
+            tileColor = LqColor.fillStrong(false),
+            textColor = LqColor.primaryText(false),
+            secondaryTextColor = LqColor.secondaryText(false),
+            modifier = Modifier.width(240.dp).height(240.dp),
+            thumbnail = { _, m -> Box(m.fillMaxSize().background(LqColor.AccentBlue.copy(alpha = 0.25f))) }
+        )
+    }
+}
+
+@Preview(name = "dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+internal fun NasBrowserListDark() {
+    PreviewSurface(dark = true) {
+        com.liangqing.photos.ui.MediaBrowser(
+            items = nasBrowserItems(),
+            // 选择模式：右侧 22dp 选中圈（列表行那一条分支）。
+            mode = com.liangqing.photos.ui.MediaViewMode.LIST,
+            selected = setOf("b"),
+            onToggle = {},
+            selectionMode = true,
+            onSelect = {},
+            onDeselect = {},
+            tileColor = LqColor.fillStrong(true),
+            textColor = LqColor.primaryText(true),
+            secondaryTextColor = LqColor.secondaryText(true),
+            modifier = Modifier.width(300.dp).height(240.dp),
+            thumbnail = { _, m -> Box(m.fillMaxSize().background(LqColor.AccentBlue.copy(alpha = 0.25f))) }
+        )
+    }
+}
+
 @Preview(name = "light", uiMode = Configuration.UI_MODE_NIGHT_NO)
 @Composable
 internal fun SettingsItemLight() {

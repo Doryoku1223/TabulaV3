@@ -112,6 +112,8 @@ import com.tabula.v3.ui.screens.SettingsSwitchItem
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqIconTint
+import com.tabula.v3.ui.theme.LqRadius
+import com.tabula.v3.ui.theme.LqSurfaceTone
 
 /**
  * 外观完全复用应用既有设置页的构件（SectionHeader / SettingsGroup / Divider / SettingsSwitchItem），
@@ -151,11 +153,8 @@ fun NasSyncScreen(
     // 这里不能再叠一层半透明白，否则卡片会比其他设置页更亮。
     val backgroundColor = LqColor.background(isDarkTheme)
     val isLiquidGlass = LocalLiquidGlassEnabled.current
-    val cardColor = when {
-        isLiquidGlass -> TabulaColors.LiquidGlass.GlassSurface
-        isDarkTheme -> Color(0xFF1C1C1E)
-        else -> Color.White
-    }
+    // r970：两档面就是 LqColor.card（深 #1C1C1E / 浅纯白）—— 逐位同值，不再写 when 三支。
+    val cardColor = if (isLiquidGlass) TabulaColors.LiquidGlass.GlassSurface else LqColor.card(isDarkTheme)
     val textColor = when {
         // 液态玻璃深色档是深色渐变底，必须白字。
         isLiquidGlass -> LqColor.primaryText(isDarkTheme)
@@ -163,7 +162,7 @@ fun NasSyncScreen(
         else -> Color.Black
     }
     val secondaryTextColor = if (isLiquidGlass && isDarkTheme)
-        Color(0xFFD0D0D0) else LqColor.secondaryText()
+        TabulaColors.LiquidGlass.TextSecondaryDark else LqColor.secondaryText()
 
     val state = vm.state
     val policy = vm.policy
@@ -624,7 +623,7 @@ private fun PrimaryActionButton(
         // 长按 = 深度刷新（r377），LqButton 没有长按入口 —— 只在需要的那几处保留原实现。
         val interactionSource = remember { MutableInteractionSource() }
         Surface(
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(LqRadius.InnerBox),
             color = if (enabled) spec.containerColor else spec.containerColor.copy(alpha = 0.38f),
             modifier = modifier
                 .fillMaxWidth()
@@ -718,7 +717,7 @@ private fun StatusBanner(
                 Modifier
                     .size(8.dp)
                     .clip(CircleShape)
-                    .background(if (error) Color(0xFFFF3B30) else Color(0xFF34C759))
+                    .background(if (error) LqIconTint.RedAlt else LqIconTint.GreenAlt)
             )
             Spacer(Modifier.width(10.dp))
             Text(
@@ -1085,7 +1084,7 @@ private fun Divider(isDarkTheme: Boolean) {
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp)
             .height(1.dp)
-            .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFEFEFF1))
+            .background(LqSurfaceTone.hairlineStrong(isDarkTheme))
     )
 }
 
@@ -1096,9 +1095,9 @@ private fun Divider(isDarkTheme: Boolean) {
 private fun ConnectionStatusRow(vm: NasSyncViewModel, textColor: Color, secondaryTextColor: Color) {
     val status = vm.connectionStatus
     val dot = when (status) {
-        is ConnectionStatus.Ok -> Color(0xFF34C759)
-        is ConnectionStatus.Failed -> Color(0xFFFF3B30)
-        ConnectionStatus.Checking -> Color(0xFFFF9500)
+        is ConnectionStatus.Ok -> LqIconTint.GreenAlt
+        is ConnectionStatus.Failed -> LqIconTint.RedAlt
+        ConnectionStatus.Checking -> LqIconTint.Amber
         ConnectionStatus.Unknown -> LqColor.secondaryText()
     }
     val title = when (status) {
@@ -1154,7 +1153,7 @@ private fun ConnectionFields(vm: NasSyncViewModel) {
     // 「输入框、按钮浅色模式看不清」）。这里显式取色，不再依赖 scheme：
     // 深色用透明白、浅色用实灰，聚焦统一 AccentBlue，文字用 LqColor.primaryText。
     val isDark = LocalIsDarkTheme.current
-    val fieldBorderColor = if (isDark) Color(0x66FFFFFF) else Color(0xFFC7C7CD)
+    val fieldBorderColor = LqSurfaceTone.inputBorder(isDark)
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = LqColor.primaryText(isDark),
         unfocusedTextColor = LqColor.primaryText(isDark),
@@ -1259,7 +1258,7 @@ private fun PreviewCard(
                         preview.nasPathsToMove
                     ),
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                    color = Color(0xFFFF9500)
+                    color = LqIconTint.Amber
                 )
             }
 
