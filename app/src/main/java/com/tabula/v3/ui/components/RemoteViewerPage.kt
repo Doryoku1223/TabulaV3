@@ -42,6 +42,7 @@ import com.tabula.v3.R
 import com.tabula.v3.ui.components.MediaInfo
 import com.tabula.v3.ui.components.MediaInfoPill
 import com.tabula.v3.ui.theme.LqFont
+import com.tabula.v3.ui.theme.LqViewerTone
 import kotlinx.coroutines.launch
 
 /**
@@ -318,7 +319,7 @@ internal fun RemoteViewerPage(
                         failed -> androidx.compose.material3.TextButton(onClick = { attempt += 1 }) {
                             Text(
                                 stringResource(R.string.svo_load_failed),
-                                color = Color(0xFFFF6B6B),
+                                color = LqViewerTone.Danger,
                                 fontSize = LqFont.Caption
                             )
                         }

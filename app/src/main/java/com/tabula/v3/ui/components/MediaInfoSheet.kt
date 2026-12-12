@@ -78,13 +78,14 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import com.tabula.v3.R
 import com.tabula.v3.ui.theme.LqFont
+import com.tabula.v3.ui.theme.LqRadius
+import com.tabula.v3.ui.theme.LqViewerTone
 import com.tabula.v3.ui.util.findActivity
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 
-/** 主题里的金色瞳孔色，信息面板用它做唯一强调色。 */
-private val Accent = Color(0xFFFFD54F)
+/** 信息面板的唯一强调色（r968：从本地常量改成 [LqViewerTone.Accent]，值不变）。 */
 
 /**
  * 收起态的信息胶囊。默认只留这一枚，不挡画面；点一下展开抽屉。
@@ -104,7 +105,7 @@ fun MediaInfoPill(
     Row(
         modifier = modifier
             .clip(GlassShape.Pill)
-            .background(Color(0xFF141416).copy(alpha = 0.62f))
+            .background(LqViewerTone.Pill)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onToggle() }
             .padding(horizontal = if (compact) 10.dp else 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -113,7 +114,7 @@ fun MediaInfoPill(
         Icon(
             Icons.Filled.Info,
             contentDescription = null,
-            tint = Accent,
+            tint = LqViewerTone.Accent,
             modifier = Modifier.size(15.dp)
         )
         if (!compact) {
@@ -134,7 +135,7 @@ fun MediaInfoPill(
             Text(
                 // task: mediainfo-sheet-crashlog
                 text = stringResource(R.string.mis_pill_detail),
-                color = Accent,
+                color = LqViewerTone.Accent,
                 fontSize = LqFont.Caption,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
@@ -235,7 +236,7 @@ fun MediaInfoSheet(
                     }
                 }
                 .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
-                .background(Color(0xFF1C1C1E))
+                .background(LqViewerTone.Sheet)
                 // task: inset-audit —— 与全仓其余 41 处统一成同一套导航栏 inset 写法
                 // （原先写的是 windowInsetsPadding 包一层 WindowInsets.navigationBars，语义相同、只是多一种拼法）。
                 .navigationBarsPadding()
@@ -246,7 +247,7 @@ fun MediaInfoSheet(
                     .padding(top = 9.dp, bottom = 4.dp)
                     .width(40.dp)
                     .height(4.dp)
-                    .clip(RoundedCornerShape(3.dp))
+                    .clip(RoundedCornerShape(LqRadius.Dot))
                     .background(Color.White.copy(alpha = 0.22f))
                     .align(Alignment.CenterHorizontally)
             )
@@ -299,7 +300,7 @@ fun MediaInfoSheet(
                 info.sections.forEach { section ->
                     Text(
                         text = stringResource(section.titleRes),
-                        color = Accent.copy(alpha = 0.92f),
+                        color = LqViewerTone.Accent.copy(alpha = 0.92f),
                         fontSize = LqFont.Micro,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 1.2.sp,
@@ -308,7 +309,7 @@ fun MediaInfoSheet(
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(LqRadius.InnerBox))
                             .background(Color.White.copy(alpha = 0.045f))
                     ) {
                         section.rows.forEachIndexed { index, row ->
@@ -355,7 +356,7 @@ private fun InfoRowView(row: InfoRow, value: String, onClick: () -> Unit) {
         )
         Text(
             text = value,
-            color = if (row.accent) Color(0xFF9FE0B0) else Color(0xFFF2F2F5),
+            color = if (row.accent) LqViewerTone.ValueAccent else LqViewerTone.Value,
             fontSize = LqFont.Caption,
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.End
@@ -365,7 +366,7 @@ private fun InfoRowView(row: InfoRow, value: String, onClick: () -> Unit) {
             Icon(
                 Icons.Outlined.ContentCopy,
                 contentDescription = stringResource(R.string.mis_cd_copy),
-                tint = Accent.copy(alpha = 0.75f),
+                tint = LqViewerTone.Accent.copy(alpha = 0.75f),
                 modifier = Modifier.size(13.dp)
             )
         }
@@ -498,7 +499,7 @@ fun VideoPlayerSurface(
                 playback.errorText?.let {
                     Text(
                         stringResource(R.string.mis_video_error_prefix, it),
-                        color = Color(0xFFFF6B6B),
+                        color = LqViewerTone.Danger,
                         fontSize = LqFont.Caption,
                         modifier = Modifier.padding(16.dp)
                     )
@@ -519,7 +520,9 @@ fun VideoPlayerSurface(
                     Modifier
                         .fillMaxWidth()
                         .background(
-                            Brush.verticalGradient(listOf(Color(0xFF101113), Color(0xFF0B0C0E)))
+                            Brush.verticalGradient(
+                                listOf(LqViewerTone.ControlsGradientStart, LqViewerTone.ControlsGradientEnd)
+                            )
                         )
                         .padding(start = 14.dp, end = 10.dp, top = 4.dp, bottom = 8.dp)
                 ) {
@@ -644,7 +647,7 @@ private fun IconButtonBox(
     Box(
         Modifier
             .size(30.dp)
-            .clip(RoundedCornerShape(9.dp))
+            .clip(RoundedCornerShape(LqRadius.MicroChip))
             .background(Color.White.copy(alpha = 0.07f))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
@@ -696,7 +699,7 @@ private fun VideoProgressBar(
                 .fillMaxWidth()
                 .height(4.dp)
                 .align(Alignment.CenterStart)
-                .clip(RoundedCornerShape(3.dp))
+                .clip(RoundedCornerShape(LqRadius.Dot))
                 .background(Color.White.copy(alpha = 0.16f))
         )
         Box(
@@ -704,7 +707,7 @@ private fun VideoProgressBar(
                 .fillMaxWidth(buffered)
                 .height(4.dp)
                 .align(Alignment.CenterStart)
-                .clip(RoundedCornerShape(3.dp))
+                .clip(RoundedCornerShape(LqRadius.Dot))
                 .background(Color.White.copy(alpha = 0.24f))
         )
         Box(
@@ -712,8 +715,8 @@ private fun VideoProgressBar(
                 .fillMaxWidth(shown)
                 .height(4.dp)
                 .align(Alignment.CenterStart)
-                .clip(RoundedCornerShape(3.dp))
-                .background(Accent)
+                .clip(RoundedCornerShape(LqRadius.Dot))
+                .background(LqViewerTone.Accent)
         )
         if (widthPx > 0f) {
             Box(

@@ -80,7 +80,8 @@ class MediaInfoSheetWideLiftTest {
     fun `background is painted before the padding so the lift does not tear the sheet`() {
         val s = sheet()
         val liftVal = s.indexOf("LqResponsive.bottomDockBottomPadding()")
-        val background = s.indexOf(".background(Color(0xFF1C1C1E))")
+        // r968：抽屉底从字面量换成 LqViewerTone.Sheet（同值），锚点跟着改 —— 断言本身不变。
+        val background = s.indexOf(".background(LqViewerTone.Sheet)")
         val nav = s.indexOf(".navigationBarsPadding()")
         val apply = s.indexOf(".padding(bottom = sheetBottomPad)")
         assertTrue("抽屉底色的那一行没找到，锚点失效请更新测试", background >= 0)

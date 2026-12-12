@@ -32,6 +32,10 @@ import com.tabula.v3.ui.components.LivePhotoMiniBadge
 import com.tabula.v3.ui.components.MediaInfoBuilders
 import com.tabula.v3.ui.components.MediaInfoPill
 import com.tabula.v3.ui.components.MediaInfoSheet
+import com.tabula.v3.ui.components.OcrTextSheet
+import com.tabula.v3.ui.components.SwipeHintLayers
+import com.tabula.v3.ui.components.ViewerActionPill
+import com.tabula.v3.ui.components.ViewerSwipeHints
 import com.tabula.v3.ui.components.NasGalleryTile
 import com.tabula.v3.ui.screens.SettingsItem
 import com.tabula.v3.ui.theme.LqColor
@@ -298,5 +302,76 @@ internal fun InfoPanelPreview() {
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 24.dp)
         )
         MediaInfoSheet(info = info, onDismiss = {}, modifier = Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+/**
+ * r968：查看器族字面量收口的像素证据（固定深色，不分浅深，所以只有一条）。
+ *
+ * - OCR 浮层：钉抽屉底 / 「收起」链接蓝 / 小圆角；
+ * - 动作胶囊：钉 #141416 62% 胶囊底；
+ * - 手势提示条：钉 20dp 胶囊与上滑绿 / NAS 下滑灰（提示条的透明度按 progress 走，一帧只能看一条）。
+ */
+@Preview(name = "ocr")
+@Composable
+internal fun ViewerOcrPanelPreview() {
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        Box(Modifier.align(Alignment.BottomCenter)) {
+            OcrTextSheet(
+                text = "松下问童子，言师采药去。\n只在此山中，云深不知处。\n\n这一行用来验正文的滚动区与字色。",
+                onDismiss = {}
+            )
+        }
+    }
+}
+
+@Preview(name = "pill")
+@Composable
+internal fun ViewerActionPillPreview() {
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ViewerActionPill(
+                icon = Icons.Rounded.LocationOn,
+                contentDescription = "隔离",
+                onClick = {},
+                backdropLayer = null
+            )
+            Spacer(Modifier.width(8.dp))
+            ViewerActionPill(
+                icon = Icons.Rounded.PhotoLibrary,
+                contentDescription = "归类",
+                onClick = {}
+            )
+        }
+    }
+}
+
+@Preview(name = "hint-up")
+@Composable
+internal fun ViewerSwipeHintUpPreview() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        SwipeHintLayers(
+            progress = { -1f },
+            isExiting = false,
+            canUp = true,
+            canDown = false,
+            hints = ViewerSwipeHints.local(context)
+        )
+    }
+}
+
+@Preview(name = "hint-down")
+@Composable
+internal fun ViewerSwipeHintDownPreview() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        SwipeHintLayers(
+            progress = { 1f },
+            isExiting = false,
+            canUp = false,
+            canDown = true,
+            hints = ViewerSwipeHints.nasQuarantine(context)
+        )
     }
 }

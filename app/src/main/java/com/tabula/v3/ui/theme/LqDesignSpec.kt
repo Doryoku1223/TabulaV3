@@ -136,7 +136,9 @@ data class LqShapes(
     /** 小胶囊 / 描边小按钮（整理范围页的「重置」「扫描」）。 */
     val microChip: Dp = 9.dp,
     /** 细条：拖拽手柄、进度条轨道。 */
-    val bar: Dp = 2.dp
+    val bar: Dp = 2.dp,
+    /** 更细的一档：查看器抽屉把手、视频进度条、信息行的小色块。 */
+    val dot: Dp = 3.dp
 )
 
 /** 字号档位（八档，与 [LqFont] 一一对应）。 */

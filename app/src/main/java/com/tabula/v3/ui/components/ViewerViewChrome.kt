@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import com.tabula.v3.R
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqRadius
+import com.tabula.v3.ui.theme.LqViewerTone
 
 /**
  * r870（P3-07）：查看器里的「图里的文字」浮层。
@@ -117,7 +119,7 @@ internal fun OcrTextSheet(
                     } while (event.changes.any { it.pressed })
                 }
             }
-            .background(Color(0xFF1C1C1E), RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+            .background(LqViewerTone.Sheet, RoundedCornerShape(topStart = LqRadius.Group, topEnd = LqRadius.Group))
             .navigationBarsPadding()
             .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = sheetBottomPad)
     ) {
@@ -135,10 +137,10 @@ internal fun OcrTextSheet(
                 // 文案刻意不用「关闭」：顶栏那颗才是关闭查看器，这里只收起浮层
                 // （VideoControlsPlacementTest 也钉着「全文件只有一处『关闭』」）。
                 text = stringResource(R.string.svo_collapse),
-                color = Color(0xFF0A84FF),
+                color = LqViewerTone.Link,
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(LqRadius.Inset))
                     .clickable(onClick = onDismiss)
                     .padding(horizontal = 10.dp, vertical = 6.dp)
             )
@@ -218,7 +220,7 @@ internal fun ViewerActionPill(
         Row(
             modifier = rowModifier
                 .clip(GlassShape.Pill)
-                .background(Color(0xFF141416).copy(alpha = 0.62f)),
+                .background(LqViewerTone.Pill),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -252,7 +254,7 @@ internal fun BoxScope.SwipeHintLayers(
                 // r757：原来 24dp —— 页码条（statusBar 以下 ≈ 44dp）的下沿被压住一小截。
                 .padding(top = ViewerSwipePolicy.HINT_TOP_PADDING_DP.dp)
                 .graphicsLayer { alpha = (-progress()).coerceIn(0f, 1f) }
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(LqRadius.Group))
                 .background(hints.upTint.copy(alpha = 0.85f))
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -279,7 +281,7 @@ internal fun BoxScope.SwipeHintLayers(
                 .navigationBarsPadding()
                 .padding(bottom = 120.dp)
                 .graphicsLayer { alpha = progress().coerceIn(0f, 1f) }
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(LqRadius.Group))
                 .background(hints.downTint.copy(alpha = 0.85f))
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

@@ -55,5 +55,8 @@ object LqRadius {
     /** 细条：拖拽手柄、进度条轨道（r967）。 */
     val Bar: Dp get() = ClassicDesign.Light.shapes.bar
 
+    /** 更细的一档：查看器抽屉把手、视频进度条、信息行的小色块（r968）。 */
+    val Dot: Dp get() = ClassicDesign.Light.shapes.dot
+
     fun shape(radius: Dp) = androidx.compose.foundation.shape.RoundedCornerShape(radius)
 }
