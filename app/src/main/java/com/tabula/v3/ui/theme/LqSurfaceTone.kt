@@ -3,14 +3,15 @@ package com.tabula.v3.ui.theme
 import androidx.compose.ui.graphics.Color
 
 /**
- * r970：卡片 / 表单上还缺的四个**面与细线**角色。
+ * r970：卡片 / 表单上缺的四条**面与细线**。两类，别混在一起想：
  *
- * ## 为什么单独一个对象
- *
- * [LqPalette] 的角色是「一整屏的面和字」，每个角色全 App 只有一个值；这四个不是那种角色：
- * 照片占位底永远深、灰蓝描边明暗同值、分隔线与输入框描边则是**另一档**的明暗对
- * （不是 [LqPalette.hairline] / [LqPalette.border] 那两个值）。
- * 硬塞进调色板会在浅色实例里写一份深色值，下一个人必然以为写错了 —— 与 [LqViewerTone] 同一个理由。
+ * 1. **与明暗无关的固定色**：[PhotoBackdrop] 永远近黑（照片占位底），[Stroke] 明暗同值。
+ *    它们进不了 [LqPalette] —— 调色板每个角色都有浅 / 深两份，硬塞就得在浅色实例里
+ *    写一份深色值，下一个人必然当成笔误。与 [LqViewerTone] 同一个理由。
+ * 2. **一对明暗值**：[hairlineStrong] / [inputBorder] 形态上确实是调色板角色，
+ *    但它们是 [LqPalette.hairline] / [LqPalette.border] 的**另一档旁支**，目前只有 NAS 设置族在用。
+ *    并进 [LqPalette] 会让以后每套 spec 都多出两个「同族第二档」要填，换不来任何页面好处 ——
+ *    **等第二个页面族也要这一对时再并**，那才是有两个消费者的真角色。
  *
  * ## 取值来源
  *

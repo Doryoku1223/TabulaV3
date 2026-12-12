@@ -155,12 +155,9 @@ fun NasSyncScreen(
     val isLiquidGlass = LocalLiquidGlassEnabled.current
     // r970：两档面就是 LqColor.card（深 #1C1C1E / 浅纯白）—— 逐位同值，不再写 when 三支。
     val cardColor = if (isLiquidGlass) TabulaColors.LiquidGlass.GlassSurface else LqColor.card(isDarkTheme)
-    val textColor = when {
-        // 液态玻璃深色档是深色渐变底，必须白字。
-        isLiquidGlass -> LqColor.primaryText(isDarkTheme)
-        isDarkTheme -> Color.White
-        else -> Color.Black
-    }
+    // r971：深色底（深色主题、液态玻璃深色档）白字、浅色黑字 —— 这就是 `LqColor.primaryText`
+    // 那一对，三条分支收成一次取值。
+    val textColor = LqColor.primaryText(isDarkTheme)
     val secondaryTextColor = if (isLiquidGlass && isDarkTheme)
         TabulaColors.LiquidGlass.TextSecondaryDark else LqColor.secondaryText()
 
