@@ -75,6 +75,7 @@ import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqIconTint
 import com.tabula.v3.ui.components.LqTopBar
 import com.tabula.v3.ui.components.LqResponsive
 import com.tabula.v3.ui.components.LqWidthClass
@@ -102,24 +103,13 @@ fun TutorialScreen(
     val isLiquidGlass = LocalLiquidGlassEnabled.current
     
     // 主题色配置
-    val backgroundColor = when {
-        isDarkTheme -> Color.Black
-        else -> Color(0xFFF2F2F7)
-    }
-    val cardColor = when {
-        isLiquidGlass -> TabulaColors.LiquidGlass.GlassSurface
-        isDarkTheme -> Color(0xFF1C1C1E)
-        else -> Color.White
-    }
-    val textColor = when {
-        // 液态玻璃深色档是深色渐变底，必须白字。
-        isLiquidGlass -> LqColor.primaryText(isDarkTheme)
-        isDarkTheme -> Color.White
-        else -> Color.Black
-    }
+    // r972：三档都是已有按明暗取值的令牌（canvas / card / primaryText）—— 逐位同值，不再写三分支。
+    val backgroundColor = LqColor.background(isDarkTheme)
+    val cardColor = if (isLiquidGlass) TabulaColors.LiquidGlass.GlassSurface else LqColor.card(isDarkTheme)
+    val textColor = LqColor.primaryText(isDarkTheme)
     // r276/#85：深色不再自留 8E8E93 档（对黑背景 4.6:1 不达小字 AA），并入 LqColor.secondaryText —— 浅色零变化。
     val secondaryTextColor = if (isLiquidGlass) {
-        if (isDarkTheme) Color(0xFFD0D0D0) else TabulaColors.LiquidGlass.TextSecondary
+        if (isDarkTheme) TabulaColors.LiquidGlass.TextSecondaryDark else TabulaColors.LiquidGlass.TextSecondary
     } else {
         LqColor.secondaryText()
     }
@@ -317,7 +307,7 @@ private fun SwipeGestureTutorialPage(
         // 手势说明列表 - 按照实际功能修正
         GestureExplanationItem(
             icon = Icons.Rounded.KeyboardArrowUp,
-            iconColor = Color(0xFFFF3B30), // Red
+            iconColor = LqIconTint.RedAlt,
             title = stringResource(R.string.tutorial_gesture_up_title),
             description = stringResource(R.string.tutorial_gesture_up_desc),
             cardColor = cardColor,
@@ -329,7 +319,7 @@ private fun SwipeGestureTutorialPage(
         
         GestureExplanationItem(
             icon = Icons.Rounded.KeyboardArrowDown,
-            iconColor = Color(0xFF34C759), // Green
+            iconColor = LqIconTint.GreenAlt,
             title = stringResource(R.string.tutorial_gesture_down_title),
             description = stringResource(R.string.tutorial_gesture_down_desc),
             cardColor = cardColor,
@@ -477,7 +467,7 @@ private fun SwipeGestureAnimationDemo(
         modifier = Modifier
             .fillMaxWidth()
             .height(220.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(LqRadius.Group))
             .background(cardColor),
         contentAlignment = Alignment.Center
     ) {
@@ -501,7 +491,7 @@ private fun SwipeGestureAnimationDemo(
         GestureIndicator(
             icon = Icons.Rounded.KeyboardArrowUp,
             label = stringResource(R.string.tutorial_indicator_mark),
-            color = Color(0xFFFF3B30),
+            color = LqIconTint.RedAlt,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = 16.dp)
@@ -512,7 +502,7 @@ private fun SwipeGestureAnimationDemo(
         GestureIndicator(
             icon = Icons.Rounded.KeyboardArrowDown,
             label = stringResource(R.string.tutorial_indicator_sort),
-            color = Color(0xFF34C759),
+            color = LqIconTint.GreenAlt,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 16.dp)
@@ -589,7 +579,7 @@ private fun GestureExplanationItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(LqRadius.Card))
             .background(cardColor)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -644,7 +634,7 @@ private fun TutorialFeatureItem(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(LqRadius.Card))
             .background(cardColor)
             .padding(16.dp)
     ) {
@@ -687,7 +677,7 @@ private fun AlbumManagementTutorialPage(
         Icon(
             imageVector = Icons.Outlined.Collections,
             contentDescription = null,
-            tint = Color(0xFF34C759),
+            tint = LqIconTint.GreenAlt,
             modifier = Modifier.size(48.dp)
         )
         
@@ -786,9 +776,11 @@ private fun AlbumGridDemo(
         label = "highlight"
     )
     
+    // r972：#AF52DE 没有同值令牌（LqIconTint.Purple 是另一档 #BF5AF2），保留字面量：
+    // 它只是演示图集卡片上的一个装饰色块，不参与任何页面角色，后续要收再说。
     val albumColors = listOf(
-        Color(0xFFFF3B30),
-        Color(0xFF34C759),
+        LqIconTint.RedAlt,
+        LqIconTint.GreenAlt,
         LqColor.AccentBlue,
         Color(0xFFAF52DE)
     )
@@ -805,7 +797,7 @@ private fun AlbumGridDemo(
         modifier = Modifier
             .fillMaxWidth()
             .height(160.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(LqRadius.Group))
             .background(cardColor)
             .padding(16.dp),
         contentAlignment = Alignment.Center
@@ -873,7 +865,7 @@ private fun RecycleBinTutorialPage(
         Icon(
             imageVector = Icons.Outlined.Delete,
             contentDescription = null,
-            tint = Color(0xFFFF9F0A),
+            tint = LqIconTint.Orange,
             modifier = Modifier.size(48.dp)
         )
         
@@ -964,7 +956,7 @@ private fun RecycleBinDemo(
         modifier = Modifier
             .fillMaxWidth()
             .height(160.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(LqRadius.Group))
             .background(cardColor),
         contentAlignment = Alignment.Center
     ) {
@@ -980,7 +972,7 @@ private fun RecycleBinDemo(
             
             // 桶身
             drawRoundRect(
-                color = Color(0xFFFF9F0A).copy(alpha = 0.3f),
+                color = LqIconTint.Orange.copy(alpha = 0.3f),
                 topLeft = Offset(binX, binY + 8.dp.toPx()),
                 size = Size(binWidth, binHeight - 8.dp.toPx()),
                 cornerRadius = CornerRadius(6.dp.toPx())
@@ -988,7 +980,7 @@ private fun RecycleBinDemo(
             
             // 桶盖
             drawRoundRect(
-                color = Color(0xFFFF9F0A).copy(alpha = 0.5f),
+                color = LqIconTint.Orange.copy(alpha = 0.5f),
                 topLeft = Offset(binX - 3.dp.toPx(), binY),
                 size = Size(binWidth + 6.dp.toPx(), 10.dp.toPx()),
                 cornerRadius = CornerRadius(3.dp.toPx())
@@ -1010,7 +1002,7 @@ private fun RecycleBinDemo(
         Text(
             text = stringResource(R.string.tutorial_recycle_demo_hint),
             style = MaterialTheme.typography.labelMedium,
-            color = Color(0xFFFF9F0A),
+            color = LqIconTint.Orange,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 12.dp)
@@ -1143,7 +1135,7 @@ private fun SettingsDemo(
         modifier = Modifier
             .fillMaxWidth()
             .height(140.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(LqRadius.Group))
             .background(cardColor)
             .padding(16.dp)
     ) {
@@ -1154,7 +1146,7 @@ private fun SettingsDemo(
             SettingsDemoItem(
                 title = stringResource(R.string.tutorial_settings_demo_haptic),
                 isToggled = toggleProgress > 0.5f,
-                toggleColor = Color(0xFF34C759),
+                toggleColor = LqIconTint.GreenAlt,
                 isDarkTheme = isDarkTheme
             )
             
@@ -1206,6 +1198,8 @@ private fun SettingsDemoItem(
                 .width(40.dp)
                 .height(24.dp)
                 .clip(RoundedCornerShape(LqRadius.Tile))
+                // r972：#787880 是 iOS 开关的未激活灰，没有同值令牌（controlTrack 是 #E5E5EA/#3A3A3C，
+                // 不是这一档）——它是演示开关的静态灰，保留字面量。
                 .background(if (isToggled) toggleColor else Color(0xFF787880).copy(alpha = 0.3f))
         ) {
             val offset by animateFloatAsState(

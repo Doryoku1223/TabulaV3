@@ -1,6 +1,6 @@
 # r953：视觉字面量基线（只许降不许升，护栏是 VisualLiteralBaselineTest）
 # 格式：相对路径<TAB>个数；改小之后跑本脚本 --write 收紧，不要手改。
-# 合计 172 处 / 36 个文件
+# 合计 142 处 / 35 个文件
 app/src/main/java/com/liangqing/photos/ui/MediaBrowser.kt	1
 app/src/main/java/com/tabula/v3/MainActivity.kt	3
 app/src/main/java/com/tabula/v3/ui/components/BatchCompletionScreen.kt	1
@@ -19,7 +19,7 @@ app/src/main/java/com/tabula/v3/ui/components/MediaBadges.kt	1
 app/src/main/java/com/tabula/v3/ui/components/ModeToggle.kt	2
 app/src/main/java/com/tabula/v3/ui/components/MonthDrilldownPicker.kt	10
 app/src/main/java/com/tabula/v3/ui/components/MonthTimelineRail.kt	6
-app/src/main/java/com/tabula/v3/ui/components/OnboardingDialog.kt	5
+app/src/main/java/com/tabula/v3/ui/components/OnboardingDialog.kt	4
 app/src/main/java/com/tabula/v3/ui/components/PhysicalLiquidGlass.kt	5
 app/src/main/java/com/tabula/v3/ui/components/TopBar.kt	3
 app/src/main/java/com/tabula/v3/ui/components/UndoSnackbar.kt	4
@@ -28,12 +28,11 @@ app/src/main/java/com/tabula/v3/ui/components/quickaction/QuickActionButton.kt	2
 app/src/main/java/com/tabula/v3/ui/screens/AboutScreen.kt	8
 app/src/main/java/com/tabula/v3/ui/screens/DisclaimerScreen.kt	1
 app/src/main/java/com/tabula/v3/ui/screens/DuplicateListScreen.kt	14
-app/src/main/java/com/tabula/v3/ui/screens/OnboardingScreen.kt	4
+app/src/main/java/com/tabula/v3/ui/screens/OnboardingScreen.kt	1
 app/src/main/java/com/tabula/v3/ui/screens/PhotoGridItem.kt	3
 app/src/main/java/com/tabula/v3/ui/screens/PhotoSearchScreen.kt	3
 app/src/main/java/com/tabula/v3/ui/screens/RecycleBinScreen.kt	4
 app/src/main/java/com/tabula/v3/ui/screens/StatisticsScreen.kt	25
-app/src/main/java/com/tabula/v3/ui/screens/SupportScreen.kt	8
+app/src/main/java/com/tabula/v3/ui/screens/SupportScreen.kt	6
 app/src/main/java/com/tabula/v3/ui/screens/TopLargeFilesScreen.kt	2
-app/src/main/java/com/tabula/v3/ui/screens/TutorialScreen.kt	23
-app/src/main/java/com/tabula/v3/ui/screens/WidgetGuideBottomSheet.kt	3
+app/src/main/java/com/tabula/v3/ui/screens/TutorialScreen.kt	2

@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.R
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.LqBrandTint
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.theme.LqColor
@@ -270,7 +271,7 @@ fun SupportScreen(
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         fontWeight = FontWeight.Medium
                                     ),
-                                    color = Color(0xFF07C160) // 微信绿
+                                    color = LqBrandTint.WeChatGreen
                                 )
                             }
                             
@@ -301,7 +302,7 @@ fun SupportScreen(
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         fontWeight = FontWeight.Medium
                                     ),
-                                    color = Color(0xFF1677FF) // 支付宝蓝
+                                    color = LqBrandTint.AlipayBlue
                                 )
                             }
                         }

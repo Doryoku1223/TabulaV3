@@ -42,6 +42,7 @@ import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.theme.LqRadius
 import com.tabula.v3.ui.theme.LqIconTint
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * 小组件添加引导底部弹窗
@@ -62,8 +63,9 @@ internal fun WidgetGuideBottomSheet(
     
     // 液态玻璃模式下使用更不透明的背景
     val effectiveContainerColor = if (isLiquidGlassEnabled) {
-        if (isDarkTheme) Color(0xFF1C1C1E).copy(alpha = 0.95f)
-        else Color(0xFFF2F2F7).copy(alpha = 0.95f)
+        // r972：两档面就是卡片面 / 页面底色（逐位同值），只叠一个 95% 不透明度。
+        if (isDarkTheme) LqColor.card(true).copy(alpha = 0.95f)
+        else LqColor.background(false).copy(alpha = 0.95f)
     } else {
         containerColor
     }
@@ -94,7 +96,7 @@ internal fun WidgetGuideBottomSheet(
                 Text(
                     text = stringResource(R.string.wg_coloros_hint),
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFFFF9F0A),
+                    color = LqIconTint.Orange,
                     modifier = Modifier.padding(bottom = 16.dp)
                 )
             } else {

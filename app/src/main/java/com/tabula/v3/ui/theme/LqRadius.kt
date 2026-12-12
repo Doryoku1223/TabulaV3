@@ -46,6 +46,9 @@ object LqRadius {
     /** 弹层：对话框、底部抽屉。 */
     val Sheet: Dp get() = ClassicDesign.Light.shapes.sheet
 
+    /** 大对话框外壳（r972）：首次引导弹窗、通用确认框都走这档 28dp。 */
+    val Dialog: Dp get() = ClassicDesign.Light.shapes.dialog
+
     /** 卡片 / 分组行 / 弹窗内预览块 / 图集封面方块（r967）。 */
     val Card: Dp get() = ClassicDesign.Light.shapes.card
 

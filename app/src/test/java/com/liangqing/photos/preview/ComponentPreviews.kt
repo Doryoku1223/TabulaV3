@@ -38,6 +38,7 @@ import com.tabula.v3.ui.components.ViewerActionPill
 import com.tabula.v3.ui.components.ViewerSwipeHints
 import com.tabula.v3.ui.components.NasGalleryTile
 import com.tabula.v3.ui.screens.SettingsItem
+import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqFont
 
@@ -416,6 +417,41 @@ internal fun ViewerSwipeHintUpPreview() {
             canDown = false,
             hints = ViewerSwipeHints.local(context)
         )
+    }
+}
+
+/**
+ * r972：教程 / 引导族字面量收口的像素证据。
+ *
+ * 整屏可渲染（无网络、无 ViewModel）：教程页首屏就是手势页（220dp 卡片 20dp 圆角、
+ * 说明行 16dp 圆角、红/绿/蓝三色指示器、深色档的 #D0D0D0 次要字）。
+ * 深色档靠 CompositionLocal 传，不靠系统 night qualifier（与既有预览一致）。
+ *
+ * 首次引导弹窗（`OnboardingDialog`）**拍不了**：它走 `Dialog` 单开窗口，根节点有两个，
+ * `captureRoboImage` 只能抓一个根 —— 那处 28dp 与四个占位渐变只做了值对照。
+ */
+@Preview(name = "light", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Composable
+internal fun TutorialScreenLight() {
+    androidx.compose.runtime.CompositionLocalProvider(LocalIsDarkTheme provides false) {
+        com.tabula.v3.ui.screens.TutorialScreen(onNavigateBack = {})
+    }
+}
+
+@Preview(name = "dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+internal fun TutorialScreenDark() {
+    androidx.compose.runtime.CompositionLocalProvider(LocalIsDarkTheme provides true) {
+        com.tabula.v3.ui.screens.TutorialScreen(onNavigateBack = {})
+    }
+}
+
+/** 捐赠页：钉 `LqBrandTint` 两个品牌色（微信绿 / 支付宝蓝）。 */
+@Preview(name = "light", uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Composable
+internal fun SupportScreenLight() {
+    androidx.compose.runtime.CompositionLocalProvider(LocalIsDarkTheme provides false) {
+        com.tabula.v3.ui.screens.SupportScreen(onNavigateBack = {})
     }
 }
 

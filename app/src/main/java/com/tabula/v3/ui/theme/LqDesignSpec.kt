@@ -134,6 +134,10 @@ data class LqShapes(
     val pill: Dp = 22.dp,
     /** 弹层：对话框、底部抽屉。 */
     val sheet: Dp = 24.dp,
+    /**
+     * 大对话框外壳（r972）：首次引导弹窗、通用确认框都是 28dp，比 [sheet] 再圆一档。
+     */
+    val dialog: Dp = 28.dp,
     /** 输入框 / 小卡片。 */
     val field: Dp = 12.dp,
     /** 卡片 / 分组行 / 弹窗内预览块 / 图集封面方块。 */

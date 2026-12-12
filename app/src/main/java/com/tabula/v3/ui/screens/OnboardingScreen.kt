@@ -56,6 +56,8 @@ import com.tabula.v3.R
 import com.tabula.v3.ui.components.LqResponsive
 import com.tabula.v3.ui.components.LqWidthClass
 import com.tabula.v3.ui.theme.LqFont
+import com.tabula.v3.ui.theme.LqIconTint
+import com.tabula.v3.ui.theme.LqRadius
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
@@ -142,6 +144,8 @@ fun OnboardingScreen(
                             .padding(horizontal = 4.dp)
                             .size(8.dp)
                             .clip(CircleShape)
+                            // r972：未选中圆点两档都用这档浅灰。没有同值**圆点**令牌：
+                            // fieldBorder 虽然也是 #D1D1D6，但那是描边角色，不借；保留字面量。
                             .background(
                                 if (isSelected) iOS18Blue
                                 else Color(0xFFD1D1D6)
@@ -271,7 +275,7 @@ private fun OnboardingGesturePage() {
             Box(
                 modifier = Modifier
                     .size(90.dp, 120.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(LqRadius.Card))
                     .background(iOS18SheetBackground),
                 contentAlignment = Alignment.Center
             ) {
@@ -288,7 +292,7 @@ private fun OnboardingGesturePage() {
             OnboardingGestureIndicator(
                 icon = Icons.Rounded.KeyboardArrowUp,
                 label = stringResource(R.string.onboarding_gesture_mark),
-                color = Color(0xFFFF3B30),
+                color = LqIconTint.RedAlt,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .offset(y = upArrowOffset.dp)
@@ -298,7 +302,7 @@ private fun OnboardingGesturePage() {
             OnboardingGestureIndicator(
                 icon = Icons.Rounded.KeyboardArrowDown,
                 label = stringResource(R.string.onboarding_gesture_sort),
-                color = Color(0xFF34C759),
+                color = LqIconTint.GreenAlt,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .offset(y = downArrowOffset.dp)

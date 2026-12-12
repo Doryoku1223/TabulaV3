@@ -104,7 +104,7 @@ fun OnboardingDialog(
             modifier = Modifier
                 .fillMaxWidth(0.9f)
                 .wrapContentHeight(),
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(LqRadius.Dialog),
             color = backgroundColor,
             shadowElevation = 8.dp
         ) {
@@ -320,6 +320,8 @@ private fun GesturePage(
                     .clip(RoundedCornerShape(LqRadius.Tile))
                     .background(
                         Brush.linearGradient(
+                            // r972：这四色是卡片占位渐变（假照片），没有同值令牌，也无页面角色，
+                            // 保留字面量；将来若要收，和 ImageCard 的占位底一起定。
                             colors = if (isDarkTheme) {
                                 listOf(Color(0xFF4D4D4D), Color(0xFF3D3D3D))
                             } else {
