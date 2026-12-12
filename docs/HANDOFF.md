@@ -1,32 +1,31 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r967 交接 · 2026-12-12）
+## 🚨 换手第一屏（r968 交接 · 2026-12-12）
 
 > **只读 §0–§4 就能开工**；逐轮明细在 `## r9xx` 小节（`grep -n "^## r9" docs/HANDOFF.md` 定位）。
 > ⚠️ `#### 历史：r765 交接清单` 与其后的 **§7–§12** 是 **r765 时代快照**（§9 判定不做、§10 红线仍有效），其余**不要当现状读**。
 
 ### 0. 一句话现状
 
-- **基线**：`master` 干净；**r967 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
-  代码 **r967**，版本 **777 / 0.62.89-liangqing**（`app/build.gradle.kts:34`），**未 push**。
-- **出货包**：`两清-r967-图集族50处视觉字面量收口-0.62.89.apk`（debug，134,735,847 B，md5 `3fb019cf042a42d23f46e1e0b41a0864`），
-  **未装设备**（模拟器与真机都没装；本轮是数据/常量同值搬移，golden 已证零像素，没重跑目视）。
-  旧包全在仓库根目录，**不删**（出货留档）。
-- **门禁（r967 全量实跑，4m30s）**：`testDebugUnitTest` **1762 / 0 失败 / 8 skipped**（+7 = 新图集 golden）
+- **基线**：`master` 干净；**r968 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
+  代码 **r968**，版本 **778 / 0.62.90-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **出货包**：`两清-r968-查看器族23处视觉字面量收口-0.62.90.apk`（debug，134,735,847 B，md5 `25b39338445aa120981f9624673636da`），
+  **未装设备**（golden 已证零像素，没重跑目视）。旧包全在仓库根目录，**不删**。
+- **门禁（r968 全量实跑，6m55s）**：`testDebugUnitTest` **1766 / 0 失败 / 8 skipped**（+4 = 新查看器预览）
   + detekt **0** + lint **0 Error / 225 warning / 2 Information**；dex 20 个、最高 **207** `NasDeckScreenKt`（红线 255）。
-- **这一轮改了什么**：P1-16 **图集族 50 处**视觉字面量全清（12 个文件全部归零）：色 23 处、圆角 27 处。
-  同值的直接换现有令牌；没有同值档的新建了 6 个（`LqShapes` 四档 + `LqPalette` 两个角色 + `LqIconTint.AlbumFallback`），
-  全部**逐位同值**。基线 **284 → 234 处 / 60 → 48 文件**（工具收紧，没手改）。
-  验收：新建 7 张图集 golden，改前改后 PIL `ImageChops.difference(...).getbbox() == None`。见 `## r967`。
-- **上一轮（r966）**：删 `LqShapes` 9 个零调用 `xxxShape()` + 校准 `badge`/`inset` 注释，基线仍 284。见 `## r966`。
-- **唯一没做完的事**：**r958 / r959 / r960 / r965 / r966 / r967 都没上真机人眼看过**（只有模拟器与 Robolectric golden）。
+- **这一轮改了什么**：P1-16 **查看器族 23 处**视觉字面量全清（`MediaInfoSheet` 14、`ViewerViewChrome` 6、
+  `ViewerSwipeHints` 2、`RemoteViewerPage` 1，四个文件全部归零）。新建 **`ui/theme/LqViewerTone.kt`**
+  装 7 个固定深色值（查看器永远是深色，不能塞进按明暗取值的 `LqPalette`），另加 `LqShapes.dot`=3dp。
+  基线 **234 → 211 处 / 48 → 44 文件**。像素证据：现有 EXIF golden + 4 张新查看器预览，15 张 `bbox None`。见 `## r968`。
+- **上一轮（r967）**：图集族 50 处全清，12 文件归零，基线 284→234，7 张新 golden 零像素。见 `## r967`。
+- **唯一没做完的事**：**r958 / r959 / r960 / r965–r968 都没上真机人眼看过**（只有模拟器与 Robolectric golden）。
   r958 装机时设备锁屏（PIN 未知），r959–r961 真机不在网内。解锁并联网后一并补，清单见 `## r958`–`## r960` 各节 §五。
-- **一句话判断**：代码侧干净（门禁全绿）；P1-16 的**设置族 + 图集族已结项**（剩下的是查看器族、NAS 族）；
-  风险仍是「几轮结构改动没上过真机」，r965 在模拟器浅/暗 6 屏目视过，r966/r967 都没再目视（前者只删死码，后者 golden 零像素）。
+- **一句话判断**：代码侧干净（门禁全绿）；P1-16 的**设置族 + 图集族 + 查看器族已结项**（下一批是 NAS 族）；
+  风险仍是「几轮结构改动没上过真机」，且查看器是**触摸密集**的一域，真机复验比前两批更要紧。
 
 ### 1. 接手第一件事（照做，别跳；约 15 分钟）
 
-1. **核基线**：`git log -1` → `git status`（应干净）→ `sed -n '33,36p' app/build.gradle.kts`（应 777 / 0.62.89）。
+1. **核基线**：`git log -1` → `git status`（应干净）→ `sed -n '33,36p' app/build.gradle.kts`（应 778 / 0.62.90）。
 2. **读三份判据**（只读这三份就够开工）：
    `.workbuddy/skills/liangqing-dev/SKILL.md`（硬规则）、
    `docs/ARCHITECTURE-BLOCKS.md`（代码分层 + **§6.5 一致性台账**）、
@@ -35,7 +34,7 @@
    ```
    cmd //c ".\gradlew.bat :app:testDebugUnitTest :app:detekt :app:lintDebug :app:assembleDebug --console=plain --rerun-tasks" > .shots/gate-rNNN.log 2>&1
    ```
-   期望 **1762 / 0 / 8** + detekt 0 + lint 0 Error / 225 warning。
+   期望 **1766 / 0 / 8** + detekt 0 + lint 0 Error / 225 warning。
 4. **找设备**（设备默认是**小米 14**，不是 S10e）：
    ```
    adb start-server; adb mdns services          # 现取 ip:port，认 adb-e152f205-LjxeRr
@@ -99,7 +98,8 @@
 
 | 轮次 | 一句话 | 小节 |
 |---|---|---|
-| **r967** | P1-16 图集族 50 处字面量全清（12 文件归零，新增 6 个同值令牌），基线 284→234；7 张新图集 golden 改前改后 PIL 零像素 | `## r967` |
+| **r968** | P1-16 查看器族 23 处全清（4 文件归零，新建 `LqViewerTone` + `LqShapes.dot`），基线 234→211；15 张预览 golden 零像素 | `## r968` |
+| r967 | P1-16 图集族 50 处字面量全清（12 文件归零，新增 6 个同值令牌），基线 284→234；7 张新图集 golden 改前改后 PIL 零像素 | `## r967` |
 | r966 | `LqShapes` 9 个零调用 `xxxShape()` 删除 + 注释校准，基线不变，零像素 | `## r966` |
 | r965 | P1-16 设置族 31 处字面量清零（删死代码 + 4 个圆角档 + 7 个常量），基线 315→284；三张 golden 零像素，模拟器浅/暗 6 屏目视过 | `## r965` |
 | r964 | 个性化页预览小卡暗色白底白字 → 底色按角色取 `cardElevated`；浅色零像素，暗色 golden + 模拟器确认 | `## r964` |
@@ -256,6 +256,57 @@
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
 
+## r968（2026-12-12）—— P1-16 查看器族 23 处字面量全清（基线 234→211；出货 778）
+
+### 一、用户拍板的三件事
+
+1. **A + B + C，23 处全清**（含没有同值档的固定深色值）；
+2. **固定深色值放进新建的 `ui/theme/LqViewerTone.kt`**（不塞 `LqPalette`）；
+3. **像素证据**：复用现有 EXIF golden + 新建 ViewerViewChrome 预览。
+
+### 二、改了什么（4 个文件、 23 处 → 0）
+
+| 文件 | 改前 | 改后 | 换成 |
+|---|---|---|---|
+| `MediaInfoSheet.kt` | 14 | 0 | `Accent`（本地 `#FFD54F`）→ `LqViewerTone.Accent`、`#141416`@62% → `Pill`、`#1C1C1E` → `Sheet`、`#9FE0B0`/`#F2F2F5` → `ValueAccent`/`Value`、`#FF6B6B` → `Danger`、`#101113`/`#0B0C0E` → `ControlsGradientStart`/`End`、3dp×4 → `LqRadius.Dot`、14dp → `InnerBox`、9dp → `MicroChip` |
+| `ViewerViewChrome.kt` | 6 | 0 | `#1C1C1E` → `Sheet`、`#0A84FF` → `Link`、8dp → `Inset`、`#141416`@62% → `Pill`、20dp×2 → `Group` |
+| `ViewerSwipeHints.kt` | 2 | 0 | `#34C759` → `LqIconTint.GreenAlt`、`#8E8E93` → `LqViewerTone.Muted` |
+| `RemoteViewerPage.kt` | 1 | 0 | `#FF6B6B` → `LqViewerTone.Danger` |
+
+**新令牌**：`LqViewerTone`（9 个值：`Sheet` / `Pill` / `Accent` / `Link` / `Danger` / `ValueAccent` / `Value` / `Muted` /
+控制栏渐层两色）、`LqShapes.dot = 3.dp` + `LqRadius.Dot`。全部逐位同值。
+
+**为什么查看器单独一板色**：它永远是深色（照片是暗底），而 `LqPalette` 按明暗成对取值；
+把深色值写进浅色实例是给下一个人埋坑。KDoc 已写清这个理由。
+
+### 三、怎么证的零像素差异
+
+1. 先在 `ComponentPreviews.kt` 加 4 张预览（只动测试源集）：OCR 浮层、动作胶囊、上滑提示条、NAS 下滑提示条；
+2. 改代码前 record 一次（含既有 `InfoPanelPreview`），拷出 15 张 `preview_*.png`；改完再 record；
+3. PIL `ImageChops.difference(...).getbbox()` ⇒ **15 张全部 None**。
+
+**覆盖面**：`MediaInfoSheet` 的抽屉底 / 胶囊底 / 强调色 / 行文字 / 链接蓝 / 3dp 细条都在图里；
+`SwipeHintLayers` 的 20dp 胶囊与上滑绿 / NAS 下滑灰各一张。**没进图的**：`VideoProgressBar` 的 3dp 圆角、
+`#FF6B6B` 错误态、`#101113`/`#0B0C0E` 控制栏渐层（要真视频播放 / 真失败才出得来），靠逐位同值推理。
+
+### 四、门禁与出货
+
+- 门禁 **1766 / 0 失败 / 8 skipped** + detekt **0** + lint **0 Error / 225 warning / 2 Information**；
+- 基线 **234 处 / 48 文件 → 211 处 / 44 文件**（工具收紧）；
+- 出货 `两清-r968-查看器族23处视觉字面量收口-0.62.90.apk`（134,735,847 B，md5 `25b39338445aa120981f9624673636da`，aapt2 778，dex 20 / 最高 207，红线 PASS）。
+
+### 五、过程中的一个真教训
+
+第一次跑门禁红在 `MediaInfoSheetWideLiftTest`：它用源码文本 `.background(Color(0xFF1C1C1E))` 当**锚点**
+断言「底色在 padding 之前」。同值换令牌把锚点打断了 — 断言本身没变，改锚点为 `.background(LqViewerTone.Sheet)` 后绿。
+以后清字面量前先 grep 测试里的 `Color(0x…)`，别只看基线文件。
+
+### 六、欠的复验
+
+- **没装设备**（模拟器 / 真机都没跑）；golden 只证 Compose 栅格化结果；
+- 查看器是触摸密集区（上下滑、侧滑、缩放手势），**真机复验比前两批更要紧**；
+- 下一批是 **NAS 族**，动前先出选择题。
+
 ## r967（2026-12-12）—— P1-16 图集族 50 处字面量全清（基线 284→234；出货 777）
 
 ### 一、用户拍板的两件事
@@ -349,7 +400,7 @@ r965 出货后用户要求「用新眼睛复查」。复查（只读，未改码
 ### 四、没做的
 
 - 真机仍未验（`adb devices` 只有模拟器，本轮也没起模拟器）。
-- P1-16 剩余 **234 处 / 48 文件**未开工（图集族已于 r967 结项）；下一批按用户拍板顺序：**查看器族 → NAS 族**，动新域前先出选择题。
+- P1-16 剩余 **211 处 / 44 文件**未开工（图集族 r967、查看器族 r968 已结项）；下一批按用户拍板顺序：**NAS 族**，动新域前先出选择题。
 
 ## r965（2026-12-11）—— P1-16 设置族 31 处字面量清零（基线 315→284；出货 775）
 

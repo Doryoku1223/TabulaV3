@@ -142,3 +142,14 @@ preview golden 维持 11 张不变（verify 绿）。
 ⚠️ **截不到的部分**：对话框 / 底部抽屉 / 下拉菜单（`AlbumDialogs`、`AlbumPickerDialog`、`AlbumSelectionSheet`、
 `AlbumTopBarArea` 的菜单）在 Robolectric 里是独立 window，`onRoot()` 拿不到；`AlbumTagManagementScreen` /
 `AlbumViewScreen` 依赖 ViewModel 起不来。这些只能靠「逐位同值」推理或真机截图。
+
+## r968：查看器族预览（`ComponentPreviews` 加 4 张）
+
+`ViewerOcrPanelPreview`（OCR 浮层：抽屉底 / 「收起」链接蓝 / 小圆角）、`ViewerActionPillPreview`（#141416 62% 胶囊底）、
+`ViewerSwipeHintUpPreview`（本机档上滑绿）、`ViewerSwipeHintDownPreview`（NAS 档下滑灰）。
+都是**固定深色**构件，所以只有一条（`_light` 后缀），不出浅深两张。
+
+手势提示条的透明度按 `progress` 走，一帧只能看一条 —— 上滑用 `progress = { -1f }`，下滑用 `{ 1f }`，另一个自然透明。
+
+**这条路的边界（r968 实测）**：`MediaInfoSheet` 里视频进度条的 3dp 圆角、错误态 `#FF6B6B`、控制栏渐层，
+要真视频播放 / 真失败才画得出来，预览里看不到，只能靠「逐位同值」推理。
