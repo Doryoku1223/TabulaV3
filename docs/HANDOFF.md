@@ -1,26 +1,27 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r971 交接 · 2026-12-12）
+## 🚨 换手第一屏（r972 交接 · 2026-12-12）
 
 > **只读 §0–§4 就能开工**；逐轮明细在 `## r9xx` 小节（`grep -n "^## r9" docs/HANDOFF.md` 定位）。
 > ⚠️ `#### 历史：r765 交接清单` 与其后的 **§7–§12** 是 **r765 时代快照**（§9 判定不做、§10 红线仍有效），其余**不要当现状读**。
 
 ### 0. 一句话现状
 
-- **基线**：`master` 干净；**r971 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
-  代码 **r971**，版本 **780 / 0.62.92-liangqing**（`app/build.gradle.kts:34`），**未 push**。
-- **出货包**：`两清-r971-复查r970并简化textColor-0.62.92.apk`（debug，134,735,847 B，md5 `a8c5f65ff76978dd44ee4bf30cfee30d`），
-  **未装设备**（本轮只改取值写法，逐位同值，没重跑 golden 目视）。旧包全在仓库根目录，**不删**。
-- **门禁（r971 全量实跑，3m01s）**：`testDebugUnitTest` **1773 / 0 失败 / 8 skipped**
+- **基线**：`master` 干净；**r972 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
+  代码 **r972**，版本 **781 / 0.62.93-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **出货包**：`两清-r972-教程引导族30处视觉字面量收口-0.62.93.apk`（debug，134,735,847 B，md5 `ae28e7e9b841001dd5f7c6999a4d116d`），
+  **未装设备**（28 张 golden 已证零像素）。旧包全在仓库根目录，**不删**。
+- **门禁（r972 全量实跑，2m22s）**：`testDebugUnitTest` **1776 / 0 失败 / 8 skipped**（+3：教程页两张 + 捐赠页一张预览）
   + detekt **0** + lint **0 Error / 225 warning**；dex 20 个、最高 **207** `NasDeckScreenKt`（红线 255）。
-- **这一轮改了什么**：r970 的**新眼睛复查**（零像素）—— `NasSyncScreen` / `NasHistoryScreen` 里三支 `when` 的
-  `textColor` 收成 `LqColor.primaryText(isDarkTheme)`；`LqSurfaceTone` 的 KDoc 改成写清「两类色调」
-  （固定色两条 / 一对明暗值两条）与「什么条件才并进 `LqPalette`」。结论是四个角色都不并、`thumbnail` 这档必要。见 `## r971`。
+- **这一轮改了什么**：P1-16 **教程 / 引导族 30 处**清零（5 个文件），基线 **172 → 142 处 / 36 → 35 文件**。
+  新增 `LqShapes.dialog = 28dp`（+`LqRadius.Dialog`）和 `ui/theme/LqBrandTint.kt`（微信绿 / 支付宝蓝）；
+  7 处无同值令牌的颜色按拍板**保留字面量 + 现场注释**。见 `## r972`。
+- **上一轮（r971）**：r970 复查 —— 两个 NAS 屏的 `textColor` 三支 `when` 收成一次取值，零像素。见 `## r971`。
 - **上一轮（r968 + r969 复查）**：查看器族 23 处全清并新建 `LqViewerTone`，复查撤 `dot`、顶圆角统一 24dp（有意改像素）；基线 234→211。见 `## r968`。
 - **唯一没做完的事**：**r958 / r959 / r960 / r965–r970 都没上真机人眼看过**（只有模拟器与 Robolectric golden）。
   r958 装机时设备锁屏（PIN 未知），r959–r961 真机不在网内。解锁并联网后一并补，清单见 `## r958`–`## r960` 各节 §五。
 - **一句话判断**：代码侧干净（门禁全绿）；P1-16 的**设置族 + 图集族 + 查看器族 + NAS 族已结项**；
-  剩余 172 处分散在其他组件（`TutorialScreen` 23、`MonthDrilldownPicker` 10、玻璃组件等），**下一批动前先出选择题**。
+  剩余 142 处集中在玻璃族 27、统计 25、小构件 22、文档 15、月份 16、重复清单 14 等，**下一批动前先出选择题**。
   风险仍是「几轮结构改动没上过真机」。
 
 ### 1. 接手第一件事（照做，别跳；约 15 分钟）
@@ -98,7 +99,8 @@
 
 | 轮次 | 一句话 | 小节 |
 |---|---|---|
-| **r971** | r970 复查：两个 NAS 屏的 `textColor` 三支 `when` 收成 `LqColor.primaryText(isDarkTheme)`；四个 `LqSurfaceTone` 角色结论不并，`thumbnail` 这档必要；门禁 1773 / 0 | `## r971` |
+| **r972** | P1-16 教程 / 引导族 30 处清零（5 文件），新增 `LqShapes.dialog` + `LqBrandTint`，基线 172→142；28 张 golden 零像素 | `## r972` |
+| r971 | r970 复查：两个 NAS 屏的 `textColor` 三支 `when` 收成 `LqColor.primaryText(isDarkTheme)`；四个 `LqSurfaceTone` 角色结论不并，`thumbnail` 这档必要；门禁 1773 / 0 | `## r971` |
 | r970 | P1-16 NAS 族 40 处全清（9 文件），新建 `LqSurfaceTone` + `LqShapes.thumbnail`，基线 211→172；21 张 golden 零像素 | `## r970` |
 | r968 + r969 | P1-16 查看器族 23 处全清（新建 `LqViewerTone`），复查撤 `dot`、抽屉顶圆角统一 24dp；基线 234→211 | `## r968` |
 | r967 | P1-16 图集族 50 处字面量全清（12 文件归零，新增 6 个同值令牌），基线 284→234；7 张新图集 golden 改前改后 PIL 零像素 | `## r967` |
@@ -257,6 +259,59 @@
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r972（2026-12-12）—— P1-16 教程 / 引导族 30 处字面量清零（基线 172→142；出货 781）
+
+### 一、先量的帐（172 处的族分布）
+
+按基线同一套正则重扫，**172 处 / 36 文件**，九族聚拢（带同值令牌的约 111 处、没有的 61 处）：
+
+| 族 | 文件（处） | 合计 | 有同值令牌 | 无令牌 |
+|---|---|---|---|---|
+| 教程 / 引导 | `TutorialScreen` 23、`OnboardingDialog` 5、`OnboardingScreen` 4、`WidgetGuideBottomSheet` 3 | 35 | ~28 | ~7 |
+| 玻璃 | `LiquidGlass` 8、`GlassBottomSheet` 6、`PhysicalLiquidGlass` 5、`GlassControls` 3、`ModeToggle` 2、`BackdropGlassSurface` 1、`Glassmorphism` 1、`GlassIntensityMapping` 1 | 27 | ~6 | ~21 |
+| 统计 | `StatisticsScreen` | 25 | ~11 | ~14 |
+| 小构件 | `UndoSnackbar` 4、`TopBar` 3、`LqButton` 3、`LivePhotoBadge` 2、`ImageCard` 2、`QuickActionButton` 2、`LqConfirmDialog` 2、`MediaBadges` 1、`FixedTagBar` 1、`FilterDockSheet` 1、`BatchCompletionScreen` 1 | 22 | ~15 | ~7 |
+| 文档 | `AboutScreen` 8、`SupportScreen` 8、`DisclaimerScreen` 1 | 17 | ~13 | ~4 |
+| 月份 | `MonthDrilldownPicker` 10、`MonthTimelineRail` 6 | 16 | ~13 | ~3 |
+| 重复清单 | `DuplicateListScreen` | 14 | ~11 | ~3 |
+| 其他屏幕 | `RecycleBinScreen` 4、`PhotoSearchScreen` 3、`PhotoGridItem` 3、`TopLargeFilesScreen` 2、`MediaBrowser` 1 | 13 | ~11 | ~2 |
+| 入口 | `MainActivity` | 3 | 3 | 0 |
+
+### 二、用户拍板的四件事
+
+1. 先清 **教程 / 引导族**（35 处）；
+2. 没有同值令牌的：**只加结构档**，不自造色板；
+3. 品牌色（微信绿 / 支付宝蓝）：**新建 `LqBrandTint`**；
+4. 像素证据：**改前 A/B 构件预览 + PIL**。
+
+### 三、改了什么（5 个文件、35 处 → 5 处保留）
+
+| 文件 | 改前 | 改后 | 换成 |
+|---|---|---|---|
+| `TutorialScreen.kt` | 23 | 2 | 面 / 字三分支 `when` → `LqColor.background` / `card` / `primaryText`、`#D0D0D0` → `LiquidGlass.TextSecondaryDark`、`#FF3B30`×3 → `RedAlt`、`#34C759`×5 → `GreenAlt`、`#FF9F0A`×4 → `Orange`、20dp×4 → `Group`、16dp×2 → `Card`；`#AF52DE`、`#787880` **保留** |
+| `OnboardingDialog.kt` | 5 | 4 | 28dp → `LqRadius.Dialog`；四个占位渐变保留 |
+| `OnboardingScreen.kt` | 4 | 1 | `#FF3B30` → `RedAlt`、`#34C759` → `GreenAlt`、16dp → `Card`；`#D1D1D6` 圆点保留 |
+| `WidgetGuideBottomSheet.kt` | 3 | 0 | `#1C1C1E`/`#F2F2F7` → `card(true)`/`background(false)`、`#FF9F0A` → `Orange` |
+| `SupportScreen.kt` | 8 | 6 | `#07C160`/`#1677FF` → `LqBrandTint` |
+
+**新令牌**：`LqShapes.dialog = 28.dp`（+`LqRadius.Dialog`，全仓 3 个消费者：引导弹窗 1、确认框 2 —— 确认框留到小构件族）；
+`ui/theme/LqBrandTint.kt`（`WeChatGreen` / `AlipayBlue`）。
+
+**保留的 7 处**（按拍板「不自造色板」）：`#AF52DE`（演示图集色块，`LqIconTint.Purple` 是另一档 #BF5AF2）、
+`#787880`（iOS 开关未激活灰）、`#D1D1D6` 圆点（`fieldBorder` 同值但是描边角色）、`OnboardingDialog` 四个占位渐变。
+四处都在现场写了「为什么留」。
+
+### 四、验证
+
+- **门禁**（2m22s）：**1776 / 0 失败 / 8 skipped** + detekt **0** + lint **0 Error / 225 warning**。
+- **零像素证据**：新增 `preview_TutorialScreenLight_light.png` / `preview_TutorialScreenDark_dark.png`（整屏，
+  浅色底 #F2F2F7 / 深色纯黑两档都真渲染）与 `preview_SupportScreenLight_light.png`；
+  `git stash` 回改前各录一遍，PIL `bbox None` ⇒ **28/28 零差异**。
+- **没覆盖的**：`OnboardingDialog` **拍不了**（`Dialog` 单开窗口，根节点两个，`captureRoboImage` 只认一个根）；
+  `OnboardingScreen` 改动在 pager 第 2 页（预览只能拍第 1 页）；`WidgetGuideBottomSheet` 是 `ModalBottomSheet`。
+  这三处只做了**值对照**（与令牌取值逐位比对），没有图像证据。捐赠页那张预览只拍到首屏，**品牌色标签在折叠区下方没进画面**。
+- 没上真机。
 
 ## r971（2026-12-12）—— r970 新眼睛复查：两个 `textColor` 三支 `when` 收成一次取值（出货 780）
 

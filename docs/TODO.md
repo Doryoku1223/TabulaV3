@@ -766,10 +766,17 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 ### 🟡 P1-16 UI 视觉字面量分批清理（r953 建好机制，设置族 + 图集族 + 查看器族 + NAS 族已结项）
 
 **现状**：`LqDesignSpec` 契约层已通（换界面不再改页面），护栏 `VisualLiteralBaselineTest`
-锁住增长（只许降不许升，负向验证过）。存量 **461 → 172 处 / 36 文件**
-（r961 清 8、r963 清 11、r965 清 31、r967 清 50、r968 清 23、r970 清 39）。
-剩余集中处：`TutorialScreen` 23、`MonthDrilldownPicker` 10、`LiquidGlass` 8、`GlassBottomSheet` 6、
-`MainActivity` 3、`GlassControls` 3、`LqButton` 3……—— **下一批动前先出选择题**。
+锁住增长（只许降不许升，负向验证过）。存量 **461 → 142 处 / 35 文件**
+（r961 清 8、r963 清 11、r965 清 31、r967 清 50、r968 清 23、r970 清 39、r972 清 30）。
+剩余按族：玻璃 27（`LiquidGlass` 8、`GlassBottomSheet` 6、`PhysicalLiquidGlass` 5、`GlassControls` 3 等）、
+统计 25（`StatisticsScreen`）、小构件 22、文档 15（`AboutScreen` 8、`SupportScreen` 6、`DisclaimerScreen` 1）、
+月份 16、重复清单 14、其他屏幕 13、`MainActivity` 3 —— **下一批动前先出选择题**。
+
+**r972（用户拍板「先清教程/引导族 + 只加结构档 + 新建 LqBrandTint + 改前 A/B 构件预览」）**：
+教程/引导族 5 个文件 **35 处 → 5 处保留字面量**（按拍板保留的 #AF52DE / #787880 / #D1D1D6 圆点 / 四个占位渐变）。
+新增 `LqShapes.dialog = 28dp` + `LqRadius.Dialog`（3 个消费者，确认框留待小构件族）
+与 `ui/theme/LqBrandTint.kt`（微信绿 / 支付宝蓝）。基线 172 → **142 / 35 文件**。
+28 张 golden 改前改后 PIL `bbox None`（含教程页浅/深两张整屏）。详见 `docs/HANDOFF.md` `## r972`。
 
 **r970（用户拍板「29 处已有令牌全清 + 4 个新角色 + 4dp 新档 + 3dp 保留」）**：NAS 族 9 个文件 **40 处 → 3dp 1 处保留**。
 新建 `ui/theme/LqSurfaceTone.kt`（`PhotoBackdrop` / `Stroke` / `hairlineStrong()` / `inputBorder()`）+ `LqShapes.thumbnail = 4dp`；
