@@ -33,6 +33,15 @@ object LqViewerTone {
     /** 浮在照片上的胶囊底：近黑 62%（带透明度，底下的照片还看得见）。 */
     val Pill = Color(0xFF141416).copy(alpha = 0.62f)
 
+    /**
+     * 实况照片播放中的黄（r977）：查看器「⊙ LIVE」胶囊的激活态。
+     *
+     * 原先是 `LqIconTint.LiveYellow`（r976）。挪到这里是因为它唯一落在那枚胶囊上，
+     * 而胶囊底 [Sheet] / [Pill] 都是本对象的成员 —— 一个小构件的两个颜色放一处，调的时候不用跨文件对照。
+     * `LqIconTint` 则保持「分类图标色」的单一定位。
+     */
+    val LiveYellow = Color(0xFFFFD60A)
+
     /** 唯一强调色：金黄（信息面板的图标 / 小节标题 / 复制键，视频进度条已播段）。同深色档主动作面 #FFD54F。 */
     val Accent = ClassicDesign.Dark.palette.action
 

@@ -75,14 +75,6 @@ object LqIconTint {
      * 真机上一眼看得出「这是视频」。逐位搬自 `StatisticsScreen` 原字面量。
      */
     val VideoBlue = Color(0xFF32ADE6)
-
-    /**
-     * iOS 实况照片激活态的黄（r976）：查看器「⊙ LIVE」胶囊播放中那一档。
-     *
-     * 与 [Amber]（#FF9500）/ [Orange]（#FF9F0A）都不是一档：这一档更亮更黄，
-     * 压在 62% 近黑胶囊上才看得出「正在播」。逐位搬自 `LivePhotoBadge` 原字面量。
-     */
-    val LiveYellow = Color(0xFFFFD60A)
 }
 
 /** 值为 0xRRGGBB → 色板成员的映射（供源码迁移脚本与测试核对用）。 */
@@ -102,6 +94,5 @@ internal val LqIconTint.byHex: Map<Long, String>
         0xFFFF2D55 to "Pink",
         0xFF7986CB to "AlbumFallback",
         0xFF32ADE6 to "VideoBlue",
-        0xFFFFD60A to "LiveYellow",
         0xFFAF52DE to "PurpleAlt"
     )

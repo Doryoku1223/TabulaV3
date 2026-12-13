@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.R
 import com.tabula.v3.ui.theme.LqFont
-import com.tabula.v3.ui.theme.LqIconTint
 import com.tabula.v3.ui.theme.LqViewerTone
 
 /**
@@ -40,7 +39,7 @@ import com.tabula.v3.ui.theme.LqViewerTone
  */
 
 /** iOS 系统黄（激活态）；待机用白 55%。 */
-private val LiveActiveColor = LqIconTint.LiveYellow
+private val LiveActiveColor = LqViewerTone.LiveYellow
 
 /**
  * 宫格瓦片右下角的实况小徽标：14dp 同心圆，白描边 + 白内芯，底衬一层很淡的半透明黑

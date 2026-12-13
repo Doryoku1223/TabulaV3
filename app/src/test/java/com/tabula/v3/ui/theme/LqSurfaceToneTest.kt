@@ -120,6 +120,12 @@ class LqSurfaceToneTest {
         assertEquals(false, LqRadius.MicroTag == LqRadius.Thumbnail)
     }
 
+    /** r977：LIVE 黄与胶囊底色同住 [LqViewerTone]（不再是图标分类色）。 */
+    @Test
+    fun `实况黄是 FFD60A_且在查看器色板`() {
+        assertEquals(Color(0xFFFFD60A), LqViewerTone.LiveYellow)
+    }
+
     /** r977：教程紫色与 [LqIconTint.Purple] 是两个并列的紫，不合并。 */
     @Test
     fun `教程紫是 AF52DE 且与 Purple 不同值`() {
