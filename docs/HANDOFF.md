@@ -1,22 +1,22 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r972 交接 · 2026-12-12）
+## 🚨 换手第一屏（r973 交接 · 2026-12-12）
 
 > **只读 §0–§4 就能开工**；逐轮明细在 `## r9xx` 小节（`grep -n "^## r9" docs/HANDOFF.md` 定位）。
 > ⚠️ `#### 历史：r765 交接清单` 与其后的 **§7–§12** 是 **r765 时代快照**（§9 判定不做、§10 红线仍有效），其余**不要当现状读**。
 
 ### 0. 一句话现状
 
-- **基线**：`master` 干净；**r972 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
-  代码 **r972**，版本 **781 / 0.62.93-liangqing**（`app/build.gradle.kts:34`），**未 push**。
-- **出货包**：`两清-r972-教程引导族30处视觉字面量收口-0.62.93.apk`（debug，134,735,847 B，md5 `ae28e7e9b841001dd5f7c6999a4d116d`），
-  **未装设备**（28 张 golden 已证零像素）。旧包全在仓库根目录，**不删**。
-- **门禁（r972 全量实跑，2m22s）**：`testDebugUnitTest` **1776 / 0 失败 / 8 skipped**（+3：教程页两张 + 捐赠页一张预览）
+- **基线**：`master` 干净；**r973 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
+  代码 **r973**，版本 **782 / 0.62.94-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **出货包**：`两清-r973-内容层卡片取实色纸面-0.62.94.apk`（debug，134,735,847 B，md5 `3dd88acd4c9fb945f55afb3a97cb215a`），
+  **未装设备**（本轮零像素由代码路径证明，没重跑 golden）。旧包全在仓库根目录，**不删**。
+- **门禁（r973 全量实跑，9m41s）**：`testDebugUnitTest` **1776 / 0 失败 / 8 skipped**
   + detekt **0** + lint **0 Error / 225 warning**；dex 20 个、最高 **207** `NasDeckScreenKt`（红线 255）。
 - **这一轮改了什么**：P1-16 **教程 / 引导族 30 处**清零（5 个文件），基线 **172 → 142 处 / 36 → 35 文件**。
   新增 `LqShapes.dialog = 28dp`（+`LqRadius.Dialog`）和 `ui/theme/LqBrandTint.kt`（微信绿 / 支付宝蓝）；
   7 处无同值令牌的颜色按拍板**保留字面量 + 现场注释**。见 `## r972`。
-- **上一轮（r971）**：r970 复查 —— 两个 NAS 屏的 `textColor` 三支 `when` 收成一次取值，零像素。见 `## r971`。
+- **上一轮（r972）**：P1-16 教程 / 引导族 30 处清零，新增 `LqShapes.dialog` + `LqBrandTint`，基线 172→142。见 `## r972`。
 - **上一轮（r968 + r969 复查）**：查看器族 23 处全清并新建 `LqViewerTone`，复查撤 `dot`、顶圆角统一 24dp（有意改像素）；基线 234→211。见 `## r968`。
 - **唯一没做完的事**：**r958 / r959 / r960 / r965–r970 都没上真机人眼看过**（只有模拟器与 Robolectric golden）。
   r958 装机时设备锁屏（PIN 未知），r959–r961 真机不在网内。解锁并联网后一并补，清单见 `## r958`–`## r960` 各节 §五。
@@ -99,7 +99,8 @@
 
 | 轮次 | 一句话 | 小节 |
 |---|---|---|
-| **r972** | P1-16 教程 / 引导族 30 处清零（5 文件），新增 `LqShapes.dialog` + `LqBrandTint`，基线 172→142；28 张 golden 零像素 | `## r972` |
+| **r973** | 四处内容层卡片的死分支 `isLiquidGlass -> GlassSurface` 并到实色纸面（零像素，代码路径证明），删三个零引用常量；门禁 1776 / 0 | `## r973` |
+| r972 | P1-16 教程 / 引导族 30 处清零（5 文件），新增 `LqShapes.dialog` + `LqBrandTint`，基线 172→142；28 张 golden 零像素 | `## r972` |
 | r971 | r970 复查：两个 NAS 屏的 `textColor` 三支 `when` 收成 `LqColor.primaryText(isDarkTheme)`；四个 `LqSurfaceTone` 角色结论不并，`thumbnail` 这档必要；门禁 1773 / 0 | `## r971` |
 | r970 | P1-16 NAS 族 40 处全清（9 文件），新建 `LqSurfaceTone` + `LqShapes.thumbnail`，基线 211→172；21 张 golden 零像素 | `## r970` |
 | r968 + r969 | P1-16 查看器族 23 处全清（新建 `LqViewerTone`），复查撤 `dot`、抽屉顶圆角统一 24dp；基线 234→211 | `## r968` |
@@ -259,6 +260,41 @@
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r973（2026-12-12）—— 内容层卡片的玻璃态死分支并到实色纸面（零像素；出货 782）
+
+### 一、量出来的事实（和预想的不一样）
+
+`TabulaColors.LiquidGlass.GlassSurface = Color(0x30FFFFFF)`（白 18.8%）。用临时预览在同一条
+`liquidGlassBackdrop` 上并排量「玻璃卡 vs 实色卡」：
+
+| 档 | GlassSurface 卡 | 实色卡 `LqColor.card` | 玻璃底 | 差 |
+|---|---|---|---|---|
+| 浅色 | rgb(252,252,253) | (255,255,255) | (243,245,246) | 3/255 |
+| 深色 | rgb(72,74,82) | (28,28,30) | (33,38,51) | 44/255（比底亮一档） |
+
+**但这两个数在 App 里根本不会出现**：四处 `isLiquidGlass -> GlassSurface` 都传给了两类消费方，
+它们在玻璃态都不看这个颜色 ——
+
+- `SettingsGroup` 玻璃态换 `GlassGroupCard`（r446/r447 的「内容层近实色」：浅白 0.92、深 #1C1C1E）；
+- `CustomBottomSheet` → `GlassBottomSheet` 玻璃态用透明外层 + 内层 `#1C1C1E`/`#F2F2F7` × `glassBackgroundAlpha`。
+
+所以玻璃态观感差 **= 0**，那个分支是**死值**；r495「内容层卡片也用实色纸面」是在 `GlassGroupCard` 里实现的。
+
+### 二、改了什么（用户拍板：并到实色纸面 / 四处一起 / 删常量 / 代码路径证明）
+
+| 文件 | 改为 |
+|---|---|
+| `NasSyncScreen.kt`、`NasHistoryScreen.kt`、`TutorialScreen.kt` | `val cardColor = lqCardColor(isDarkTheme)`（= `LqColor.card`） |
+| `SettingsScreen.kt` | `val cardColor = LqTheme.color.surface`（保留 r961 的 spec 取值路径，同值） |
+| `Theme.kt` | 删 `GlassSurface` / `GlassSurfaceLight` / `GlassSurfaceDark`（改完零引用） |
+
+### 三、验证
+
+- **零像素靠代码路径**：两个消费方在玻璃态都不读传入色（上面两条），非玻璃态四条分支本来就都是同一个
+  `surface` 值；所以四处改动不可能改变任何像素。本轮**没重跑 golden**，也没上真机。
+- **门禁**：1776 / 0 失败 / 8 skipped + detekt 0 + lint 0 Error / 225 warning（9m41s，含一次首轮的
+  `lqCardColor` 漏 import 编译失败，补 import 后重跑全绿）。
 
 ## r972（2026-12-12）—— P1-16 教程 / 引导族 30 处字面量清零（基线 172→142；出货 781）
 

@@ -772,6 +772,12 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 统计 25（`StatisticsScreen`）、小构件 22、文档 15（`AboutScreen` 8、`SupportScreen` 6、`DisclaimerScreen` 1）、
 月份 16、重复清单 14、其他屏幕 13、`MainActivity` 3 —— **下一批动前先出选择题**。
 
+**r973（用户拍板「并到实色纸面 + 四处一起 + 删三个 GlassSurface 常量」）**：四处
+`isLiquidGlass -> GlassSurface` 在玻璃态都不上像素（`SettingsGroup` 换 `GlassGroupCard`、
+`GlassBottomSheet` 自铺实底），所以并到 `lqCardColor` 是**零像素**；`GlassSurface/Light/Dark` 零引用已删。
+改完的四处：`NasSyncScreen` / `NasHistoryScreen` / `TutorialScreen`（`lqCardColor`）、`SettingsScreen`（`LqTheme.color.surface`）。
+详见 `docs/HANDOFF.md` `## r973`。
+
 **r972（用户拍板「先清教程/引导族 + 只加结构档 + 新建 LqBrandTint + 改前 A/B 构件预览」）**：
 教程/引导族 5 个文件 **35 处 → 5 处保留字面量**（按拍板保留的 #AF52DE / #787880 / #D1D1D6 圆点 / 四个占位渐变）。
 新增 `LqShapes.dialog = 28dp` + `LqRadius.Dialog`（3 个消费者，确认框留待小构件族）
