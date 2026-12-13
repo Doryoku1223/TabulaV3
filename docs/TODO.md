@@ -766,12 +766,18 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 ### 🟡 P1-16 UI 视觉字面量分批清理（r953 建好机制，设置族 + 图集族 + 查看器族 + NAS 族 + 月份下钻已结项）
 
 **现状**：`LqDesignSpec` 契约层已通（换界面不再改页面），护栏 `VisualLiteralBaselineTest`
-锁住增长（只许降不许升，负向验证过）。存量 **461 → 125 处 / 34 文件**
-（r961 清 8、r963 清 11、r965 清 31、r967 清 50、r968 清 23、r970 清 39、r972 清 30、r974 清 17、r975 清 42）。
-剩余 **83 处 / 26 文件**，按族：小构件 26（`OnboardingDialog` 4、`UndoSnackbar` 4、`LqButton` 3、`TopBar` 3 等）、
-文档 15（`AboutScreen` 8、`SupportScreen` 6、`DisclaimerScreen` 1）、屏幕 15（`RecycleBinScreen` 4、`PhotoGridItem` 3、`PhotoSearchScreen` 3、`TopLargeFilesScreen` 2、`TutorialScreen` 2、`OnboardingScreen` 1）、
-重复清单 14（`DuplicateListScreen`）、月份 7（`MonthTimelineRail` 6 + 下钻 7dp 1）、`MainActivity` 3、
+锁住增长（只许降不许升，负向验证过）。存量 **461 → 43 处 / 14 文件**
+（r961 清 8、r963 清 11、r965 清 31、r967 清 50、r968 清 23、r970 清 39、r972 清 30、r974 清 17、r975 清 42、r976 清 40）。
+剩余 **43 处 / 14 文件**，按族：文档 15（`AboutScreen` 8、`SupportScreen` 6、`DisclaimerScreen` 1）、
+屏幕 15（`RecycleBinScreen` 4、`PhotoGridItem` 3、`PhotoSearchScreen` 3、`TopLargeFilesScreen` 2、`TutorialScreen` 2、`OnboardingScreen` 1）、
+月份 7（`MonthTimelineRail` 6 + 下钻 7dp 1）、`MainActivity` 3、
 统计 2（保留的 999dp / 3dp）、`MediaBrowser` 1 —— **下一批动前先出选择题**。
+
+**r976（用户拍板「小构件 26 + 重复清单 14 一起做 / 7 处单消费者色新开 6 个定义 / 重复清单全清 14 / 占位底与手势页渐变一起收」）**：
+小构件族 **26 → 0**，重复清单族 **14 → 0**。`LqSurfaceTone` 加 `PlaceholderLight`(#E8E8E8)、`placeholderGradient(dark)`、
+`OnBrightFill`(#111111)、`badgeBackdrop(dark)`、`indicatorDotInactive(dark)`、`MutedLabel`(#6C6C70)、
+`warmInk(dark)` / `warmInkSecondary(dark)`；`LqIconTint.LiveYellow`(#FFD60A)。**全部逐位同值**；
+两条源码钉子改守令牌写法，`LqSurfaceToneTest` +7 条。基线 83 → **43 / 14 文件**。详见 `docs/HANDOFF.md` `## r976`。
 
 **r975（用户拍板「统计全清 23 留两处 / 新建 LqTrendTone + VideoBlue / 物理玻璃 5 色并入 LqGlassBackdrop / 玻璃族全清」）**：
 统计族 **25 → 2**（999dp 与 3dp 保留字面量并写现场注释），玻璃族 **19 → 0**。

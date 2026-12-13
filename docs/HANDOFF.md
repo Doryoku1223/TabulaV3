@@ -1,28 +1,29 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r975 交接 · 2026-12-13）
+## 🚨 换手第一屏（r976 交接 · 2026-12-13）
 
 > **只读 §0–§4 就能开工**；逐轮明细在 `## r9xx` 小节（`grep -n "^## r9" docs/HANDOFF.md` 定位）。
 > ⚠️ `#### 历史：r765 交接清单` 与其后的 **§7–§12** 是 **r765 时代快照**（§9 判定不做、§10 红线仍有效），其余**不要当现状读**。
 
 ### 0. 一句话现状
 
-- **基线**：`master` 干净；**r975 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
-  代码 **r975**，版本 **784 / 0.62.96-liangqing**（`app/build.gradle.kts:34`），**未 push**。
-- **出货包**：`两清-r975-统计与玻璃族字面量收口-0.62.96.apk`（debug，134,752,231 B，md5 `74da5d115dff00942287987152d75b1d`），
+- **基线**：`master` 干净；**r976 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
+  代码 **r976**，版本 **785 / 0.62.97-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **出货包**：`两清-r976-小构件与重复清单字面量收口-0.62.97.apk`（debug，134,752,231 B，md5 `4e2e52ab32e2c3e32ed1a00749253051`），
   **未装设备**。旧包全在仓库根目录，**不删**。
-- **门禁（r975 全量实跑，2m08s）**：`testDebugUnitTest` **1781 / 0 失败 / 8 skipped**
+- **门禁（r976 全量实跑，2m41s）**：`testDebugUnitTest` **1788 / 0 失败 / 8 skipped**
   + detekt **0** + lint **0 Error / 225 warning**；dex 20 个、最高 **207** `NasDeckScreenKt`（红线 255）。
-- **这一轮改了什么**：P1-16 **统计族 25 处 → 2**（999dp / 3dp 按拍板保留）+ **玻璃族 19 处 → 0**，
-  基线 **125 → 83 处 / 34 → 26 文件**。新建 `ui/theme/LqTrendTone.kt`（涨跌红绿）、`LqIconTint.VideoBlue`、
-  `LqSurfaceTone.SwitchTrackOff`、`LqGlassBackdrop` 加 5 个物理玻璃配方色。**全部逐位同值**，没有有意改像素。见 `## r975`。
-- **上一轮（r974）**：月份下钻 10→1 + 液态玻璃底 8→0，新建 `LqGlassBackdrop` + `rangeFill`，玻璃开启 A/B 两档零像素，出货 783。见 `## r974`。
-- **上一轮（r973）**：内容层卡片的玻璃态死分支并到实色纸面（零像素，删三个 `GlassSurface*` 常量），出货 782。见 `## r973`。
+- **这一轮改了什么**：P1-16 **小构件族 26 处 → 0** + **重复清单族 14 处 → 0**，
+  基线 **83 → 43 处 / 26 → 14 文件**。`LqSurfaceTone` 加 8 个定义（浅色占位底 / 占位渐变 / 亮底深字 /
+  顶栏徽标底 / 指示点未选中 / 分段控件未选中字 / 重复清单暖灰两档）、`LqIconTint.LiveYellow`。
+  **全部逐位同值**，没有有意改像素。见 `## r976`。
+- **上一轮（r975）**：统计族 25→2 + 玻璃族 19→0，新建 `LqTrendTone` + `VideoBlue` + `SwitchTrackOff`，基线 125→83，出货 784。见 `## r975`。
+- **上上轮（r974）**：月份下钻 10→1 + 液态玻璃底 8→0，新建 `LqGlassBackdrop` + `rangeFill`，玻璃开启 A/B 两档零像素，出货 783。见 `## r974`。
 - **上一轮（r968 + r969 复查）**：查看器族 23 处全清并新建 `LqViewerTone`，复查撤 `dot`、顶圆角统一 24dp（有意改像素）；基线 234→211。见 `## r968`。
-- **唯一没做完的事**：**r958 / r959 / r960 / r965–r975 都没上真机人眼看过**（只有模拟器与 Robolectric golden）。
+- **唯一没做完的事**：**r958 / r959 / r960 / r965–r976 都没上真机人眼看过**（只有模拟器与 Robolectric golden）。
   r958 装机时设备锁屏（PIN 未知），r959–r961 真机不在网内。解锁并联网后一并补，清单见 `## r958`–`## r960` 各节 §五。
-- **一句话判断**：代码侧干净（门禁全绿）；P1-16 的**设置族 + 图集族 + 查看器族 + NAS 族 + 月份下钻 + 玻璃族已结项**；
-  剩余 83 处集中在小构件 26、文档 15、屏幕 15、重复清单 14 等，**下一批动前先出选择题**。
+- **一句话判断**：代码侧干净（门禁全绿）；P1-16 的**设置族 + 图集族 + 查看器族 + NAS 族 + 月份下钻 + 玻璃族 + 小构件 + 重复清单已结项**；
+  剩余 43 处集中在文档 15、屏幕 15、月份 7 等，**下一批动前先出选择题**。
   风险仍是「几轮结构改动没上过真机」。
 
 ### 1. 接手第一件事（照做，别跳；约 15 分钟）
@@ -264,6 +265,46 @@
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r976（2026-12-13）—— P1-16 小构件 26→0 + 重复清单 14→0（基线 83→43；出货 785）
+
+### 一、用户拍板的四条怎么落地
+
+| 拍板 | 落地 |
+|---|---|
+| **本批 = 小构件 26 + 重复清单 14（共 40）** | 两族都是同值替换为主，一批做完；基线 83 → 43 |
+| **7 处单消费者色新开 6 个定义收干净** | `LqSurfaceTone.PlaceholderLight`(#E8E8E8)、`OnBrightFill`(#111111)、`MutedLabel`(#6C6C70)、`badgeBackdrop(dark)`(#3A3C42/白)、`indicatorDotInactive(dark)`(#666666/#BDBDBD) + `LqIconTint.LiveYellow`(#FFD60A) |
+| **重复清单全清 14** | 形状 9 处走现成档；`#D1D1D6` 借 `LqColor.fieldBorder(false)`；暖灰 4 值进 `warmInk` / `warmInkSecondary` 两个函数 |
+| **占位底与手势页渐变一起收** | `LqSurfaceTone.placeholderGradient(dark)` 收 4 个渐变值，兑现 r972 注释里留的约定；`ImageCard` 浅色占位块进 `PlaceholderLight` |
+
+### 二、改了哪 40 处
+
+| 文件 | 前 → 后 | 明细 |
+|---|---|---|
+| `OnboardingDialog.kt` | 4 → 0 | 假照片渐变 4 色 → `LqSurfaceTone.placeholderGradient(isDarkTheme)` |
+| `UndoSnackbar.kt` | 4 → 0 | 16dp ×2 → `Card`；8dp → `Inset`；`#64D2FF` → `LqIconTint.Sky` |
+| `TopBar.kt` | 3 → 0 | `#3A3C42`/白 → `badgeBackdrop(isDark)`；`#666666`/`#BDBDBD` → `indicatorDotInactive(isDarkTheme)` |
+| `LqButton.kt` | 3 → 0 | 14dp → `InnerBox`；`#111111` → `OnBrightFill`；`#7C8698` → `Stroke` |
+| `ImageCard.kt` | 2 → 0 | `#1A1A1A` → `PhotoBackdrop`；`#E8E8E8` → `PlaceholderLight` |
+| `LivePhotoBadge.kt` | 2 → 0 | `#FFD60A` → `LqIconTint.LiveYellow`；`#1C1C1E@62%` → `LqViewerTone.Sheet.copy(alpha = 0.62f)` |
+| `LqConfirmDialog.kt` | 2 → 0 | 28dp ×2 → `Dialog` |
+| `ModeToggle.kt` | 2 → 0 | `0xFFFFFFFF` → `Color.White`；`#6C6C70` → `MutedLabel` |
+| `quickaction/QuickActionButton.kt` | 2 → 0 | 20dp ×2 → `Group` |
+| `MediaBadges.kt` / `BatchCompletionScreen.kt` | 1 + 1 → 0 | 6dp → `Badge`；20dp → `Group` |
+| `DuplicateListScreen.kt` | 14 → 0 | 16dp → `Card`；6dp ×5 → `Badge`；14dp → `InnerBox`；2dp ×2 → `Bar`；`#D1D1D6` → `fieldBorder(false)`；暖灰 4 值 → `warmInk` / `warmInkSecondary` |
+
+删掉 5 个文件的 `RoundedCornerShape` import（改用 `LqRadius.shape(...)` 后整文件不用了）。
+两条源码钉子改守令牌写法：`GlassContrastGuardrailTest` 的 ModeToggle 灰与 LqButton 描边；值本身移进 `LqSurfaceToneTest`（+7 条）。
+
+### 三、验证
+
+- **基线**：`python tools/lq_visual_baseline.py --write` → **43 处 / 14 文件**（83 − 40）。
+- **门禁**：1788 / 0 失败 / 8 skipped（+7 条 `LqSurfaceToneTest`）+ detekt 0 + lint 0 Error / 225 warning（2m41s）；dex 20 个、最高 207。
+- **出货**：`两清-r976-小构件与重复清单字面量收口-0.62.97.apk`（785 / 0.62.97，134,752,231 B，md5 `4e2e52ab32e2c3e32ed1a00749253051`，红线 PASS）；**未装设备**。
+- **像素证据的边界**：40 处全部逐位同值，没有一处改了取值；但**没有一个页面做过 A/B 截图**：
+  TopBar 徽标、ModeToggle 分段器、ImageCard 占位块、重复清单信息条都没有单独预览，
+  且 `OnboardingDialog` 走 `Dialog` 双根，`captureRoboImage` 报「Expected exactly '1' node but found '2'」。
+- **没做**：真机目视（`adb devices` 空）；r958–r975 的真机复验仍欠。
 
 ## r975（2026-12-13）—— P1-16 统计族 25→2 + 玻璃族 19→0（基线 125→83；出货 784）
 
