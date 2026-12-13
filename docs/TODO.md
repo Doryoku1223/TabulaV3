@@ -763,15 +763,20 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 门禁 **1748 / 0 / 8** + detekt 0 + lint 0/227；出货 772。
 **剩下的 42 处需要人拍板**（同角色不同值，换令牌就改暗色观感）—— 清单就在下面 P1-16 里。
 
-### 🟡 P1-16 UI 视觉字面量分批清理（r953 建好机制，设置族 + 图集族 + 查看器族 + NAS 族 + 月份下钻已结项）
+### ✅ P1-16 UI 视觉字面量分批清理（r977 结项：461 → 6 处，剩 6 处均为拍板保留）
 
-**现状**：`LqDesignSpec` 契约层已通（换界面不再改页面），护栏 `VisualLiteralBaselineTest`
-锁住增长（只许降不许升，负向验证过）。存量 **461 → 43 处 / 14 文件**
-（r961 清 8、r963 清 11、r965 清 31、r967 清 50、r968 清 23、r970 清 39、r972 清 30、r974 清 17、r975 清 42、r976 清 40）。
-剩余 **43 处 / 14 文件**，按族：文档 15（`AboutScreen` 8、`SupportScreen` 6、`DisclaimerScreen` 1）、
-屏幕 15（`RecycleBinScreen` 4、`PhotoGridItem` 3、`PhotoSearchScreen` 3、`TopLargeFilesScreen` 2、`TutorialScreen` 2、`OnboardingScreen` 1）、
-月份 7（`MonthTimelineRail` 6 + 下钻 7dp 1）、`MainActivity` 3、
-统计 2（保留的 999dp / 3dp）、`MediaBrowser` 1 —— **下一批动前先出选择题**。
+**现状（r977 结项）**：`LqDesignSpec` 契约层已通（换界面不再改页面），护栏 `VisualLiteralBaselineTest`
+锁住增长（只许降不许升，负向验证过）。往下这个护栏的作用只剩「新代码不许新增字面量」。存量 **461 → 6 处 / 5 文件**
+（r961 清 8、r963 清 11、r965 清 31、r967 清 50、r968 清 23、r970 清 39、r972 清 30、r974 清 17、r975 清 42、r976 清 40、r977 清 37）。
+剩余 **6 处 / 5 文件，全部是用户拍板保留**，不再收：统计 999dp / 3dp、月份下钻 7dp、
+`AboutScreen` 18dp、`PhotoSearchScreen` 11dp、`TutorialScreen` 的 `#787880` 演示灰。
+**P1-16 到此结项**（往下只剩“新代码不许新增字面量”的护栏意义）。
+
+**r977（用户拍板「全清 39 / 3dp 并新档且 18dp 与 11dp 保留 / 只收 Tutorial 紫一档 / Onboarding 圆点借 fieldBorder」）**：
+文档 15、屏幕 15、月份 7、`MainActivity` 3 四组一起清，共 **37 处**。新开 `LqShapes.microTag = 3dp` +
+`LqRadius.MicroTag`（`PhotoGridItem` 与 `MediaBrowser` 两个消费者）与 `LqIconTint.PurpleAlt`(#AF52DE，同步 `byHex`）。
+保留 6 处：About 18dp、搜索框 11dp、教程 `#787880`、统计 999dp/3dp、下钻 7dp。**全部逐位同值**。
+基线 43 → **6 / 5 文件**；`LqSurfaceToneTest` +2 条。详见 `docs/HANDOFF.md` `## r977`。
 
 **r976（用户拍板「小构件 26 + 重复清单 14 一起做 / 7 处单消费者色新开 6 个定义 / 重复清单全清 14 / 占位底与手势页渐变一起收」）**：
 小构件族 **26 → 0**，重复清单族 **14 → 0**。`LqSurfaceTone` 加 `PlaceholderLight`(#E8E8E8)、`placeholderGradient(dark)`、

@@ -1,29 +1,28 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r976 交接 · 2026-12-13）
+## 🚨 换手第一屏（r977 交接 · 2026-12-13）
 
 > **只读 §0–§4 就能开工**；逐轮明细在 `## r9xx` 小节（`grep -n "^## r9" docs/HANDOFF.md` 定位）。
 > ⚠️ `#### 历史：r765 交接清单` 与其后的 **§7–§12** 是 **r765 时代快照**（§9 判定不做、§10 红线仍有效），其余**不要当现状读**。
 
 ### 0. 一句话现状
 
-- **基线**：`master` 干净；**r976 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
-  代码 **r976**，版本 **785 / 0.62.97-liangqing**（`app/build.gradle.kts:34`），**未 push**。
-- **出货包**：`两清-r976-小构件与重复清单字面量收口-0.62.97.apk`（debug，134,752,231 B，md5 `4e2e52ab32e2c3e32ed1a00749253051`），
+- **基线**：`master` 干净；**r977 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
+  代码 **r977**，版本 **786 / 0.62.98-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **出货包**：`两清-r977-文档屏幕月份与MainActivity字面量收口-0.62.98.apk`（debug，134,752,231 B，md5 `2d2782b2bd2b8000beb8d80f01cee595`），
   **未装设备**。旧包全在仓库根目录，**不删**。
-- **门禁（r976 全量实跑，2m41s）**：`testDebugUnitTest` **1788 / 0 失败 / 8 skipped**
+- **门禁（r977 全量实跑，2m12s）**：`testDebugUnitTest` **1790 / 0 失败 / 8 skipped**
   + detekt **0** + lint **0 Error / 225 warning**；dex 20 个、最高 **207** `NasDeckScreenKt`（红线 255）。
-- **这一轮改了什么**：P1-16 **小构件族 26 处 → 0** + **重复清单族 14 处 → 0**，
-  基线 **83 → 43 处 / 26 → 14 文件**。`LqSurfaceTone` 加 8 个定义（浅色占位底 / 占位渐变 / 亮底深字 /
-  顶栏徽标底 / 指示点未选中 / 分段控件未选中字 / 重复清单暖灰两档）、`LqIconTint.LiveYellow`。
-  **全部逐位同值**，没有有意改像素。见 `## r976`。
-- **上一轮（r975）**：统计族 25→2 + 玻璃族 19→0，新建 `LqTrendTone` + `VideoBlue` + `SwitchTrackOff`，基线 125→83，出货 784。见 `## r975`。
-- **上上轮（r974）**：月份下钻 10→1 + 液态玻璃底 8→0，新建 `LqGlassBackdrop` + `rangeFill`，玻璃开启 A/B 两档零像素，出货 783。见 `## r974`。
+- **这一轮改了什么**：P1-16 **文档 15、屏幕 15、月份 7、MainActivity 3** 四组一起清，
+  基线 **43 → 6 处 / 14 → 5 文件**。新开 `LqShapes.microTag = 3dp` + `LqRadius.MicroTag`（两个消费者）
+  与 `LqIconTint.PurpleAlt`(#AF52DE)。**全部逐位同值**，没有有意改像素。见 `## r977`。
+- **上一轮（r976）**：小构件 26→0 + 重复清单 14→0，`LqSurfaceTone` 加 8 个定义，基线 83→43，出货 785。见 `## r976`。
+- **上上轮（r975）**：统计族 25→2 + 玻璃族 19→0，新建 `LqTrendTone` + `VideoBlue` + `SwitchTrackOff`，基线 125→83，出货 784。见 `## r975`。
 - **上一轮（r968 + r969 复查）**：查看器族 23 处全清并新建 `LqViewerTone`，复查撤 `dot`、顶圆角统一 24dp（有意改像素）；基线 234→211。见 `## r968`。
-- **唯一没做完的事**：**r958 / r959 / r960 / r965–r976 都没上真机人眼看过**（只有模拟器与 Robolectric golden）。
+- **唯一没做完的事**：**r958 / r959 / r960 / r965–r977 都没上真机人眼看过**（只有模拟器与 Robolectric golden）。
   r958 装机时设备锁屏（PIN 未知），r959–r961 真机不在网内。解锁并联网后一并补，清单见 `## r958`–`## r960` 各节 §五。
-- **一句话判断**：代码侧干净（门禁全绿）；P1-16 的**设置族 + 图集族 + 查看器族 + NAS 族 + 月份下钻 + 玻璃族 + 小构件 + 重复清单已结项**；
-  剩余 43 处集中在文档 15、屏幕 15、月份 7 等，**下一批动前先出选择题**。
+- **一句话判断**：代码侧干净（门禁全绿）；P1-16 **已经清零**：剩下 6 处都是**用户拍板保留**的
+  （统计 999dp/3dp、下钻 7dp、About 18dp、搜索框 11dp、教程演示灰 #787880），不打算再收。
   风险仍是「几轮结构改动没上过真机」。
 
 ### 1. 接手第一件事（照做，别跳；约 15 分钟）
@@ -265,6 +264,45 @@
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r977（2026-12-13）—— P1-16 文档/屏幕/月份/MainActivity 37→0（基线 43→6；出货 786）
+
+### 一、用户拍板的四条怎么落地
+
+| 拍板 | 落地 |
+|---|---|
+| **全清 39 处** | 四组一起清；两个新档 + 两处拍板保留的字面量，实际清零 37 处，基线到 **6** |
+| **3dp 并新档，18dp 与 11dp 保留** | `LqShapes.microTag = 3dp` + `LqRadius.MicroTag`（`PhotoGridItem` 角标 + `MediaBrowser` 方签两个消费者）；About 18dp、搜索框 11dp 留字面量并写注释 |
+| **只收 Tutorial 紫一档** | `#AF52DE` → `LqIconTint.PurpleAlt`（同步 `byHex`）；`#787880@0.3` 留现场 |
+| **Onboarding 圆点借 fieldBorder** | `Color(0xFFD1D1D6)` → `LqColor.fieldBorder(dark = false)`，注释写明与 r972 判断相反的原因是用户本轮拍板 |
+
+### 二、改了哪 37 处
+
+| 文件 | 前 → 后 | 明细 |
+|---|---|---|
+| `AboutScreen.kt` | 8 → 1 | 20dp ×4 → `Group`；`#1C1C1E` ×2 → `LqColor.card(true)`；`#F2F2F7@0.98` → `background(false).copy(alpha = 0.98f)`；18dp 保留 |
+| `SupportScreen.kt` | 6 → 0 | 20dp ×4 → `Group`；8dp ×2 → `Inset` |
+| `DisclaimerScreen.kt` | 1 → 0 | 8dp → `Inset` |
+| `RecycleBinScreen.kt` | 4 → 0 | 16dp → `Card`；8dp → `Inset`；20dp ×2 → `Group`（含 `lqGlassChip`） |
+| `PhotoGridItem.kt` | 3 → 0 | 4dp → `Thumbnail`；3dp → `MicroTag`；`#2C2C2E` → `cardElevated(true)` |
+| `PhotoSearchScreen.kt` | 3 → 1 | 8dp → `Inset`；4dp → `Thumbnail`；11dp 保留 |
+| `TopLargeFilesScreen.kt` | 2 → 0 | 8dp ×2 → `Inset` |
+| `TutorialScreen.kt` | 2 → 1 | `#AF52DE` → `PurpleAlt`；`#787880` 保留 |
+| `OnboardingScreen.kt` | 1 → 0 | `#D1D1D6` → `fieldBorder(false)` |
+| `MonthTimelineRail.kt` | 6 → 0 | 8dp → `Inset`；2dp → `Bar`；14dp → `InnerBox`；`#1C1C1E` ×2 → `card(true)`；`0xFFFFFFFF` → `Color.White` |
+| `MainActivity.kt` | 3 → 0 | `#FF9F0A` → `LqIconTint.Orange`；8dp → `Inset`；16dp → `Card` |
+| `MediaBrowser.kt` | 1 → 0 | 3dp → `LqRadius.MicroTag` |
+
+删掉 3 个文件的 `RoundedCornerShape` import（`PhotoGridItem` / `MainActivity` 已零使用，`MonthTimelineRail` 整文件改用 `LqRadius.shape`）。
+
+### 三、验证
+
+- **基线**：`python tools/lq_visual_baseline.py --write` → **6 处 / 5 文件**（43 − 37）。
+- **门禁**：1790 / 0 失败 / 8 skipped（+2 条 `LqSurfaceToneTest`：3dp 方签、`PurpleAlt`）+ detekt 0 + lint 0 Error / 225 warning（2m12s）；dex 20 个、最高 207。
+- **出货**：`两清-r977-文档屏幕月份与MainActivity字面量收口-0.62.98.apk`（786 / 0.62.98，134,752,231 B，md5 `2d2782b2bd2b8000beb8d80f01cee595`，红线 PASS）；**未装设备**。
+- **像素证据的边界**：37 处全部逐位同值，没有一处改了取值；但**没有做过任何 A/B 截图**：
+  这 12 个文件里只有少量 golden（图库 / 搜索 / 回收站），而改动集中在圆角与固定面，机上差异要真机才看得出。
+- **没做**：真机目视（`adb devices` 空）；r958–r976 的真机复验仍欠。
 
 ## r976（2026-12-13）—— P1-16 小构件 26→0 + 重复清单 14→0（基线 83→43；出货 785）
 
