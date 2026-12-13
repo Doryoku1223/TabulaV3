@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.tabula.v3.ui.theme.LqRadius
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -323,7 +324,7 @@ fun PhotoSearchScreen(
                                 color = accentColor,
                                 fontSize = LqFont.Caption,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(LqRadius.shape(LqRadius.Inset))
                                     .background(cardColor)
                                     .clickable { sourceFilter = SearchSource.ALL }
                                     .padding(horizontal = 10.dp, vertical = 4.dp)
@@ -467,6 +468,8 @@ private fun SearchTopBar(
             modifier = Modifier
                 .weight(1f)
                 .height(38.dp)
+                // r977：11dp 保留字面量——夹在 LqRadius.Chip(10) 与 Tile(12) 中间，
+                // 这一条是 38dp 高的搜索框内壳，换任一侧都会改像素，且只有 1 个消费者。
                 .clip(RoundedCornerShape(11.dp))
                 .background(cardColor)
                 .padding(horizontal = 10.dp),
@@ -569,7 +572,7 @@ private fun SearchThumb(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(4.dp))
+            .clip(LqRadius.shape(LqRadius.Thumbnail))
             .clickable(onClick = onClick)
     )
 }

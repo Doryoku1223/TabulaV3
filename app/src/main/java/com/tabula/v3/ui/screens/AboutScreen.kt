@@ -429,7 +429,7 @@ fun AboutScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = cardColor),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = LqRadius.shape(LqRadius.Group),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
@@ -458,7 +458,7 @@ fun AboutScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = cardColor),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = LqRadius.shape(LqRadius.Group),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
@@ -490,7 +490,7 @@ fun AboutScreen(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = cardColor),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = LqRadius.shape(LqRadius.Group),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Column(modifier = Modifier.padding(20.dp)) {
@@ -555,7 +555,7 @@ fun AboutScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = cardColor),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = LqRadius.shape(LqRadius.Group),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(
@@ -753,8 +753,9 @@ private fun UpdateDialog(
     val isLiquidGlass = LocalLiquidGlassEnabled.current
     // 液态玻璃模式下使用更不透明的背景
     val backgroundColor = when {
-        isLiquidGlass -> if (isDarkTheme) Color(0xFF1C1C1E) else Color(0xFFF2F2F7).copy(alpha = 0.98f)
-        isDarkTheme -> Color(0xFF1C1C1E)
+        // r977：#1C1C1E / #F2F2F7 与卡片面、页面底逐位同值，改走令牌（零像素）。
+        isLiquidGlass -> if (isDarkTheme) LqColor.card(true) else LqColor.background(false).copy(alpha = 0.98f)
+        isDarkTheme -> LqColor.card(true)
         else -> Color.White
     }
     val iconTint = when (state) {
@@ -810,6 +811,8 @@ private fun UpdateDialog(
                 Box(
                     modifier = Modifier
                         .size(56.dp)
+                        // r977：18dp 保留字面量——最近两档是 LqRadius.Frame(16) 与 Group(20)，
+                        // 8/2 的差都会让 56dp 图标方块显方，且这里只有 1 个消费者。
                         .clip(RoundedCornerShape(18.dp))
                         .background(iconTint.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center

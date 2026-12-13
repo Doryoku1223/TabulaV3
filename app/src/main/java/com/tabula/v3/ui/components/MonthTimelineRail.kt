@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,7 +26,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqFont
+import com.tabula.v3.ui.theme.LqRadius
 import kotlin.math.roundToInt
 
 /**
@@ -122,7 +123,7 @@ fun MonthTimelineRail(
                 .size(width = 16.dp, height = thumbHeight)
                 .background(
                     Color.White.copy(alpha = if (dragging) 0.92f else 0.78f),
-                    RoundedCornerShape(8.dp)
+                    LqRadius.shape(LqRadius.Inset)
                 )
         ) {
             repeat(3) { i ->
@@ -132,7 +133,7 @@ fun MonthTimelineRail(
                         .offset(y = ((i - 1) * 6).dp)
                         .width(10.dp)
                         .height(2.5.dp)
-                        .background(Color(0xFF1C1C1E).copy(alpha = 0.5f), RoundedCornerShape(2.dp))
+                        .background(LqColor.card(true).copy(alpha = 0.5f), LqRadius.shape(LqRadius.Bar))
                 )
             }
         }
@@ -145,8 +146,8 @@ fun MonthTimelineRail(
                     .offset(y = pillTop)
                     .padding(end = 34.dp)
                     .background(
-                        Color(0xFFFFFFFF).copy(alpha = 0.95f),
-                        RoundedCornerShape(14.dp)
+                        Color.White.copy(alpha = 0.95f),
+                        LqRadius.shape(LqRadius.InnerBox)
                     )
                     .padding(horizontal = 14.dp, vertical = 8.dp)
             ) {
@@ -155,7 +156,7 @@ fun MonthTimelineRail(
                         line,
                         fontSize = LqFont.Caption,
                         fontWeight = if (i == 0) FontWeight.Bold else FontWeight.Medium,
-                        color = Color(0xFF1C1C1E).copy(alpha = if (i == 0) 1f else 0.72f)
+                        color = LqColor.card(true).copy(alpha = if (i == 0) 1f else 0.72f)
                     )
                 }
             }

@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -143,6 +142,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqIconTint
+import com.tabula.v3.ui.theme.LqRadius
 
 /**
  * MainActivity - Tabula 应用入口
@@ -2461,7 +2462,7 @@ private fun SourceImageDeletionDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val warningColor = Color(0xFFFF9F0A)
+    val warningColor = LqIconTint.Orange
     val context = LocalContext.current
     com.tabula.v3.ui.components.LqConfirmDialog(
         // task: shell-i18n
@@ -2484,7 +2485,7 @@ private fun SourceImageDeletionDialog(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
+                .clip(LqRadius.shape(LqRadius.Inset))
                 .background(warningColor.copy(alpha = 0.1f))
                 .padding(12.dp)
         ) {
@@ -2569,7 +2570,7 @@ private fun PermissionRequestScreen(
                     containerColor = buttonBgColor,
                     contentColor = buttonTextColor
                 ),
-                shape = RoundedCornerShape(16.dp)
+                shape = LqRadius.shape(LqRadius.Card)
             ) {
                 Text(
                     text = stringResource(R.string.shell_permission_grant),

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.DropdownMenuItem
@@ -55,6 +54,7 @@ import com.tabula.v3.ui.components.SourceRect
 import com.tabula.v3.ui.components.VideoTileFrame
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqRadius
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.util.HapticFeedback
 
@@ -104,7 +104,7 @@ internal fun PhotoGridItem(
             .aspectRatio(1f)
             .padding(2.dp)
             .scale(selectionScale)
-            .clip(RoundedCornerShape(4.dp))
+            .clip(LqRadius.shape(LqRadius.Thumbnail))
             .onGloballyPositioned { coordinates ->
                 coordinatesHolder.value = coordinates
             }
@@ -263,7 +263,7 @@ internal fun PhotoGridItem(
                         modifier = Modifier
                             .background(
                                 color = Color.Black.copy(alpha = 0.6f),
-                                shape = RoundedCornerShape(3.dp)
+                                shape = LqRadius.shape(LqRadius.MicroTag)
                             )
                             .padding(horizontal = 4.dp, vertical = 2.dp)
                     ) {
@@ -296,7 +296,7 @@ internal fun PhotoGridItem(
                 expanded = showCoverMenu,
                 onDismissRequest = { showCoverMenu = false },
                 cornerRadius = 12.dp,
-                containerColor = Color(0xFF2C2C2E)
+                containerColor = LqColor.cardElevated(true)
             ) {
                 DropdownMenuItem(
                     text = { 

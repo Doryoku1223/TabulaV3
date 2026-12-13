@@ -711,7 +711,7 @@ private fun RecycleListRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(LqRadius.shape(LqRadius.Card))
             .background(cardColor)
             .itemDragReceiverString(dragSelectState, image.key)
             .combinedClickable(
@@ -727,7 +727,7 @@ private fun RecycleListRow(
         Box(
             Modifier
                 .size(56.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(LqRadius.shape(LqRadius.Inset))
                 .background(LqColor.fillStrong(isDarkTheme)),
             contentAlignment = Alignment.Center
         ) {
@@ -1273,10 +1273,10 @@ private fun RecycleBinTopBar(
                     contentColor = TabulaColors.DangerRed
                 ),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                shape = RoundedCornerShape(20.dp),
+                shape = LqRadius.shape(LqRadius.Group),
                 elevation = ButtonDefaults.buttonElevation(0.dp),
                 modifier = if (isGlass) {
-                    Modifier.lqGlassChip(RoundedCornerShape(20.dp))
+                    Modifier.lqGlassChip(LqRadius.shape(LqRadius.Group))
                 } else {
                     Modifier
                 }

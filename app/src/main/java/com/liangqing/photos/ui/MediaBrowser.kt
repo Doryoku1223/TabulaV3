@@ -425,9 +425,9 @@ fun MediaBrowser(
                                         modifier = Modifier
                                             .background(
                                                 color = Color.Black.copy(alpha = 0.6f),
-                                                // r970：这一档 3dp **故意保留字面量**：宫格封面走 LqRadius.Thumbnail(4dp)，
-                                                // 而方签只有 3dp 高约 20dp，并到 4dp 会改像素；相邻档差 1dp 不值这个代价。
-                                                shape = RoundedCornerShape(3.dp)
+                                                // r977：3dp 收进 LqRadius.MicroTag（与 PhotoGridItem 角标共两个消费者）。
+                                                // 仍不能并进 Thumbnail(4dp)：方签只有 3dp 高约 20dp，并档会改像素。
+                                                shape = LqRadius.shape(LqRadius.MicroTag)
                                             )
                                             .padding(horizontal = 4.dp, vertical = 2.dp)
                                     ) {

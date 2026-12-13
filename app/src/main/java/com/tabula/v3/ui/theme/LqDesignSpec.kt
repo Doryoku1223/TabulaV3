@@ -119,6 +119,13 @@ data class LqShapes(
      * 那处并档会改像素（见 MediaBrowser 的现场注释）。
      */
     val thumbnail: Dp = 4.dp,
+    /**
+     * 照片上最小的一档方签（r977）：宫格角标、NAS 方签的 3dp 圆角。
+     *
+     * 比 [thumbnail] 再小一档，**不能并进去**：方签只有 3dp 高、约 20dp 宽，
+     * 4dp 圆角会把两端画圆一圈（r970 在 `MediaBrowser` 现场注释里量过）。
+     */
+    val microTag: Dp = 3.dp,
     /** 宫格瓦片封面。 */
     val tile: Dp = 12.dp,
     /**

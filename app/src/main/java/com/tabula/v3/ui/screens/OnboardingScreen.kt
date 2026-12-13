@@ -144,11 +144,12 @@ fun OnboardingScreen(
                             .padding(horizontal = 4.dp)
                             .size(8.dp)
                             .clip(CircleShape)
-                            // r972：未选中圆点两档都用这档浅灰。没有同值**圆点**令牌：
-                            // fieldBorder 虽然也是 #D1D1D6，但那是描边角色，不借；保留字面量。
+                            // r977：未选中圆点借 LqColor.fieldBorder(false)（逐位同值 #D1D1D6）。
+                            // 借用理由（与 r972 留字面量的判断相反，是用户本轮拍板）：
+                            // 值只有这一档、圆点又只有一个消费者，为它单开一支令牌反而多一个「同值别名」。
                             .background(
                                 if (isSelected) iOS18Blue
-                                else Color(0xFFD1D1D6)
+                                else LqColor.fieldBorder(dark = false)
                             )
                     )
                 }

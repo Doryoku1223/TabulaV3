@@ -46,6 +46,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.tabula.v3.data.model.ImageFile
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqRadius
 import com.tabula.v3.ui.theme.LqFont
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.components.EmptyStateView
@@ -191,7 +192,7 @@ fun TopLargeFilesScreen(
                         Box(
                             modifier = Modifier
                                 .size(56.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(LqRadius.shape(LqRadius.Inset))
                                 .background(secondaryTextColor.copy(alpha = 0.12f)),
                             contentAlignment = Alignment.Center
                         ) {
@@ -209,7 +210,7 @@ fun TopLargeFilesScreen(
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .size(56.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(LqRadius.shape(LqRadius.Inset))
                                 .background(secondaryTextColor.copy(alpha = 0.12f))
                         )
                     }

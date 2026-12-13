@@ -29,6 +29,13 @@ object LqRadius {
     val Thumbnail: Dp get() = ClassicDesign.Light.shapes.thumbnail
 
     /**
+     * 照片上的最小方签（r977）：宫格角标（`PhotoGridItem`）与 NAS 方签（`MediaBrowser`）。
+     *
+     * 3dp 不能并进 [Thumbnail]（4dp）—— 方签只有 3dp 高，并档会改像素。
+     */
+    val MicroTag: Dp get() = ClassicDesign.Light.shapes.microTag
+
+    /**
      * 卡片里的小块：32dp 图标底、数值气泡，预览里的照片卡
      * （个性化页 50×67 固定比例卡），以及 44–60dp 的缩略图方块。
      */

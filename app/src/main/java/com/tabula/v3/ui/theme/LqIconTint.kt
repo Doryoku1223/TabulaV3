@@ -45,6 +45,14 @@ object LqIconTint {
     /** iOS 系统紫（高级功能）。 */
     val Purple = Color(0xFFBF5AF2)
 
+    /**
+     * iOS 紫的浅一档（r977）：教程页演示图集卡片的第四个色块。
+     *
+     * 与 [Purple]（#BF5AF2）不是一档，合并会把演示卡片上那一块紫调深 —— 它是并列的第二个紫，
+     * 不是同一个角色的另一份。
+     */
+    val PurpleAlt = Color(0xFFAF52DE)
+
     /** 珊瑚橙（品牌强调，非 iOS 标准色）。 */
     val Coral = Color(0xFFFF6B35)
 
@@ -94,5 +102,6 @@ internal val LqIconTint.byHex: Map<Long, String>
         0xFFFF2D55 to "Pink",
         0xFF7986CB to "AlbumFallback",
         0xFF32ADE6 to "VideoBlue",
-        0xFFFFD60A to "LiveYellow"
+        0xFFFFD60A to "LiveYellow",
+        0xFFAF52DE to "PurpleAlt"
     )

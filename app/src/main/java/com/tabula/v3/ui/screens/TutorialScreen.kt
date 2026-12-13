@@ -778,13 +778,12 @@ private fun AlbumGridDemo(
         label = "highlight"
     )
     
-    // r972：#AF52DE 没有同值令牌（LqIconTint.Purple 是另一档 #BF5AF2），保留字面量：
-    // 它只是演示图集卡片上的一个装饰色块，不参与任何页面角色，后续要收再说。
+    // r977：#AF52DE 收进 LqIconTint.PurpleAlt（与 Purple 是并列的两个紫，不合并）。
     val albumColors = listOf(
         LqIconTint.RedAlt,
         LqIconTint.GreenAlt,
         LqColor.AccentBlue,
-        Color(0xFFAF52DE)
+        LqIconTint.PurpleAlt
     )
     
     val emojis = listOf("📸", "🏖️", "🎉", "❤️")

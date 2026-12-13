@@ -312,7 +312,7 @@ private fun DisclaimerCard(
             Box(
                 modifier = Modifier
                     .size(26.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(LqRadius.shape(LqRadius.Inset))
                     .background(iOS18Blue.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {

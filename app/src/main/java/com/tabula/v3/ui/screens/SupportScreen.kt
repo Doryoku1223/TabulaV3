@@ -118,7 +118,7 @@ fun SupportScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = cardColor),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = LqRadius.shape(LqRadius.Group),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(
@@ -159,7 +159,7 @@ fun SupportScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = cardColor),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = LqRadius.shape(LqRadius.Group),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(
@@ -216,7 +216,7 @@ fun SupportScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = cardColor),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = LqRadius.shape(LqRadius.Group),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(
@@ -261,7 +261,7 @@ fun SupportScreen(
                                         contentDescription = stringResource(R.string.support_wechat_qr_desc),
                                         modifier = Modifier
                                             .size(110.dp)
-                                            .clip(RoundedCornerShape(8.dp)),
+                                            .clip(LqRadius.shape(LqRadius.Inset)),
                                         contentScale = ContentScale.Fit
                                     )
                                 }
@@ -292,7 +292,7 @@ fun SupportScreen(
                                         contentDescription = stringResource(R.string.support_alipay_qr_desc),
                                         modifier = Modifier
                                             .size(110.dp)
-                                            .clip(RoundedCornerShape(8.dp)),
+                                            .clip(LqRadius.shape(LqRadius.Inset)),
                                         contentScale = ContentScale.Fit
                                     )
                                 }
@@ -324,7 +324,7 @@ fun SupportScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = cardColor),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = LqRadius.shape(LqRadius.Group),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(

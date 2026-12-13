@@ -112,6 +112,21 @@ class LqSurfaceToneTest {
         assertEquals(false, LqSurfaceTone.warmInk(false) == LqColor.primaryText(false))
     }
 
+    /** r977：照片上最小方签 3dp。与 [LqShapes.thumbnail]（4dp）必须是两档。 */
+    @Test
+    fun `方签圆角是 3dp_且与缩略图档不同`() {
+        assertEquals(3.dp, LqShapes().microTag)
+        assertEquals(3.dp, LqRadius.MicroTag)
+        assertEquals(false, LqRadius.MicroTag == LqRadius.Thumbnail)
+    }
+
+    /** r977：教程紫色与 [LqIconTint.Purple] 是两个并列的紫，不合并。 */
+    @Test
+    fun `教程紫是 AF52DE 且与 Purple 不同值`() {
+        assertEquals(Color(0xFFAF52DE), LqIconTint.PurpleAlt)
+        assertEquals(false, LqIconTint.PurpleAlt == LqIconTint.Purple)
+    }
+
     @Test
     fun `宫格小图圆角是 4dp_且低于 tile 一档`() {
         assertEquals(4.dp, LqShapes().thumbnail)
