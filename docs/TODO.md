@@ -763,14 +763,20 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 门禁 **1748 / 0 / 8** + detekt 0 + lint 0/227；出货 772。
 **剩下的 42 处需要人拍板**（同角色不同值，换令牌就改暗色观感）—— 清单就在下面 P1-16 里。
 
-### 🟡 P1-16 UI 视觉字面量分批清理（r953 建好机制，设置族 + 图集族 + 查看器族 + NAS 族已结项）
+### 🟡 P1-16 UI 视觉字面量分批清理（r953 建好机制，设置族 + 图集族 + 查看器族 + NAS 族 + 月份下钻已结项）
 
 **现状**：`LqDesignSpec` 契约层已通（换界面不再改页面），护栏 `VisualLiteralBaselineTest`
-锁住增长（只许降不许升，负向验证过）。存量 **461 → 142 处 / 35 文件**
-（r961 清 8、r963 清 11、r965 清 31、r967 清 50、r968 清 23、r970 清 39、r972 清 30）。
-剩余按族：玻璃 27（`LiquidGlass` 8、`GlassBottomSheet` 6、`PhysicalLiquidGlass` 5、`GlassControls` 3 等）、
+锁住增长（只许降不许升，负向验证过）。存量 **461 → 125 处 / 34 文件**
+（r961 清 8、r963 清 11、r965 清 31、r967 清 50、r968 清 23、r970 清 39、r972 清 30、r974 清 17）。
+剩余按族：玻璃 19（`GlassBottomSheet` 6、`PhysicalLiquidGlass` 5、`GlassControls` 3 等）、
 统计 25（`StatisticsScreen`）、小构件 22、文档 15（`AboutScreen` 8、`SupportScreen` 6、`DisclaimerScreen` 1）、
-月份 16、重复清单 14、其他屏幕 13、`MainActivity` 3 —— **下一批动前先出选择题**。
+月份 7（`MonthTimelineRail` 6 + 下钻 7dp 1）、重复清单 14、其他屏幕 13、`MainActivity` 3 —— **下一批动前先出选择题**。
+
+**r974（用户拍板「7dp 保留 / rangeFill 新增明暗对 / 玻璃 7 色独立对象 / 玻璃开启的 A/B」）**：
+月份下钻 10 → 1（`7dp` 日期气泡保留字面量，并 6dp 会改像素），液态玻璃底 8 → 0。
+新建 `ui/theme/LqGlassBackdrop.kt`（深/浅各 3 段 + 右下暗部 `Shade`）与 `LqSurfaceTone.rangeFill(dark)`；
+`sheetSurfaceColor` 的 `#1C1C1E@0.90` 改用 `LqColor.card(true)`。玻璃开启的临时用例浅/深两档改前改后 PIL `bbox None`
+（画面里确实有 `#E6F1FB` / `#123A5E` 两档 rangeFill）。基线 142 → **125 / 34 文件**。详见 `docs/HANDOFF.md` `## r974`。
 
 **r973（用户拍板「并到实色纸面 + 四处一起 + 删三个 GlassSurface 常量」）**：四处
 `isLiquidGlass -> GlassSurface` 在玻璃态都不上像素（`SettingsGroup` 换 `GlassGroupCard`、

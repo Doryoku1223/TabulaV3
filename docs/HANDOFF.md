@@ -1,27 +1,27 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r973 交接 · 2026-12-12）
+## 🚨 换手第一屏（r974 交接 · 2026-12-13）
 
 > **只读 §0–§4 就能开工**；逐轮明细在 `## r9xx` 小节（`grep -n "^## r9" docs/HANDOFF.md` 定位）。
 > ⚠️ `#### 历史：r765 交接清单` 与其后的 **§7–§12** 是 **r765 时代快照**（§9 判定不做、§10 红线仍有效），其余**不要当现状读**。
 
 ### 0. 一句话现状
 
-- **基线**：`master` 干净；**r973 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
-  代码 **r973**，版本 **782 / 0.62.94-liangqing**（`app/build.gradle.kts:34`），**未 push**。
-- **出货包**：`两清-r973-内容层卡片取实色纸面-0.62.94.apk`（debug，134,735,847 B，md5 `3dd88acd4c9fb945f55afb3a97cb215a`），
-  **未装设备**（本轮零像素由代码路径证明，没重跑 golden）。旧包全在仓库根目录，**不删**。
-- **门禁（r973 全量实跑，9m41s）**：`testDebugUnitTest` **1776 / 0 失败 / 8 skipped**
+- **基线**：`master` 干净；**r974 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
+  代码 **r974**，版本 **783 / 0.62.95-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **出货包**：`两清-r974-月份下钻与玻璃底字面量收口-0.62.95.apk`（debug，134,735,847 B，md5 `cac4f2f88e2dd73e86a3483d0027f77b`），
+  **未装设备**。旧包全在仓库根目录，**不删**。
+- **门禁（r974 全量实跑，7m17s）**：`testDebugUnitTest` **1776 / 0 失败 / 8 skipped**
   + detekt **0** + lint **0 Error / 225 warning**；dex 20 个、最高 **207** `NasDeckScreenKt`（红线 255）。
-- **这一轮改了什么**：P1-16 **教程 / 引导族 30 处**清零（5 个文件），基线 **172 → 142 处 / 36 → 35 文件**。
-  新增 `LqShapes.dialog = 28dp`（+`LqRadius.Dialog`）和 `ui/theme/LqBrandTint.kt`（微信绿 / 支付宝蓝）；
-  7 处无同值令牌的颜色按拍板**保留字面量 + 现场注释**。见 `## r972`。
-- **上一轮（r972）**：P1-16 教程 / 引导族 30 处清零，新增 `LqShapes.dialog` + `LqBrandTint`，基线 172→142。见 `## r972`。
+- **这一轮改了什么**：P1-16 **月份下钻 10 处 → 1**（7dp 按拍板保留）+ **液态玻璃底 8 处 → 0**，
+  基线 **142 → 125 处 / 35 → 34 文件**。新建 `ui/theme/LqGlassBackdrop.kt`（深/浅各 3 段 + 右下暗部）
+  与 `LqSurfaceTone.rangeFill(dark)`；改前/改后用开着玻璃开关的临时用例做 A/B，浅深两档 PIL `bbox None`。见 `## r974`。
+- **上一轮（r973）**：内容层卡片的玻璃态死分支并到实色纸面（零像素，删三个 `GlassSurface*` 常量），出货 782。见 `## r973`。
 - **上一轮（r968 + r969 复查）**：查看器族 23 处全清并新建 `LqViewerTone`，复查撤 `dot`、顶圆角统一 24dp（有意改像素）；基线 234→211。见 `## r968`。
 - **唯一没做完的事**：**r958 / r959 / r960 / r965–r970 都没上真机人眼看过**（只有模拟器与 Robolectric golden）。
   r958 装机时设备锁屏（PIN 未知），r959–r961 真机不在网内。解锁并联网后一并补，清单见 `## r958`–`## r960` 各节 §五。
-- **一句话判断**：代码侧干净（门禁全绿）；P1-16 的**设置族 + 图集族 + 查看器族 + NAS 族已结项**；
-  剩余 142 处集中在玻璃族 27、统计 25、小构件 22、文档 15、月份 16、重复清单 14 等，**下一批动前先出选择题**。
+- **一句话判断**：代码侧干净（门禁全绿）；P1-16 的**设置族 + 图集族 + 查看器族 + NAS 族 + 月份下钻已结项**；
+  剩余 125 处集中在玻璃族 19、统计 25、小构件 22、文档 15、重复清单 14 等，**下一批动前先出选择题**。
   风险仍是「几轮结构改动没上过真机」。
 
 ### 1. 接手第一件事（照做，别跳；约 15 分钟）
@@ -100,6 +100,8 @@
 | 轮次 | 一句话 | 小节 |
 |---|---|---|
 | **r973** | 四处内容层卡片的死分支 `isLiquidGlass -> GlassSurface` 并到实色纸面（零像素，代码路径证明），删三个零引用常量；门禁 1776 / 0 | `## r973` |
+| r974 | P1-16 月份下钻 10→1（7dp 保留）+ 液态玻璃底 8→0；新建 `LqGlassBackdrop` + `LqSurfaceTone.rangeFill`，基线 142→125；玻璃开启 A/B 浅深两档零像素 | `## r974` |
+| r973 | 内容层卡片的玻璃态死分支并到实色纸面，删三个 `GlassSurface*` 常量（零像素，代码路径证明） | `## r973` |
 | r972 | P1-16 教程 / 引导族 30 处清零（5 文件），新增 `LqShapes.dialog` + `LqBrandTint`，基线 172→142；28 张 golden 零像素 | `## r972` |
 | r971 | r970 复查：两个 NAS 屏的 `textColor` 三支 `when` 收成 `LqColor.primaryText(isDarkTheme)`；四个 `LqSurfaceTone` 角色结论不并，`thumbnail` 这档必要；门禁 1773 / 0 | `## r971` |
 | r970 | P1-16 NAS 族 40 处全清（9 文件），新建 `LqSurfaceTone` + `LqShapes.thumbnail`，基线 211→172；21 张 golden 零像素 | `## r970` |
@@ -260,6 +262,36 @@
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r974（2026-12-13）—— P1-16 月份下钻 9 处 + 液态玻璃底 8 处清零（基线 142→125；出货 783）
+
+### 一、用户拍板的四条怎么落地
+
+| 拍板 | 落地 |
+|---|---|
+| **7dp 保留字面量** | `MonthDrilldownPicker.kt` 日期气泡不动，现场注释写明「并 `LqRadius.Badge`(6dp) 就会改像素」，基线里留这 1 处 |
+| **`rangeFill` 新增一对明暗值** | `LqSurfaceTone.rangeFill(dark)`：深 `#123A5E` / 浅 `#E6F1FB`，逐位搬移。为什么不并 `LqPalette.selectionVeil`（那档是半透明强调色，这档必须不透明、压过有照片的格子）写进 KDoc |
+| **玻璃 7 色新建独立对象** | 新建 `ui/theme/LqGlassBackdrop.kt`：深 3 段（`#0A0D14`/`#121828`/`#191C2E`）+ 浅 3 段（`#FFFFFF`/`#E9ECF1`/`#DDE1E8`）+ 右下暗部 `Shade`（`#C4C8D0`），`stops(dark)` 返回整组；`sheetSurfaceColor` 的 `#1C1C1E@0.90` 改用 `LqColor.card(true)` |
+| **像素证据用开着玻璃开关的 A/B** | 临时用例 `GlassPickerAbCaptureTest`：`liquidGlassBackdrop` 整屏底 + 下钻展开到日层，浅/深各一张，改前/改后 PIL 比对 |
+
+### 二、改了哪 18 处
+
+| 文件 | 前 → 后 | 明细 |
+|---|---|---|
+| `MonthDrilldownPicker.kt` | 10 → 1 | `rangeFill` 2 色 → 令牌；`14dp` → `LqRadius.InnerBox`；`9dp` ×3 → `MicroChip`；`6dp` ×3 → `Badge`；`7dp` 保留 |
+| `LiquidGlass.kt` | 8 → 0 | 渐层 6 色 + 暗部 1 色 → `LqGlassBackdrop`；`#1C1C1E@0.90` → `LqColor.card(true)` |
+
+顺带把 `LqShapes.innerBox` / `microChip` 的 KDoc 补上月份下钻这两个新消费者。
+
+### 三、验证
+
+- **像素**：临时用例跑两遍（`git stash push -- app/src/main/java` 录改前）。浅 1233×2673 / 深 1233×2673，
+  两档 `ImageChops.difference(...).getbbox() == None`。画面里确实出现 `#E6F1FB`(230,241,251) 与 `#123A5E`(18,58,94)
+  —— 即 `rangeFill` 真的画在格子上，不是「页面上没有这一块所以零差异」。用例与比对脚本跑完已删。
+- **基线**：`python tools/lq_visual_baseline.py --write` → **125 处 / 34 文件**（142 − 17）。
+- **门禁**：1776 / 0 失败 / 8 skipped + detekt 0 + lint 0 Error / 225 warning（7m17s）；dex 20 个、最高 207。
+- **出货**：`两清-r974-月份下钻与玻璃底字面量收口-0.62.95.apk`（783 / 0.62.95，134,735,847 B，md5 `cac4f2f88e2dd73e86a3483d0027f77b`，红线 PASS）；**未装设备**。
+- **没做**：真机目视（`adb devices` 空）；r958–r973 的真机复验仍欠。
 
 ## r973（2026-12-12）—— 内容层卡片的玻璃态死分支并到实色纸面（零像素；出货 782）
 
