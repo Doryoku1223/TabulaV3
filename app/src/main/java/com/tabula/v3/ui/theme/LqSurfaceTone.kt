@@ -3,23 +3,39 @@ package com.tabula.v3.ui.theme
 import androidx.compose.ui.graphics.Color
 
 /**
- * r970：卡片 / 表单上缺的四条**面与细线**。两类，别混在一起想：
+ * r970 建、r977 收尾：**卡片 / 表单 / 小构件上缺的那些「面与细线」**。
  *
- * 1. **与明暗无关的固定色**：[PhotoBackdrop] 永远近黑（照片占位底），[Stroke] 明暗同值。
- *    它们进不了 [LqPalette] —— 调色板每个角色都有浅 / 深两份，硬塞就得在浅色实例里
- *    写一份深色值，下一个人必然当成笔误。与 [LqViewerTone] 同一个理由。
- * 2. **一对明暗值**：[hairlineStrong] / [inputBorder] 形态上确实是调色板角色，
- *    但它们是 [LqPalette.hairline] / [LqPalette.border] 的**另一档旁支**，目前只有 NAS 设置族在用。
- *    并进 [LqPalette] 会让以后每套 spec 都多出两个「同族第二档」要填，换不来任何页面好处 ——
- *    **等第二个页面族也要这一对时再并**，那才是有两个消费者的真角色。
- *    [rangeFill] 同一个判据：目前只有月份下钻的日格在用（r974）。
+ * ## 为什么它们大多进不了 [LqPalette]
+ *
+ * 调色板每个角色都有浅 / 深两份。这里的东西有三种来路，判断也不一样：
+ *
+ * 1. **与明暗无关的固定色**（[PhotoBackdrop]、[PlaceholderLight]、[Stroke]、[SwitchTrackOff]、
+ *    [OnBrightFill]、[MutedLabel]）—— 硬塞进调色板就得在某一侧写一份「另一侧的值」，
+ *    下一个人必然当成笔误。与 [LqViewerTone] 同一个理由。
+ * 2. **一对明暗值，但只是旁支**（[hairlineStrong] / [inputBorder] / [rangeFill]）—— 形态上确实是
+ *    调色板角色，可它们是 [LqPalette.hairline] / [LqPalette.border] / [LqPalette.selectionVeil]
+ *    的**另一档**。并进去会让以后每套 spec 都多出几个「同族第二档」要填，换不来页面好处 ——
+ *    **等第二个页面族也要同一对时再并**，那才是有两个消费者的真角色。
+ * 3. **只有一个页面用的**（[warmInk] / [warmInkSecondary]）—— 并列放着，等第二个消费者出现再说。
+ *
+ * ## 四组（找东西先看自己属于哪一组）
+ *
+ * | 组 | 成员 | 消费者 |
+ * |---|---|---|
+ * | 照片面 | PhotoBackdrop / PlaceholderLight / placeholderGradient | ImageCard、手势演示页 |
+ * | 控制件 | Stroke / SwitchTrackOff / OnBrightFill / badgeBackdrop / indicatorDotInactive / MutedLabel | LqButton、玻璃开关、顶栏、分段控件 |
+ * | 旁支 | hairlineStrong / inputBorder / rangeFill | NAS 设置族、月份下钻 |
+ * | 单页 | warmInk / warmInkSecondary | 重复清单 |
  *
  * ## 取值来源
  *
- * 四个值都是从 NAS 族页面上**逐位搬来**的原字面量，所以换成令牌后逐像素不变。
- * [hairlineStrong] 的深色档与深色卡片抬升面同值，因此直接取 [ClassicDesign] 的深色实例。
+ * 全部是从原页面上**逐位搬来**的字面量，所以换成令牌后逐像素不变。
+ * [hairlineStrong] 的深色档与深色卡片抬升面同值，[badgeBackdrop] 的浅色档与浅色卡片面同值，
+ * 因此直接取 [ClassicDesign] 的实例，不再抄第二遍十六进制。
  */
 object LqSurfaceTone {
+
+    // ===== 一、照片面：占位底与假照片渐变 =====
 
     /** 照片占位底：缩略图还没加载出来时垫在下面那一块近黑（牌堆卡、图集卡）。 */
     val PhotoBackdrop = Color(0xFF1A1A1A)
@@ -30,6 +46,7 @@ object LqSurfaceTone {
      * 与 [PhotoBackdrop] 是同一角色的另一档，但**不做明暗函数**：两档的消费者不同
      * （近黑只给深色画面垫底，这档只给浅色占位块），而且占位块的颜色不随主题变 ——
      * 深色占位块也是近黑，浅色占位块也是这一档。
+     * 名字里的 Light 说的是**颜色浅**，不是「浅色主题」。
      */
     val PlaceholderLight = Color(0xFFE8E8E8)
 
@@ -42,6 +59,8 @@ object LqSurfaceTone {
     fun placeholderGradient(dark: Boolean): List<Color> =
         if (dark) listOf(Color(0xFF4D4D4D), Color(0xFF3D3D3D))
         else listOf(Color(0xFFF0F0F0), Color(0xFFE0E0E0))
+
+    // ===== 二、控制件：描边、轨道、徽标底、指示点、亮底字色 =====
 
     /**
      * 灰蓝细描边：浅色卡片上「未选中圆圈」「次级按钮边框」那一档。
@@ -67,13 +86,13 @@ object LqSurfaceTone {
     val OnBrightFill = Color(0xFF111111)
 
     /**
-     * 顶栏 15dp 图标徽标的底（r976）：深色 `#3A3C42`、浅色纯白。
+     * 顶栏 15dp 图标徽标的底（r976）：深色 `#3A3C42`、浅色纯白（= 浅色卡片面）。
      *
      * 深色档比 [LqColor.cardElevated]（#2C2C2E）亮一档：15dp 的小圆要在深色顶栏上
      * 一眼看到边界，用卡片面会糊进背景。
      */
     fun badgeBackdrop(dark: Boolean): Color =
-        if (dark) Color(0xFF3A3C42) else Color.White
+        if (dark) Color(0xFF3A3C42) else ClassicDesign.Light.palette.surface
 
     /**
      * 底部分页指示器「未选中」点（r976）：深色 `#666666`、浅色 `#BDBDBD`。
@@ -90,8 +109,11 @@ object LqSurfaceTone {
      *
      * 比 [LqColor.secondaryText]（浅 #666666）亮一档：玻璃底上 #666666 与选中项
      * 白字的差别被磨掉，这一档是本轮真机语言里「可读但明显未选中」的位置。
+     * 只有浅色档：深色档是白 72%（尚未收口，别拿这枚常量去顶）。
      */
     val MutedLabel = Color(0xFF6C6C70)
+
+    // ===== 三、调色板的旁支：有明暗对，但还没到并进去的时候 =====
 
     /** 设置分组里比 [LqColor.divider] 更淡一档的分隔线：深色 #2C2C2E、浅色 #EFEFF1。 */
     fun hairlineStrong(dark: Boolean): Color =
@@ -113,12 +135,11 @@ object LqSurfaceTone {
      * `#33007AFF` + accent），盖在任意面上都跟着面走；这一档是**不透明的实色**，
      * 选中格必须压过有照片的格子（浅色下未选中格是热力蓝 ≥ #E5F2FF，只换透明度是反的）。
      * 两者语义不同，合并会把日格改回「越选越淡」。
-     *
-     * 只有月份下钻一个消费者；`0x66FFFFFF` 那类旁支的规矩一样 —— 等第二个页面族
-     * 也要同一对时再并进调色板。
      */
     fun rangeFill(dark: Boolean): Color =
         if (dark) Color(0xFF123A5E) else Color(0xFFE6F1FB)
+
+    // ===== 四、单页专用：只有一个页面消费 =====
 
     /**
      * 重复清单信息条的暖灰主字（r976）：深色 #F2F2F7、浅色 #2C2C2A。
