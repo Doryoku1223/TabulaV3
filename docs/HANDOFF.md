@@ -302,6 +302,9 @@
 - **出货**：`两清-r977-文档屏幕月份与MainActivity字面量收口-0.62.98.apk`（786 / 0.62.98，134,752,231 B，md5 `2d2782b2bd2b8000beb8d80f01cee595`，红线 PASS）；**未装设备**。
 - **像素证据的边界**：37 处全部逐位同值，没有一处改了取值；但**没有做过任何 A/B 截图**：
   这 12 个文件里只有少量 golden（图库 / 搜索 / 回收站），而改动集中在圆角与固定面，机上差异要真机才看得出。
+- **收尾（复查后）**：`LqIconTint.LiveYellow` 挪进 `LqViewerTone.LiveYellow`（零像素）。
+  理由：它唯一的落点是查看器「⊙ LIVE」胶囊，而胶囊底 `Sheet` / `Pill` 都在 `LqViewerTone`；
+  `LqIconTint` 因此保持「分类图标色」的单一定位，`byHex` 同步删掉那一项。`LqSurfaceToneTest` 多 1 条断言。
 - **没做**：真机目视（`adb devices` 空）；r958–r976 的真机复验仍欠。
 
 ## r976（2026-12-13）—— P1-16 小构件 26→0 + 重复清单 14→0（基线 83→43；出货 785）
@@ -324,7 +327,7 @@
 | `TopBar.kt` | 3 → 0 | `#3A3C42`/白 → `badgeBackdrop(isDark)`；`#666666`/`#BDBDBD` → `indicatorDotInactive(isDarkTheme)` |
 | `LqButton.kt` | 3 → 0 | 14dp → `InnerBox`；`#111111` → `OnBrightFill`；`#7C8698` → `Stroke` |
 | `ImageCard.kt` | 2 → 0 | `#1A1A1A` → `PhotoBackdrop`；`#E8E8E8` → `PlaceholderLight` |
-| `LivePhotoBadge.kt` | 2 → 0 | `#FFD60A` → `LqIconTint.LiveYellow`；`#1C1C1E@62%` → `LqViewerTone.Sheet.copy(alpha = 0.62f)` |
+| `LivePhotoBadge.kt` | 2 → 0 | `#FFD60A` → `LqIconTint.LiveYellow`（r977 后改为 `LqViewerTone.LiveYellow`）；`#1C1C1E@62%` → `LqViewerTone.Sheet.copy(alpha = 0.62f)` |
 | `LqConfirmDialog.kt` | 2 → 0 | 28dp ×2 → `Dialog` |
 | `ModeToggle.kt` | 2 → 0 | `0xFFFFFFFF` → `Color.White`；`#6C6C70` → `MutedLabel` |
 | `quickaction/QuickActionButton.kt` | 2 → 0 | 20dp ×2 → `Group` |

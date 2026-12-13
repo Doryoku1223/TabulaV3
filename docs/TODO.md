@@ -776,7 +776,9 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 文档 15、屏幕 15、月份 7、`MainActivity` 3 四组一起清，共 **37 处**。新开 `LqShapes.microTag = 3dp` +
 `LqRadius.MicroTag`（`PhotoGridItem` 与 `MediaBrowser` 两个消费者）与 `LqIconTint.PurpleAlt`(#AF52DE，同步 `byHex`）。
 保留 6 处：About 18dp、搜索框 11dp、教程 `#787880`、统计 999dp/3dp、下钻 7dp。**全部逐位同值**。
-基线 43 → **6 / 5 文件**；`LqSurfaceToneTest` +2 条。详见 `docs/HANDOFF.md` `## r977`。
+基线 43 → **6 / 5 文件**；`LqSurfaceToneTest` +3 条。
+复查后又把 `LqIconTint.LiveYellow` 挪进 `LqViewerTone`（零像素，胶囊底都在那边；`byHex` 同步）。
+详见 `docs/HANDOFF.md` `## r977`。
 
 **r976（用户拍板「小构件 26 + 重复清单 14 一起做 / 7 处单消费者色新开 6 个定义 / 重复清单全清 14 / 占位底与手势页渐变一起收」）**：
 小构件族 **26 → 0**，重复清单族 **14 → 0**。`LqSurfaceTone` 加 `PlaceholderLight`(#E8E8E8)、`placeholderGradient(dark)`、
