@@ -20,6 +20,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqGlassBackdrop
 
 /**
  * CompositionLocal 用于判断是否启用液态玻璃主题
@@ -73,7 +75,8 @@ fun lqSheetColor(isDark: Boolean): Color =
  */
 fun sheetSurfaceColor(isDark: Boolean, glassEnabled: Boolean): Color = when {
     !glassEnabled -> com.tabula.v3.ui.theme.LqColor.card(isDark)
-    isDark -> Color(0xFF1C1C1E).copy(alpha = 0.90f)
+    // r974：深色档取深色卡片同值（#1C1C1E），只叠 0.90 的不透明度。
+    isDark -> LqColor.card(true).copy(alpha = 0.90f)
     else -> Color.White.copy(alpha = 0.84f)
 }
 
@@ -128,14 +131,11 @@ fun Modifier.liquidGlassBackdrop(isDark: Boolean, alpha: Float = 1f): Modifier =
     // 用户要求底色**保持无彩** ⇒ 改用「明度流动」：底面用白→中灰的大起伏
     // （明度差 ~10%，肉眼可见的流动），面板叠上去才有「透到底面不同区域」的可感性。
     // 左上光斑改纯白强、右下光斑改中性灰（原暖紫去掉——无彩要求）。
-    val base = if (isDark) {
-        listOf(Color(0xFF0A0D14), Color(0xFF121828), Color(0xFF191C2E))
-    } else {
-        // r436（用户报「底色偏灰发脏」）：末档 CDD1D9 → DDE1E8，把最暗处提亮约 6%。
-        // 明度流动仍在（白 → DDE1E8，跨度约 13%），但不再一路压到中灰，
-        // 设置页无框列表落上去才不显脏。⚠️ 这是全局底色，13 个玻璃页会一起变干净。
-        listOf(Color(0xFFFFFFFF), Color(0xFFE9ECF1), Color(0xFFDDE1E8))
-    }
+    // r974：三段渐层与右下暗部收进 `LqGlassBackdrop`（固定配方，不进调色板）。
+    // 取值逐位不变；改色前读 `LqGlassBackdrop` 的类注释。
+    // r436（用户报「底色偏灰发脏」）：浅色末档已从 CDD1D9 提到 DDE1E8。
+    // ⚠️ 这是全局底色，13 个玻璃页会一起变。
+    val base = LqGlassBackdrop.stops(isDark)
     drawRect(Brush.linearGradient(base), alpha = alpha)
 
     // 左上高光：纯白，明度流动的主光源
@@ -157,7 +157,7 @@ fun Modifier.liquidGlassBackdrop(isDark: Boolean, alpha: Float = 1f): Modifier =
     drawRect(
         Brush.radialGradient(
             colors = listOf(
-                Color(0xFFC4C8D0).copy(alpha = if (isDark) 0.10f else 0.15f),
+                LqGlassBackdrop.Shade.copy(alpha = if (isDark) 0.10f else 0.15f),
                 Color.Transparent
             ),
             center = Offset(size.width * 0.92f, size.height * 0.92f),

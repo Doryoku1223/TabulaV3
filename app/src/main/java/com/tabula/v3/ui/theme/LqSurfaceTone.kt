@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
  *    但它们是 [LqPalette.hairline] / [LqPalette.border] 的**另一档旁支**，目前只有 NAS 设置族在用。
  *    并进 [LqPalette] 会让以后每套 spec 都多出两个「同族第二档」要填，换不来任何页面好处 ——
  *    **等第二个页面族也要这一对时再并**，那才是有两个消费者的真角色。
+ *    [rangeFill] 同一个判据：目前只有月份下钻的日格在用（r974）。
  *
  * ## 取值来源
  *
@@ -41,4 +42,18 @@ object LqSurfaceTone {
      */
     fun inputBorder(dark: Boolean): Color =
         if (dark) Color(0x66FFFFFF) else Color(0xFFC7C7CD)
+
+    /**
+     * 已选日期段的日格底色（r974）：深色 #123A5E、浅色 #E6F1FB。
+     *
+     * 为什么不并进 [LqPalette.selectionVeil]：那一档是**半透明的强调色**（
+     * `#33007AFF` + accent），盖在任意面上都跟着面走；这一档是**不透明的实色**，
+     * 选中格必须压过有照片的格子（浅色下未选中格是热力蓝 ≥ #E5F2FF，只换透明度是反的）。
+     * 两者语义不同，合并会把日格改回「越选越淡」。
+     *
+     * 只有月份下钻一个消费者；`0x66FFFFFF` 那类旁支的规矩一样 —— 等第二个页面族
+     * 也要同一对时再并进调色板。
+     */
+    fun rangeFill(dark: Boolean): Color =
+        if (dark) Color(0xFF123A5E) else Color(0xFFE6F1FB)
 }

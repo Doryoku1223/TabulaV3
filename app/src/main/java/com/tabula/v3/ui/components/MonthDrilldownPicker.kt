@@ -65,6 +65,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Calendar
 import com.tabula.v3.ui.theme.LqRadius
+import com.tabula.v3.ui.theme.LqSurfaceTone
 
 /**
  * r222 第 2 轮：月份 Tab 三级下钻选择器（用户确认的原型形态）。
@@ -241,7 +242,8 @@ fun MonthDrilldownPicker(
     // r412：月历下钻弹层玻璃化（用户勾选）——实色 cardColor 改 lqSheetColor 弹层语言（r400 定稿）
     val cardColor = com.tabula.v3.ui.components.lqSheetColor(isDarkTheme)
     val cellColor = LqColor.cardElevated(isDarkTheme)
-    val rangeFill = if (isDarkTheme) Color(0xFF123A5E) else Color(0xFFE6F1FB)
+    // r974：选中日段底色的明暗对收进 `LqSurfaceTone.rangeFill`（取值逐位不变）。
+    val rangeFill = LqSurfaceTone.rangeFill(isDarkTheme)
 
     val agg by produceState(initialValue = emptyMap<Int, YearAgg>(), key1 = images) {
         value = withContext(Dispatchers.Default) { MonthDrillAgg.build(images) }
@@ -312,7 +314,7 @@ fun MonthDrilldownPicker(
             TimePeriod.normalize(periods).forEach { p ->
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(LqRadius.InnerBox))
                         .background(accentColor.copy(alpha = 0.14f))
                         .padding(start = 10.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -324,7 +326,7 @@ fun MonthDrilldownPicker(
                         fontSize = LqFont.Micro,
                         modifier = Modifier
                             .padding(start = 5.dp)
-                            .clip(RoundedCornerShape(9.dp))
+                            .clip(RoundedCornerShape(LqRadius.MicroChip))
                             .background(accentColor)
                             .clickable(
                                 indication = null,
@@ -760,7 +762,7 @@ private fun CalendarDayGridContent(p: CalendarDayGridParams) {
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(58.dp)
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(RoundedCornerShape(LqRadius.Badge))
                                     .background(
                                         when {
                                             // r591（用户报障「某一天没照片也要有个框，写上 0 张」）：
@@ -775,7 +777,7 @@ private fun CalendarDayGridContent(p: CalendarDayGridParams) {
                                     // S1：选中多一层与色深无关的形态差异 —— 浅色下选中底色 #E6F1FB
                                     // 比任何有照片的未选中格（≥#E5F2FF）都浅，只换底色是反的。
                                     .then(
-                                        if (inRange) Modifier.border(2.dp, p.accentColor, RoundedCornerShape(6.dp))
+                                        if (inRange) Modifier.border(2.dp, p.accentColor, RoundedCornerShape(LqRadius.Badge))
                                         else Modifier
                                     )
                             ) {
@@ -786,7 +788,7 @@ private fun CalendarDayGridContent(p: CalendarDayGridParams) {
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(30.dp)
-                                        .clip(RoundedCornerShape(6.dp))
+                                        .clip(RoundedCornerShape(LqRadius.Badge))
                                 )
                                 // r230 方案 A：格子上下分区 —— 封面只占顶部 30dp，张数落在格子底部一行，
                                 // 不再是浮层。原来浮层贴底 3dp：11sp 的 CJK 行高实测 14.9dp ＋ 上下各 1dp，
@@ -805,6 +807,8 @@ private fun CalendarDayGridContent(p: CalendarDayGridParams) {
                                         .then(
                                             if (dAgg == null) Modifier
                                             else Modifier
+                                                // r974：7dp **保留字面量**（用户拍板）—— 比 [LqRadius.Badge] 的 6dp 大一档，
+                                                // 并档就会把日期气泡的四角画圆一点，属于「并档会改像素」，等真有一族 7dp 再说。
                                                 .clip(RoundedCornerShape(7.dp))
                                                 .background(
                                                     if (inRange) p.accentColor else Color.Black.copy(alpha = 0.45f)
@@ -988,7 +992,7 @@ private fun YearMonthPanelContent(p: YearMonthPanelParams) {
                                             modifier = Modifier
                                                 .align(Alignment.TopEnd)
                                                 .padding(4.dp)
-                                                .clip(RoundedCornerShape(9.dp))
+                                                .clip(RoundedCornerShape(LqRadius.MicroChip))
                                                 .background(p.accentColor)
                                                 .padding(horizontal = 5.dp)
                                         )
@@ -1022,7 +1026,7 @@ private fun YearMonthPanelContent(p: YearMonthPanelParams) {
                                             Modifier
                                                 .fillMaxSize()
                                                 .padding(1.dp)
-                                                .clip(RoundedCornerShape(9.dp))
+                                                .clip(RoundedCornerShape(LqRadius.MicroChip))
                                                 .background(Color.Transparent)
                                         )
                                     }
