@@ -68,7 +68,9 @@ class GlassShapeTokenTest {
         // r824：这条原来钉的是 `AlbumChips.kt` 的 CircleShape —— 但那个组件**全仓零引用**（已删），
         // 真正在牌堆上显示的是 `FixedTagBar.kt` 的 `FixedTagChip`，形状是 `RoundedCornerShape(14.dp)`，
         // 与策略表 #4 的「chip 14dp」一致。护栏就此**改钉真组件**，别让"钉死件"的假绿继续存在。
+        // r975：14dp 收进 `LqRadius.InnerBox`（逐位同值），钉子改守「chip 走这档令牌」；
+        // 值 14dp 由 `LqShapes.innerBox` 钉住（与 r970 把 `#7C8698` 收进 `LqSurfaceTone.Stroke` 同款做法）。
         val bar = source("com/tabula/v3/ui/components/FixedTagBar.kt")
-        assertTrue("牌堆标签 chip 保持 14dp 圆角", bar.contains("shape = RoundedCornerShape(14.dp)"))
+        assertTrue("牌堆标签 chip 保持 14dp 圆角", bar.contains("shape = RoundedCornerShape(LqRadius.InnerBox)"))
     }
 }

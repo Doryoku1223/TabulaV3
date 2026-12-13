@@ -59,6 +59,14 @@ object LqIconTint {
 
     /** 图集没有自定义颜色时的兜底封面色（靛蓝一档，非 iOS 标准色）。 */
     val AlbumFallback = Color(0xFF7986CB)
+
+    /**
+     * 视频行图标的天蓝（r975）：统计页「视频」那一行专用。
+     *
+     * 与 [Sky]（#64D2FF）不是一档：这一档更深、在白底上与绿 / 橙图标同一明度带，
+     * 真机上一眼看得出「这是视频」。逐位搬自 `StatisticsScreen` 原字面量。
+     */
+    val VideoBlue = Color(0xFF32ADE6)
 }
 
 /** 值为 0xRRGGBB → 色板成员的映射（供源码迁移脚本与测试核对用）。 */
@@ -76,5 +84,6 @@ internal val LqIconTint.byHex: Map<Long, String>
         0xFFFF453A to "Red",
         0xFFFF3B30 to "RedAlt",
         0xFFFF2D55 to "Pink",
-        0xFF7986CB to "AlbumFallback"
+        0xFF7986CB to "AlbumFallback",
+        0xFF32ADE6 to "VideoBlue"
     )

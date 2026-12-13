@@ -29,6 +29,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.tabula.v3.ui.theme.LqRadius
 import kotlin.random.Random
 
 /**
@@ -194,7 +195,7 @@ private fun createNoiseBitmap(size: Int): ImageBitmap {
 @Composable
 fun AdaptiveGlass(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(16.dp),
+    shape: Shape = RoundedCornerShape(LqRadius.Card),
     // 毛玻璃参数
     blurRadius: Dp = 20.dp,
     tint: Color = Color.Transparent,

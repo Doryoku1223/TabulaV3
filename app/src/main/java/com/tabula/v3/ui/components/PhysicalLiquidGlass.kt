@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.tabula.v3.ui.theme.LqGlassBackdrop
 import kotlin.math.min
 import kotlin.random.Random
 
@@ -86,7 +87,7 @@ data class PhysicalLiquidGlassConfig(
     val bulgeHeight: Float = 0.10f,
     
     // 表面参数 - 中心清透
-    val tintColor: Color = Color(0xFFF0F0F2),
+    val tintColor: Color = LqGlassBackdrop.TintNeutral,
     val tintStrength: Float = 0.12f,
     val surfaceAlpha: Float = 0.20f,
     
@@ -641,8 +642,8 @@ private fun createHighFreqNoiseBitmap(size: Int): ImageBitmap {
     return bitmap.asImageBitmap()
 }
 
-// iOS separator 颜色 (自带 alpha 0x4D ≈ 30%)
-private val iOSSeparatorColor = Color(0x4D3C3C43)
+// iOS separator 颜色 (自带 alpha 0x4D ≈ 30%)；r975 值搬进 LqGlassBackdrop.Separator。
+private val iOSSeparatorColor = LqGlassBackdrop.Separator
 
 // r199：r161 普查出的零引用死符号 calculatePixelAlignedHairline 已清除。
 
@@ -1169,7 +1170,7 @@ private fun FallbackGlassBox(
                 )
                 // 右下冷光：让面板两端有“光从左边来”的方向感
                 val coolGlow = Brush.radialGradient(
-                    0f to Color(0xFFA9DBFF).copy(alpha = 0.20f * hlScale),
+                    0f to LqGlassBackdrop.HighlightBlue.copy(alpha = 0.20f * hlScale),
                     1f to Color.Transparent,
                     center = Offset(size.width * 0.94f, size.height * 1.05f),
                     radius = minDim * 0.95f
@@ -1196,14 +1197,14 @@ private fun FallbackGlassBox(
                     // r393：色散边收轻 —— 之前 18%/14% 在浅底上像一道彩色描边，不自然。
                     // 现在只留 7%/6%，要在深色下才看得出来。
                     drawRoundRect(
-                        color = Color(0xFF7FE3FF).copy(alpha = 0.07f),
+                        color = LqGlassBackdrop.HighlightCyan.copy(alpha = 0.07f),
                         topLeft = Offset(lineW * 0.4f, lineW * 0.4f),
                         size = Size(size.width - lineW * 0.8f, size.height - lineW * 0.8f),
                         cornerRadius = CornerRadius(cornerPx),
                         style = Stroke(width = lineW)
                     )
                     drawRoundRect(
-                        color = Color(0xFFFF9BD1).copy(alpha = 0.06f),
+                        color = LqGlassBackdrop.HighlightPink.copy(alpha = 0.06f),
                         topLeft = Offset(-lineW * 0.4f, -lineW * 0.4f),
                         size = Size(size.width + lineW * 0.8f, size.height + lineW * 0.8f),
                         cornerRadius = CornerRadius(cornerPx + lineW * 0.4f),

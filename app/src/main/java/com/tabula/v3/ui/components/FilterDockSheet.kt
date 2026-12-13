@@ -233,7 +233,9 @@ fun FilterDock(
     // 兜底分支（总闸关 / 无采样层 / 不支持模糊）仍用 AdaptiveGlass 的不透明底，
     // 但 tint、亮边、上缘柔光从同一套 token 取值，观感与首页分段胶囊一致。
     val containerTint = if (isDarkTheme) {
-        Color(0xFFFFFFFF).copy(alpha = 0.28f)
+        // r975：同一个白 28% 在 ModeToggle 里写成了十六进制字面量；`Color.White` 逐位同值，
+        // 只是不再占一处字面量额度。
+        Color.White.copy(alpha = 0.28f)
     } else {
         Color.White.copy(alpha = 0.72f)
     }

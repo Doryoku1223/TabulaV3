@@ -39,6 +39,20 @@ class LqSurfaceToneTest {
         assertEquals(false, LqSurfaceTone.inputBorder(false) == LqColor.fieldBorder(false))
     }
 
+    /** r975：玻璃开关关闭态轨道。与 [LqColor.controlTrack] 必须是两档（差一档明度）。 */
+    @Test
+    fun `开关关闭态轨道是 E9E9EB_且与通用轨道不同档`() {
+        assertEquals(Color(0xFFE9E9EB), LqSurfaceTone.SwitchTrackOff)
+        assertEquals(false, LqSurfaceTone.SwitchTrackOff == LqColor.controlTrack(false))
+    }
+
+    /** r975：牌堆标签 chip 的 14dp 钉子从源码字符串移到令牌值上。 */
+    @Test
+    fun `内嵌小块圆角是 14dp`() {
+        assertEquals(14.dp, LqShapes().innerBox)
+        assertEquals(14.dp, LqRadius.InnerBox)
+    }
+
     @Test
     fun `宫格小图圆角是 4dp_且低于 tile 一档`() {
         assertEquals(4.dp, LqShapes().thumbnail)

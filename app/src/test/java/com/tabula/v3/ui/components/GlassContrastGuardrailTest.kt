@@ -34,14 +34,17 @@ class GlassContrastGuardrailTest {
         // r640（报障⑩）：浅色玻璃 Switch 关闭态——实色浅灰轨道 + 加深边框。
         Pin(
             "com/tabula/v3/ui/components/GlassControls.kt",
-            "uncheckedTrackColor = Color(0xFFE9E9EB)",
+            // r975：取值从字面量收进 LqSurfaceTone.SwitchTrackOff（逐位同值 #E9E9EB），
+            // 钉子改成守「两个分支都走这档令牌」；值本身由 LqSurfaceToneTest 钉住。
+            "uncheckedTrackColor = LqSurfaceTone.SwitchTrackOff",
             "r640：浅色关闭态轨道必须实色浅灰（白 55% 轨道在白玻璃卡上白上白）",
-            // 关玻璃分支 + 浅色液态玻璃分支，两处都必须是 E9E9EB。
+            // 关玻璃分支 + 浅色液态玻璃分支，两处都必须走这一档。
             expectedCount = 2
         ),
         Pin(
             "com/tabula/v3/ui/components/GlassControls.kt",
-            "uncheckedBorderColor = Color(0xFF7C8698).copy(alpha = 0.55f)",
+            // r975：同上，灰蓝收进 LqSurfaceTone.Stroke。
+            "uncheckedBorderColor = LqSurfaceTone.Stroke.copy(alpha = 0.55f)",
             "r640：浅色关闭态边框 35%→55% 灰蓝"
         ),
         // r640 同族：ModeToggle 浅色未选中文字——Gray 改更深一档。

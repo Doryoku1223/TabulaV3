@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import com.tabula.v3.ui.theme.LqRadius
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
@@ -232,7 +233,7 @@ private fun FixedTagChip(
                     HapticFeedback.lightTap(context)
                     onClick()
                 },
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(LqRadius.InnerBox),
             blurRadius = tokens.blurRadiusDp.dp,
             tint = androidx.compose.ui.graphics.Color.White.copy(alpha = tokens.tintAlpha),
             legibilityColor = com.tabula.v3.ui.components.glassLegibilityColor(intensity, isDarkTheme),

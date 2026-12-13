@@ -32,6 +32,24 @@ object LqGlassBackdrop {
      */
     val Shade = Color(0xFFC4C8D0)
 
+    // ===== r975：物理玻璃（PhysicalLiquidGlass）的 5 个配方色 =====
+    // 与上面七色同性质：一整块玻璃**绘制配方**的一部分，明暗同值、不进调色板。
+
+    /** 玻璃面的中性底色（`PhysicalLiquidGlassConfig.tintColor` 的默认值）。 */
+    val TintNeutral = Color(0xFFF0F0F2)
+
+    /** iOS 系统分隔线灰（自带 alpha `0x4D` ≈ 30%）：玻璃面内壁的那条细线。 */
+    val Separator = Color(0x4D3C3C43)
+
+    /** 右下冷光：让面板两端读得出「光从左边来」。 */
+    val HighlightBlue = Color(0xFFA9DBFF)
+
+    /** 色散边（右下）：只留 7%，要在深色下才看得出。 */
+    val HighlightCyan = Color(0xFF7FE3FF)
+
+    /** 色散边（左上）：只留 6%，与 [HighlightCyan] 反向错位。 */
+    val HighlightPink = Color(0xFFFF9BD1)
+
     /** 整屏底的三段渐层（顶 → 底）。 */
     fun stops(dark: Boolean): List<Color> =
         if (dark) listOf(DarkTop, DarkMiddle, DarkBottom)

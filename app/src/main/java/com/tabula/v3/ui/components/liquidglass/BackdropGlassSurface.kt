@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -99,7 +99,9 @@ fun BackdropGlassSurface(
      * 相对偏移由 `localPositionOf` 求得，公共祖先的平移被抵消，与动画无关。
      */
     layerCoordinates: LayoutCoordinates? = null,
-    shape: Shape = RoundedCornerShape(100.dp),
+    // r975：原来是 100dp 的绝对圆角——绝对半径会被钳到短边半高，与 [CircleShape] 的 50%
+    // 半径逐像素相同；换成它之后这个默认值不再是一个无档位的魔法数。
+    shape: Shape = CircleShape,
     /** r483：26dp → **14dp**。26dp 在三倍屏是 78px 高斯半径，≈ 半个胶囊高，
      *  背后内容被拌成均匀色块 ⇒ 读作毛玻璃而不是液态玻璃。14dp 仍属「玻璃」区间
      *  （8~20dp），保留可辨认的色块与明暗走向。 */

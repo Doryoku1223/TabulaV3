@@ -105,6 +105,7 @@ import com.tabula.v3.ui.components.LqButton
 import com.tabula.v3.ui.components.LqButtonTone
 import com.tabula.v3.ui.theme.LqRadius
 import com.tabula.v3.ui.theme.LqIconTint
+import com.tabula.v3.ui.theme.LqTrendTone
 
 /**
  * 综合统计页面
@@ -830,8 +831,10 @@ private fun StorageOpportunityHeader(
                 Box(
                     modifier = Modifier
                         .padding(start = 8.dp)
+                        // r975：999dp 没有圆角档位——胶囊半径会被钳到半高，与「半高」写法逐像素相同，
+                        // 为此新开一档只有 1 个消费者的「胶囊档」不划算，保留字面量并在此说明。
                         .clip(RoundedCornerShape(999.dp))
-                        .background(if (isDarkTheme) Color(0xFF2C2C2E) else Color(0xFFE5E5EA))
+                        .background(LqColor.fillStrong(isDarkTheme))
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
                     Text(
@@ -987,6 +990,7 @@ private fun LedgerTrendRow(
                         modifier = Modifier
                             .width(16.dp)
                             .height(barHeight)
+                            // r975：3dp 不并进 LqRadius.Bar（2dp）——柱高 4~36dp，并档会改圆角像素。
                             .clip(RoundedCornerShape(3.dp))
                             .background(
                                 if (point.count > 0L) accentColor.copy(alpha = 0.85f)
@@ -1124,7 +1128,7 @@ private fun OpportunityRowsContent(
 
         OpportunityRow(
             icon = Icons.Outlined.Movie,
-            iconTint = Color(0xFF32ADE6),
+            iconTint = LqIconTint.VideoBlue,
             title = stringResource(R.string.statistics_row_video),
             hint = stringResource(R.string.statistics_row_video_hint),
             trailing = {
@@ -1188,7 +1192,7 @@ private fun TrailingLink(
         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
         color = color,
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(LqRadius.Inset))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(start = 12.dp, top = 8.dp, bottom = 8.dp)
     )
@@ -1215,7 +1219,7 @@ private fun OpportunityRow(
             modifier = Modifier
                 .size(36.dp)
                 .clip(RoundedCornerShape(LqRadius.Chip))
-                .background(if (LocalIsDarkTheme.current) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)),
+                .background(LqColor.fillStrong(LocalIsDarkTheme.current)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -1350,14 +1354,13 @@ private fun StorageInfoItem(
             // 变化指示或副标题
             if (change != null && change != 0L) {
                 val isIncrease = change > 0
+                // r975：涨=红、跌=绿（涨代表占用变多），一对色收在 LqTrendTone。
+                val trendColor = if (isIncrease) LqTrendTone.Up else LqTrendTone.Down
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(
-                            if (isIncrease) Color(0xFFFF6B6B).copy(alpha = 0.12f)
-                            else Color(0xFF51CF66).copy(alpha = 0.12f)
-                        )
+                        .clip(RoundedCornerShape(LqRadius.Badge))
+                        .background(trendColor.copy(alpha = 0.12f))
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Icon(
@@ -1366,14 +1369,14 @@ private fun StorageInfoItem(
                         else 
                             Icons.AutoMirrored.Outlined.TrendingDown,
                         contentDescription = null,
-                        tint = if (isIncrease) Color(0xFFFF6B6B) else Color(0xFF51CF66),
+                        tint = trendColor,
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "${if (isIncrease) "+" else ""}${LqSizeFormat.of(kotlin.math.abs(change))}",
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (isIncrease) Color(0xFFFF6B6B) else Color(0xFF51CF66),
+                        color = trendColor,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -1430,7 +1433,7 @@ private fun AlbumStorageRow(
     val iconColor = when (index) {
         0 -> accentColor
         1 -> LqColor.AccentBlue
-        2 -> Color(0xFF34C759)
+        2 -> LqIconTint.GreenAlt
         else -> secondaryTextColor
     }
     
@@ -1478,7 +1481,7 @@ private fun AlbumStorageRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
+                    .clip(RoundedCornerShape(LqRadius.Bar))
                     .background(surfaceColor)
             ) {
                 // 确保进度条有最小可见宽度（至少 2%）
@@ -1487,7 +1490,7 @@ private fun AlbumStorageRow(
                     modifier = Modifier
                         .fillMaxWidth(displayRatio)
                         .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp))
+                        .clip(RoundedCornerShape(LqRadius.Bar))
                         .background(iconColor)
                 )
             }
@@ -1527,15 +1530,13 @@ private fun AlbumStorageRow(
                 val change = album.storageChange!!
                 val isIncrease = change > 0
                 val absChange = kotlin.math.abs(change)
+                val trendColor = if (isIncrease) LqTrendTone.Up else LqTrendTone.Down
                 Spacer(modifier = Modifier.height(4.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(
-                            if (isIncrease) Color(0xFFFF6B6B).copy(alpha = 0.12f)
-                            else Color(0xFF51CF66).copy(alpha = 0.12f)
-                        )
+                        .clip(RoundedCornerShape(LqRadius.Thumbnail))
+                        .background(trendColor.copy(alpha = 0.12f))
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Icon(
@@ -1544,14 +1545,14 @@ private fun AlbumStorageRow(
                         else 
                             Icons.AutoMirrored.Outlined.TrendingDown,
                         contentDescription = null,
-                        tint = if (isIncrease) Color(0xFFFF6B6B) else Color(0xFF51CF66),
+                        tint = trendColor,
                         modifier = Modifier.size(12.dp)
                     )
                     Spacer(modifier = Modifier.width(2.dp))
                     Text(
                         text = "${if (isIncrease) "+" else "-"}${LqSizeFormat.of(absChange)}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (isIncrease) Color(0xFFFF6B6B) else Color(0xFF51CF66)
+                        color = trendColor
                     )
                 }
             }

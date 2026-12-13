@@ -30,6 +30,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tabula.v3.R
+import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqRadius
 
 /**
  * 玻璃风格 BottomSheet 配置
@@ -72,10 +74,11 @@ fun GlassBottomSheet(
     
     // 液态玻璃模式下使用更不透明的背景，确保可读性
     val effectiveContainerColor = if (isLiquidGlassEnabled) {
+        // r975：深 #1C1C1E = card、浅 #F2F2F7 = 页面底，逐位同值，换令牌不改像素。
         if (isDarkTheme) {
-            Color(0xFF1C1C1E).copy(alpha = config.glassBackgroundAlpha)
+            LqColor.card(true).copy(alpha = config.glassBackgroundAlpha)
         } else {
-            Color(0xFFF2F2F7).copy(alpha = config.glassBackgroundAlpha)
+            LqColor.background(false).copy(alpha = config.glassBackgroundAlpha)
         }
     } else {
         containerColor
@@ -183,7 +186,7 @@ private fun SheetHandle(isDarkTheme: Boolean) {
                 .background(
                     color = if (isDarkTheme) Color.White.copy(alpha = 0.3f)
                             else Color.Black.copy(alpha = 0.2f),
-                    shape = RoundedCornerShape(2.dp)
+                    shape = RoundedCornerShape(LqRadius.Bar)
                 )
                 .padding(horizontal = 20.dp, vertical = 2.dp)
         )
@@ -254,14 +257,14 @@ fun GlassDialogContainer(
     
     if (isLiquidGlassEnabled) {
         val backgroundColor = if (isDarkTheme) {
-            Color(0xFF2C2C2E)
+            LqColor.cardElevated(true)
         } else {
-            Color(0xFFF2F2F7)
+            LqColor.background(false)
         }
         
         Box(
             modifier = modifier
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(LqRadius.Card))
         ) {
             // 不透明背景
             Box(

@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import com.tabula.v3.ui.theme.LqColor
 
 /**
  * r464：玻璃强度（iOS 27 N5 滑块 0..100）到各视觉通道的映射——从 ModeToggle 抽出，
@@ -180,7 +181,7 @@ internal fun glassLegibilityAlpha(intensity: Float, isDarkTheme: Boolean): Float
     }
 
 internal fun glassLegibilityColor(intensity: Float, isDarkTheme: Boolean): Color =
-    (if (isDarkTheme) Color(0xFF1C1C1E) else Color.White)
+    (if (isDarkTheme) LqColor.card(true) else Color.White)
         .copy(alpha = glassLegibilityAlpha(intensity, isDarkTheme))
 
 /** 文字阴影的模糊半径（dp）。3dp ≈ 3x 屏 9px，细到只在字缘起一圈分离，不糊字。 */

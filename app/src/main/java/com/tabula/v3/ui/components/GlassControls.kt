@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.LqSurfaceTone
 
 /**
  * 图标底块（r394 立，r433 改材质）：玻璃主题下保留 32dp 底框，但不再是「实心白片」。
@@ -58,7 +59,7 @@ fun lqGlassSwitchColors(accent: Color): SwitchColors {
             checkedThumbColor = Color.White,
             checkedTrackColor = accent,
             uncheckedThumbColor = Color.White,
-            uncheckedTrackColor = Color(0xFFE9E9EB)
+            uncheckedTrackColor = LqSurfaceTone.SwitchTrackOff
         )
     }
 
@@ -85,8 +86,8 @@ fun lqGlassSwitchColors(accent: Color): SwitchColors {
             checkedBorderColor = Color.White.copy(alpha = 0.85f),
             checkedIconColor = Color.White,
             uncheckedThumbColor = Color.White,
-            uncheckedTrackColor = Color(0xFFE9E9EB),
-            uncheckedBorderColor = Color(0xFF7C8698).copy(alpha = 0.55f),
+            uncheckedTrackColor = LqSurfaceTone.SwitchTrackOff,
+            uncheckedBorderColor = LqSurfaceTone.Stroke.copy(alpha = 0.55f),
             uncheckedIconColor = Color.Transparent
         )
     }

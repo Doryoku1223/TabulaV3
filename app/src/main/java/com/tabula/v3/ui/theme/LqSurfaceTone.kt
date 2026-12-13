@@ -30,6 +30,15 @@ object LqSurfaceTone {
      */
     val Stroke = Color(0xFF7C8698)
 
+    /**
+     * 开关「关闭态」轨道的灰（r975）：`#E9E9EB`，iOS 关闭态同款，明暗同值。
+     *
+     * 玻璃开关的非玻璃分支与玻璃浅色分支都取它（深色玻璃分支走白 14% 半透明，不是这一档）。
+     * 为什么不并进 [LqColor.controlTrack]（深 #3A3A3C / 浅 #E5E5EA）：那一档是全 App 通用轨道，
+     * 这一档是 iOS 开关灰，两者差一档明度、各有各的对比度实测，合并会改像素。
+     */
+    val SwitchTrackOff = Color(0xFFE9E9EB)
+
     /** 设置分组里比 [LqColor.divider] 更淡一档的分隔线：深色 #2C2C2E、浅色 #EFEFF1。 */
     fun hairlineStrong(dark: Boolean): Color =
         if (dark) ClassicDesign.Dark.palette.surfaceRaised else Color(0xFFEFEFF1)
