@@ -304,7 +304,10 @@
   这 12 个文件里只有少量 golden（图库 / 搜索 / 回收站），而改动集中在圆角与固定面，机上差异要真机才看得出。
 - **收尾（复查后）**：`LqIconTint.LiveYellow` 挪进 `LqViewerTone.LiveYellow`（零像素）。
   理由：它唯一的落点是查看器「⊙ LIVE」胶囊，而胶囊底 `Sheet` / `Pill` 都在 `LqViewerTone`；
-  `LqIconTint` 因此保持「分类图标色」的单一定位，`byHex` 同步删掉那一项。`LqSurfaceToneTest` 多 1 条断言。
+  `LqIconTint` 因此保持「分类图标色」的单一定位，  `byHex` 同步删掉那一项。`LqSurfaceToneTest` 多 1 条断言。
+- **收尾（再复查）**：`LqSurfaceTone` 按四组重排并重写过期的头注释（照片面 / 控制件 / 调色板旁支 / 单页专用），
+  `Stroke` 从照片面移到控制件组；`badgeBackdrop` 的浅色档改取 `ClassicDesign.Light.palette.surface`
+  （与 `hairlineStrong` 同一写法，值不变）。**没有删除或合并任何成员** —— 逐项查过，合并要么改像素、要么跨明暗角色。
 - **没做**：真机目视（`adb devices` 空）；r958–r976 的真机复验仍欠。
 
 ## r976（2026-12-13）—— P1-16 小构件 26→0 + 重复清单 14→0（基线 83→43；出货 785）
