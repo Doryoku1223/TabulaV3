@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -28,6 +27,7 @@ import androidx.compose.ui.window.Dialog
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqFont
+import com.tabula.v3.ui.theme.LqRadius
 import com.tabula.v3.ui.components.LqButton
 import com.tabula.v3.ui.components.LqButtonTone
 import com.tabula.v3.ui.theme.TabulaColors
@@ -84,12 +84,12 @@ fun LqConfirmDialog(
         val textColor = LqColor.primaryText(isDarkTheme)
 
         Surface(
-            shape = RoundedCornerShape(28.dp),
+            shape = LqRadius.shape(LqRadius.Dialog),
             color = effectiveBgColor,
             tonalElevation = 6.dp,
             modifier = Modifier
                 .width(LqResponsive.dialogWidth())
-                .shadow(elevation = 12.dp, shape = RoundedCornerShape(28.dp))
+                .shadow(elevation = 12.dp, shape = LqRadius.shape(LqRadius.Dialog))
         ) {
             Column(
                 modifier = Modifier.padding(24.dp),

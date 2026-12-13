@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -69,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import com.tabula.v3.R
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
+import com.tabula.v3.ui.theme.LqRadius
 import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 import kotlinx.collections.immutable.ImmutableList
@@ -289,7 +289,7 @@ fun BatchCompletionScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(LqRadius.shape(LqRadius.Group))
                         .background(cardColor)
                         .padding(cardPadding),
                     horizontalAlignment = Alignment.CenterHorizontally

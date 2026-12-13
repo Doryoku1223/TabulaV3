@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,6 +31,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqFont
+import com.tabula.v3.ui.theme.LqRadius
+import com.tabula.v3.ui.theme.LqSurfaceTone
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.TabulaColors
 
@@ -94,10 +95,10 @@ fun LqButton(
 ) {
     val isDark = LocalIsDarkTheme.current
     val clickable = enabled && !loading
-    val shape = RoundedCornerShape(14.dp)
+    val shape = LqRadius.shape(LqRadius.InnerBox)
     val contentColor = textColorOverride ?: when (tone) {
         // 强调色深浅不一（金色 / 蓝色都有人传）：按亮度选黑或白，别把白字压在浅金底上。
-        LqButtonTone.Primary -> if (accentColor.luminance() > 0.5f) Color(0xFF111111) else Color.White
+        LqButtonTone.Primary -> if (accentColor.luminance() > 0.5f) LqSurfaceTone.OnBrightFill else Color.White
         LqButtonTone.Secondary -> if (isDark) LqColor.primaryText(true) else LqColor.primaryText(false)
         LqButtonTone.Text -> accentColor
     }
@@ -105,7 +106,7 @@ fun LqButton(
     // r652（用户：NAS 重复页批量条「全组都不要」浅色/夜间边框都看不清）：75% 半透明
     // 压在悬浮玻璃条上仍偏淡 —— 浅色提到实色，夜间 30% → 45%。
     val borderColor = borderColorOverride
-        ?: if (isDark) Color.White.copy(alpha = 0.45f) else Color(0xFF7C8698)
+        ?: if (isDark) Color.White.copy(alpha = 0.45f) else LqSurfaceTone.Stroke
 
     val base = modifier
         .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)

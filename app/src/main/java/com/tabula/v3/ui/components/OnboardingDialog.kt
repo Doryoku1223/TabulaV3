@@ -64,6 +64,7 @@ import com.tabula.v3.ui.theme.TabulaColors
 import com.tabula.v3.ui.util.HapticFeedback
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqRadius
+import com.tabula.v3.ui.theme.LqSurfaceTone
 
 /**
  * 引导弹窗 - 首次使用时展示
@@ -319,15 +320,9 @@ private fun GesturePage(
                     .size(70.dp, 90.dp)
                     .clip(RoundedCornerShape(LqRadius.Tile))
                     .background(
-                        Brush.linearGradient(
-                            // r972：这四色是卡片占位渐变（假照片），没有同值令牌，也无页面角色，
-                            // 保留字面量；将来若要收，和 ImageCard 的占位底一起定。
-                            colors = if (isDarkTheme) {
-                                listOf(Color(0xFF4D4D4D), Color(0xFF3D3D3D))
-                            } else {
-                                listOf(Color(0xFFF0F0F0), Color(0xFFE0E0E0))
-                            }
-                        )
+                        // r976：假照片的占位渐变收进 LqSurfaceTone 占位族 —— 与 ImageCard
+                        // 的占位底同一次收口（r972 注释里留的那条约定）。
+                        Brush.linearGradient(colors = LqSurfaceTone.placeholderGradient(isDarkTheme))
                     ),
                 contentAlignment = Alignment.Center
             ) {

@@ -50,13 +50,16 @@ class GlassContrastGuardrailTest {
         // r640 同族：ModeToggle 浅色未选中文字——Gray 改更深一档。
         Pin(
             "com/tabula/v3/ui/components/ModeToggle.kt",
-            "Color(0xFF6C6C70)",
-            "r640：卡片/图库分段器浅色未选中字必须 0xFF6C6C70（Gray 在白 0.72 玻璃上对比不足）"
+            // r976：取值从字面量收进 LqSurfaceTone.MutedLabel（逐位同值 #6C6C70），
+            // 钉子改成守「浅色分支走这档令牌」；值本身由 LqSurfaceToneTest 钉住。
+            "else LqSurfaceTone.MutedLabel",
+            "r640：卡片/图库分段器浅色未选中字必须走 MutedLabel（#6C6C70；Gray 在白 0.72 玻璃上对比不足）"
         ),
         // r653：LqButton 次按钮描边——浅色实色 / 夜间 45% 白。
         Pin(
             "com/tabula/v3/ui/components/LqButton.kt",
-            "if (isDark) Color.White.copy(alpha = 0.45f) else Color(0xFF7C8698)",
+            // r976：取值收进 LqSurfaceTone.Stroke（逐位同值 #7C8698）。
+            "if (isDark) Color.White.copy(alpha = 0.45f) else LqSurfaceTone.Stroke",
             "r653：次按钮描边浅色必须实色灰蓝（75% 半透明压悬浮玻璃条仍偏淡，用户实锤浅色/夜间都看不清）"
         ),
         // r683：LqButton 次按钮浅色底——白 55% 叠纯白卡隐形（白上白第四次），改实色次级填充。

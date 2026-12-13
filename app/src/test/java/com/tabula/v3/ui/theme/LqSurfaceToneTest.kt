@@ -53,6 +53,65 @@ class LqSurfaceToneTest {
         assertEquals(14.dp, LqRadius.InnerBox)
     }
 
+    // ===== r976：小构件 / 重复清单两族收口时新开的档 =====
+
+    @Test
+    fun `浅色占位底是 E8E8E8_与近黑占位底不同值`() {
+        assertEquals(Color(0xFFE8E8E8), LqSurfaceTone.PlaceholderLight)
+        assertEquals(false, LqSurfaceTone.PlaceholderLight == LqSurfaceTone.PhotoBackdrop)
+    }
+
+    /** 假照片渐变两端：深色 #4D4D4D→#3D3D3D、浅色 #F0F0F0→#E0E0E0。 */
+    @Test
+    fun `占位渐变_深色 4D4D4D 3D3D3D_浅色 F0F0F0 E0E0E0`() {
+        assertEquals(
+            listOf(Color(0xFF4D4D4D), Color(0xFF3D3D3D)),
+            LqSurfaceTone.placeholderGradient(dark = true)
+        )
+        assertEquals(
+            listOf(Color(0xFFF0F0F0), Color(0xFFE0E0E0)),
+            LqSurfaceTone.placeholderGradient(dark = false)
+        )
+    }
+
+    /** 亮底深字 #111111 与 [LqColor.OnPrimaryAction]（#1A1A1A）是两档，不能合并。 */
+    @Test
+    fun `亮底深字是 111111_且与 OnPrimaryAction 不同档`() {
+        assertEquals(Color(0xFF111111), LqSurfaceTone.OnBrightFill)
+        assertEquals(false, LqSurfaceTone.OnBrightFill == LqColor.OnPrimaryAction)
+    }
+
+    @Test
+    fun `顶栏徽标底_深色 3A3C42_浅色纯白`() {
+        assertEquals(Color(0xFF3A3C42), LqSurfaceTone.badgeBackdrop(dark = true))
+        assertEquals(Color.White, LqSurfaceTone.badgeBackdrop(dark = false))
+    }
+
+    /** 指示点必须比 secondaryText 更退（深色更暗、浅色更亮），否则与选中态分不开。 */
+    @Test
+    fun `指示点未选中_深色 666666_浅色 BDBDBD_且与次要文字不同档`() {
+        assertEquals(Color(0xFF666666), LqSurfaceTone.indicatorDotInactive(dark = true))
+        assertEquals(Color(0xFFBDBDBD), LqSurfaceTone.indicatorDotInactive(dark = false))
+        assertEquals(false, LqSurfaceTone.indicatorDotInactive(true) == LqColor.secondaryText(true))
+        assertEquals(false, LqSurfaceTone.indicatorDotInactive(false) == LqColor.secondaryText(false))
+    }
+
+    @Test
+    fun `分段控件浅色未选中字是 6C6C70`() {
+        assertEquals(Color(0xFF6C6C70), LqSurfaceTone.MutedLabel)
+        assertEquals(false, LqSurfaceTone.MutedLabel == LqColor.secondaryText(false))
+    }
+
+    @Test
+    fun `重复清单暖灰_主字 深 F2F2F7 浅 2C2C2A_次字 深 B4B2A9 浅 888780`() {
+        assertEquals(Color(0xFFF2F2F7), LqSurfaceTone.warmInk(dark = true))
+        assertEquals(Color(0xFF2C2C2A), LqSurfaceTone.warmInk(dark = false))
+        assertEquals(Color(0xFFB4B2A9), LqSurfaceTone.warmInkSecondary(dark = true))
+        assertEquals(Color(0xFF888780), LqSurfaceTone.warmInkSecondary(dark = false))
+        // 暖灰不是 ink / ink2：并档会改观感。
+        assertEquals(false, LqSurfaceTone.warmInk(false) == LqColor.primaryText(false))
+    }
+
     @Test
     fun `宫格小图圆角是 4dp_且低于 tile 一档`() {
         assertEquals(4.dp, LqShapes().thumbnail)

@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import com.tabula.v3.ui.theme.LqFont
+import com.tabula.v3.ui.theme.LqSurfaceTone
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -135,7 +136,7 @@ fun ImageCard(
                 spotColor = Color.Black.copy(alpha = 0.35f)
             )
             .clip(shape)
-            .background(Color(0xFF1A1A1A)),
+            .background(LqSurfaceTone.PhotoBackdrop),
         contentAlignment = Alignment.Center
     ) {
         // 视频与照片走两条路：Coil 解不了视频 URI，硬塞只会得到一张黑卡片。
@@ -346,7 +347,7 @@ fun ImageCardPlaceholder(
                 spotColor = Color.Black.copy(alpha = 0.15f)
             )
             .clip(shape)
-            .background(Color(0xFFE8E8E8)),
+            .background(LqSurfaceTone.PlaceholderLight),
         contentAlignment = Alignment.Center
     ) {
         // 空白占位符

@@ -56,6 +56,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import com.tabula.v3.ui.theme.LqColor
+import com.tabula.v3.ui.theme.LqSurfaceTone
 
 /**
  * 顶部栏组件
@@ -688,7 +689,7 @@ private fun ButtonBadge(
         modifier = modifier
             .size(15.dp)
             .clip(CircleShape)
-            .background(if (isDark) Color(0xFF3A3C42) else Color.White)
+            .background(LqSurfaceTone.badgeBackdrop(isDark))
             .border(0.5.dp, Color.Black.copy(alpha = 0.10f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
@@ -718,7 +719,7 @@ fun BottomIndicator(
 ) {
     val isDarkTheme = LocalIsDarkTheme.current
     val activeColor = LqColor.primaryText(isDarkTheme)
-    val inactiveColor = if (isDarkTheme) Color(0xFF666666) else Color(0xFFBDBDBD)
+    val inactiveColor = LqSurfaceTone.indicatorDotInactive(isDarkTheme)
 
     Row(
         modifier = modifier

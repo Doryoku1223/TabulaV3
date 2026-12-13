@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
 import com.tabula.v3.ui.theme.LqFont
+import com.tabula.v3.ui.theme.LqSurfaceTone
 import com.tabula.v3.ui.util.HapticFeedback
 
 /**
@@ -83,7 +84,7 @@ fun ModeToggle(
     // 染色一旦上到 0.2 以上就把它盖成白卡（这正是过去「像白卡」的机制原因，不是参数没调）。
     val containerTint = when {
         useRealBackdrop -> Color.White.copy(alpha = tokens.tintAlpha)
-        isDarkTheme -> Color(0xFFFFFFFF).copy(alpha = 0.28f)
+        isDarkTheme -> Color.White.copy(alpha = 0.28f)
         else -> Color.White.copy(alpha = 0.72f)
     }
 
@@ -109,7 +110,7 @@ fun ModeToggle(
     // 对比度不足。浅色改 iOS secondary 灰（更深一档）。
     // r887：深色也从 Gray(#808080) 改成 72% 白 —— 真机上 Gray 压在深灰玻璃上偏暗，
     // 与选中项的白差得不够明显；iOS 深色模式的未选中项本来就是白的不同透明度。
-    val unselectedTextColor = if (isDarkTheme) Color.White.copy(alpha = 0.72f) else Color(0xFF6C6C70)
+    val unselectedTextColor = if (isDarkTheme) Color.White.copy(alpha = 0.72f) else LqSurfaceTone.MutedLabel
 
     // r881：浅色磨砂底 0.67 → 0.40 后，可读性由文字自身的极性阴影接手
     //（深色字配白晕）。深色主题同样给白字配黑晕，两侧对称。

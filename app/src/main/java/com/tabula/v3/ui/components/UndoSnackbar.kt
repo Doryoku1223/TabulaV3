@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +45,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.ui.theme.LocalIsDarkTheme
+import com.tabula.v3.ui.theme.LqIconTint
+import com.tabula.v3.ui.theme.LqRadius
 import com.tabula.v3.ui.theme.LqFont
 import kotlinx.coroutines.delay
 
@@ -112,11 +113,11 @@ fun UndoSnackbar(
                 modifier = Modifier
                     .shadow(
                         elevation = 12.dp,
-                        shape = RoundedCornerShape(16.dp),
+                        shape = LqRadius.shape(LqRadius.Card),
                         ambientColor = Color.Black.copy(alpha = 0.15f),
                         spotColor = Color.Black.copy(alpha = 0.15f)
                     )
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(LqRadius.shape(LqRadius.Card))
                     .background(
                         LqColor.inverseSurface(isDarkTheme)
                     )
@@ -146,7 +147,7 @@ fun UndoSnackbar(
                 Box(
                     modifier = Modifier
                         .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(LqRadius.shape(LqRadius.Inset))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = LocalIndication.current
@@ -158,7 +159,7 @@ fun UndoSnackbar(
                 ) {
                     Text(
                         text = undoText,
-                        color = Color(0xFF64D2FF), // iOS 风格的亮蓝色
+                        color = LqIconTint.Sky, // iOS 风格的亮蓝色
                         fontSize = LqFont.Body,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(vertical = 4.dp, horizontal = 8.dp)

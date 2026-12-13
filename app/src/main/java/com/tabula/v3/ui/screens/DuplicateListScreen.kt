@@ -99,6 +99,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqRadius
+import com.tabula.v3.ui.theme.LqSurfaceTone
 import com.tabula.v3.ui.components.LqTopBar
 import com.tabula.v3.ui.components.LqLoading
 
@@ -151,10 +152,10 @@ private fun rememberPairColors(): PairColors {
                 pageBg = LqColor.background(dark),
                 windowBg = LqColor.background(dark),
                 infoBg = LqColor.cardElevated(dark),
-                // r953：下面两档是这一页**刻意设计过的暖灰**（不是 ink / ink2 的取值），
-                // 换成语义 token 会改观感，所以保留字面量，只把「与全 App 重复的角色」收口。
-                infoText = Color(0xFFF2F2F7),
-                infoSecondary = Color(0xFFB4B2A9),
+                // r976：下面两档是这一页**刻意设计过的暖灰**（不是 ink / ink2 的取值），
+                // 现已收进 LqSurfaceTone.warmInk / warmInkSecondary，取值逐位不变。
+                infoText = LqSurfaceTone.warmInk(dark),
+                infoSecondary = LqSurfaceTone.warmInkSecondary(dark),
                 divider = LqColor.divider(dark),
                 topBar = LqColor.background(dark),
                 textColor = LqColor.primaryText(dark),
@@ -166,8 +167,8 @@ private fun rememberPairColors(): PairColors {
                 pageBg = LqColor.background(dark),
                 windowBg = LqColor.background(dark),
                 infoBg = LqColor.cardElevated(dark),
-                infoText = Color(0xFF2C2C2A),
-                infoSecondary = Color(0xFF888780),
+                infoText = LqSurfaceTone.warmInk(dark),
+                infoSecondary = LqSurfaceTone.warmInkSecondary(dark),
                 divider = LqColor.divider(dark),
                 topBar = LqColor.background(dark),
                 textColor = LqColor.primaryText(dark),
@@ -531,7 +532,7 @@ fun DuplicateListScreen(
                 Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = 96.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(LqRadius.shape(LqRadius.Card))
                     .background(TabulaColors.SuccessGreen)
                     .padding(horizontal = 14.dp, vertical = 7.dp)
             ) {
@@ -760,7 +761,7 @@ private fun ZoomWindow(
             Modifier
                 .align(Alignment.TopStart)
                 .padding(8.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .clip(LqRadius.shape(LqRadius.Badge))
                 .background(colors.infoBg.copy(alpha = 0.9f))
                 .padding(horizontal = 7.dp, vertical = 3.dp)
         ) {
@@ -780,7 +781,7 @@ private fun ZoomWindow(
                     color = accentColor,
                     fontSize = LqFont.Micro,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(LqRadius.shape(LqRadius.Badge))
                         .background(colors.infoBg.copy(alpha = 0.92f))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -794,7 +795,7 @@ private fun ZoomWindow(
                 color = accentColor,
                 fontSize = LqFont.Micro,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(LqRadius.shape(LqRadius.Badge))
                     .background(colors.infoBg.copy(alpha = 0.92f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -829,7 +830,8 @@ private fun ZoomWindow(
                 text = "${image.folderLabel(stringResource(R.string.nas_deck_source_local))}  |  " +
                     "${image.actualWidth} × ${image.actualHeight}  |  " +
                     DuplicateInventory.formatBytes(image.size),
-                color = Color(0xFFD1D1D6),
+                // r976：与搜索框描边同值（浅色档 #D1D1D6）；照片上的说明字固定用浅色档。
+                color = LqColor.fieldBorder(dark = false),
                 fontSize = LqFont.Micro,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -967,7 +969,7 @@ private fun HandledRecordsDialog(
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier
                                             .size(48.dp)
-                                            .clip(RoundedCornerShape(6.dp))
+                                            .clip(LqRadius.shape(LqRadius.Badge))
                                             .background(colors.windowBg)
                                     )
                                 }
@@ -975,7 +977,7 @@ private fun HandledRecordsDialog(
                                     Box(
                                         Modifier
                                             .size(48.dp)
-                                            .clip(RoundedCornerShape(6.dp))
+                                            .clip(LqRadius.shape(LqRadius.Badge))
                                             .background(colors.windowBg),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -1015,7 +1017,7 @@ private fun HandledRecordsDialog(
                                 color = accentColor,
                                 fontSize = LqFont.Caption,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .clip(LqRadius.shape(LqRadius.InnerBox))
                                     .background(colors.chipBg)
                                     .clickable(
                                         interactionSource = remember { MutableInteractionSource() },
@@ -1167,7 +1169,7 @@ if (backfill.running && !HashBackfillPolicy.isComplete(backfill.done, backfill.t
             Modifier
                 .fillMaxWidth()
                 .height(3.dp)
-                .clip(RoundedCornerShape(2.dp))
+                .clip(LqRadius.shape(LqRadius.Bar))
                 .background(colors.divider)
         ) {
             Box(
@@ -1177,7 +1179,7 @@ if (backfill.running && !HashBackfillPolicy.isComplete(backfill.done, backfill.t
                             .coerceAtLeast(0.001f)
                     )
                     .height(3.dp)
-                    .clip(RoundedCornerShape(2.dp))
+                    .clip(LqRadius.shape(LqRadius.Bar))
                     .background(accentColor)
             )
         }

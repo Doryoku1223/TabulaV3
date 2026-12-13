@@ -187,7 +187,7 @@ fun QuickActionButton(
                 // 左侧：上一张
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(LqRadius.shape(LqRadius.Group))
                         .clickable(
                             interactionSource = leftInteractionSource,
                             indication = null,
@@ -221,7 +221,7 @@ fun QuickActionButton(
                 // 右侧：下一张
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(LqRadius.shape(LqRadius.Group))
                         .clickable(
                             interactionSource = rightInteractionSource,
                             indication = null,

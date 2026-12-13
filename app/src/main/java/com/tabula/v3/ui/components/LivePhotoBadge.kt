@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tabula.v3.R
 import com.tabula.v3.ui.theme.LqFont
+import com.tabula.v3.ui.theme.LqIconTint
+import com.tabula.v3.ui.theme.LqViewerTone
 
 /**
  * r277（方案 B，用户拍板）：实况照片的 Apple 式标识，全 App 唯一出处。
@@ -38,7 +40,7 @@ import com.tabula.v3.ui.theme.LqFont
  */
 
 /** iOS 系统黄（激活态）；待机用白 55%。 */
-private val LiveActiveColor = Color(0xFFFFD60A)
+private val LiveActiveColor = LqIconTint.LiveYellow
 
 /**
  * 宫格瓦片右下角的实况小徽标：14dp 同心圆，白描边 + 白内芯，底衬一层很淡的半透明黑
@@ -77,7 +79,7 @@ fun LivePhotoPill(
     val tint = if (playing && !preparing) LiveActiveColor else Color.White.copy(alpha = 0.55f)
     Row(
         modifier = modifier
-            .background(Color(0xFF1C1C1E).copy(alpha = 0.62f), RoundedCornerShape(50))
+            .background(LqViewerTone.Sheet.copy(alpha = 0.62f), RoundedCornerShape(50))
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
