@@ -281,11 +281,6 @@ object TabulaColors {
         val BackgroundMiddle = Color(0xFF8B9DC3)   // 柔和蓝灰
         val BackgroundEnd = Color(0xFFA8C0FF)      // 淡蓝
         
-        // 玻璃表面颜色（半透明）
-        val GlassSurface = Color(0x30FFFFFF)
-        val GlassSurfaceLight = Color(0x40FFFFFF)
-        val GlassSurfaceDark = Color(0x20000000)
-        
         // 卡片颜色
         val CardBackground = Color(0x25FFFFFF)
         val CardBorder = Color(0x40FFFFFF)

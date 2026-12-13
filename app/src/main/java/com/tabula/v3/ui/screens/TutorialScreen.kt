@@ -10,6 +10,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import com.tabula.v3.ui.components.lqCardColor
 import com.tabula.v3.ui.components.lqScreenBackground
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -105,7 +106,8 @@ fun TutorialScreen(
     // 主题色配置
     // r972：三档都是已有按明暗取值的令牌（canvas / card / primaryText）—— 逐位同值，不再写三分支。
     val backgroundColor = LqColor.background(isDarkTheme)
-    val cardColor = if (isLiquidGlass) TabulaColors.LiquidGlass.GlassSurface else LqColor.card(isDarkTheme)
+    // r973：内容层卡片一律实色纸面（r495）—— 玻璃态由卡片/弹层自己换底，这个传不到像素上。
+    val cardColor = lqCardColor(isDarkTheme)
     val textColor = LqColor.primaryText(isDarkTheme)
     // r276/#85：深色不再自留 8E8E93 档（对黑背景 4.6:1 不达小字 AA），并入 LqColor.secondaryText —— 浅色零变化。
     val secondaryTextColor = if (isLiquidGlass) {

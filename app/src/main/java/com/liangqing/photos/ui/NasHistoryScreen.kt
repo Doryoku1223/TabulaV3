@@ -57,6 +57,7 @@ import java.time.format.DateTimeFormatter
 import com.tabula.v3.ui.theme.LqColor
 import com.tabula.v3.ui.theme.LqRadius
 import com.tabula.v3.ui.theme.LqIconTint
+import com.tabula.v3.ui.components.lqCardColor
 
 /**
  * 「同步历史报告」（spec 198，方案 A）。
@@ -74,8 +75,9 @@ fun NasHistoryScreen(onBack: () -> Unit) {
     val isDarkTheme = LocalIsDarkTheme.current
     val backgroundColor = LqColor.background(isDarkTheme)
     val isLiquidGlass = LocalLiquidGlassEnabled.current
-    // r970：两档面就是 LqColor.card（深 #1C1C1E / 浅纯白）—— 逐位同值，不再写 when 三支。
-    val cardColor = if (isLiquidGlass) TabulaColors.LiquidGlass.GlassSurface else LqColor.card(isDarkTheme)
+    // r973：内容层卡片一律实色纸面（r495）—— 玻璃态由 SettingsGroup（ GlassGroupCard ）自己换底，
+    // 这里传什么都不上像素；原来那句 `GlassSurface` 三元式是死值。
+    val cardColor = lqCardColor(isDarkTheme)
     // r971：深色底（深色主题、液态玻璃深色档）白字、浅色黑字 —— 这就是 `LqColor.primaryText`
     // 那一对，三条分支收成一次取值。
     val textColor = LqColor.primaryText(isDarkTheme)

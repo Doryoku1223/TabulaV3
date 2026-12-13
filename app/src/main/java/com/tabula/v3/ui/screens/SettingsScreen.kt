@@ -153,11 +153,9 @@ fun SettingsScreen(
         isDarkTheme -> Color.Black
         else -> LqTheme.color.canvas // iOS 风格背景灰
     }
-    val cardColor = when {
-        isLiquidGlass -> TabulaColors.LiquidGlass.GlassSurface
-        isDarkTheme -> LqTheme.color.surface
-        else -> Color.White
-    }
+    // r973：内容层卡片一律实色纸面（r495）—— 玻璃态由 SettingsGroup（ GlassGroupCard ）和
+    // GlassBottomSheet 自己换底，这里传什么都不上像素。取值仍走 spec（r961）。
+    val cardColor = LqTheme.color.surface
     val textColor = when {
         // 液态玻璃深色档下底色是深色渐变，必须用白字，否则黑字糊在深色玻璃上。
         isLiquidGlass -> LqColor.primaryText(isDarkTheme)
