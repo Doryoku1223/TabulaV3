@@ -767,10 +767,19 @@ r958 当晚设备锁屏拿不到真机同状态截图，用这条替代）；护
 
 **现状**：`LqDesignSpec` 契约层已通（换界面不再改页面），护栏 `VisualLiteralBaselineTest`
 锁住增长（只许降不许升，负向验证过）。存量 **461 → 125 处 / 34 文件**
-（r961 清 8、r963 清 11、r965 清 31、r967 清 50、r968 清 23、r970 清 39、r972 清 30、r974 清 17）。
-剩余按族：玻璃 19（`GlassBottomSheet` 6、`PhysicalLiquidGlass` 5、`GlassControls` 3 等）、
-统计 25（`StatisticsScreen`）、小构件 22、文档 15（`AboutScreen` 8、`SupportScreen` 6、`DisclaimerScreen` 1）、
-月份 7（`MonthTimelineRail` 6 + 下钻 7dp 1）、重复清单 14、其他屏幕 13、`MainActivity` 3 —— **下一批动前先出选择题**。
+（r961 清 8、r963 清 11、r965 清 31、r967 清 50、r968 清 23、r970 清 39、r972 清 30、r974 清 17、r975 清 42）。
+剩余 **83 处 / 26 文件**，按族：小构件 26（`OnboardingDialog` 4、`UndoSnackbar` 4、`LqButton` 3、`TopBar` 3 等）、
+文档 15（`AboutScreen` 8、`SupportScreen` 6、`DisclaimerScreen` 1）、屏幕 15（`RecycleBinScreen` 4、`PhotoGridItem` 3、`PhotoSearchScreen` 3、`TopLargeFilesScreen` 2、`TutorialScreen` 2、`OnboardingScreen` 1）、
+重复清单 14（`DuplicateListScreen`）、月份 7（`MonthTimelineRail` 6 + 下钻 7dp 1）、`MainActivity` 3、
+统计 2（保留的 999dp / 3dp）、`MediaBrowser` 1 —— **下一批动前先出选择题**。
+
+**r975（用户拍板「统计全清 23 留两处 / 新建 LqTrendTone + VideoBlue / 物理玻璃 5 色并入 LqGlassBackdrop / 玻璃族全清」）**：
+统计族 **25 → 2**（999dp 与 3dp 保留字面量并写现场注释），玻璃族 **19 → 0**。
+新建 `ui/theme/LqTrendTone.kt`（涨 `#FF6B6B` / 跌 `#51CF66`，收统计页 12 处）、`LqIconTint.VideoBlue`(#32ADE6)、
+`LqSurfaceTone.SwitchTrackOff`(#E9E9EB)、`LqGlassBackdrop` 加 5 个物理玻璃配方色；
+`BackdropGlassSurface` 默认圆角 `100dp → CircleShape`（8 个调用点全都显式传 shape，那个默认值不上像素）。
+**全部逐位同值，没有有意改像素**；两条源码钉子（`GlassContrastGuardrailTest` / `GlassShapeTokenTest`）改守令牌写法，值与 `LqSurfaceToneTest` 钉住。
+基线 125 → **83 / 26 文件**。统计页与玻璃弹层都没有预览/golden，所以本轮**没有 A/B 截图**。详见 `docs/HANDOFF.md` `## r975`。
 
 **r974（用户拍板「7dp 保留 / rangeFill 新增明暗对 / 玻璃 7 色独立对象 / 玻璃开启的 A/B」）**：
 月份下钻 10 → 1（`7dp` 日期气泡保留字面量，并 6dp 会改像素），液态玻璃底 8 → 0。

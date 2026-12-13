@@ -1,27 +1,28 @@
 # 两清（LiangQing）交接文档
 
-## 🚨 换手第一屏（r974 交接 · 2026-12-13）
+## 🚨 换手第一屏（r975 交接 · 2026-12-13）
 
 > **只读 §0–§4 就能开工**；逐轮明细在 `## r9xx` 小节（`grep -n "^## r9" docs/HANDOFF.md` 定位）。
 > ⚠️ `#### 历史：r765 交接清单` 与其后的 **§7–§12** 是 **r765 时代快照**（§9 判定不做、§10 红线仍有效），其余**不要当现状读**。
 
 ### 0. 一句话现状
 
-- **基线**：`master` 干净；**r974 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
-  代码 **r974**，版本 **783 / 0.62.95-liangqing**（`app/build.gradle.kts:34`），**未 push**。
-- **出货包**：`两清-r974-月份下钻与玻璃底字面量收口-0.62.95.apk`（debug，134,735,847 B，md5 `cac4f2f88e2dd73e86a3483d0027f77b`），
+- **基线**：`master` 干净；**r975 的代码提交 = 本轮 commit**，其后只应有文档提交（`git log --oneline | head`）；
+  代码 **r975**，版本 **784 / 0.62.96-liangqing**（`app/build.gradle.kts:34`），**未 push**。
+- **出货包**：`两清-r975-统计与玻璃族字面量收口-0.62.96.apk`（debug，134,752,231 B，md5 `74da5d115dff00942287987152d75b1d`），
   **未装设备**。旧包全在仓库根目录，**不删**。
-- **门禁（r974 全量实跑，7m17s）**：`testDebugUnitTest` **1776 / 0 失败 / 8 skipped**
+- **门禁（r975 全量实跑，2m08s）**：`testDebugUnitTest` **1781 / 0 失败 / 8 skipped**
   + detekt **0** + lint **0 Error / 225 warning**；dex 20 个、最高 **207** `NasDeckScreenKt`（红线 255）。
-- **这一轮改了什么**：P1-16 **月份下钻 10 处 → 1**（7dp 按拍板保留）+ **液态玻璃底 8 处 → 0**，
-  基线 **142 → 125 处 / 35 → 34 文件**。新建 `ui/theme/LqGlassBackdrop.kt`（深/浅各 3 段 + 右下暗部）
-  与 `LqSurfaceTone.rangeFill(dark)`；改前/改后用开着玻璃开关的临时用例做 A/B，浅深两档 PIL `bbox None`。见 `## r974`。
+- **这一轮改了什么**：P1-16 **统计族 25 处 → 2**（999dp / 3dp 按拍板保留）+ **玻璃族 19 处 → 0**，
+  基线 **125 → 83 处 / 34 → 26 文件**。新建 `ui/theme/LqTrendTone.kt`（涨跌红绿）、`LqIconTint.VideoBlue`、
+  `LqSurfaceTone.SwitchTrackOff`、`LqGlassBackdrop` 加 5 个物理玻璃配方色。**全部逐位同值**，没有有意改像素。见 `## r975`。
+- **上一轮（r974）**：月份下钻 10→1 + 液态玻璃底 8→0，新建 `LqGlassBackdrop` + `rangeFill`，玻璃开启 A/B 两档零像素，出货 783。见 `## r974`。
 - **上一轮（r973）**：内容层卡片的玻璃态死分支并到实色纸面（零像素，删三个 `GlassSurface*` 常量），出货 782。见 `## r973`。
 - **上一轮（r968 + r969 复查）**：查看器族 23 处全清并新建 `LqViewerTone`，复查撤 `dot`、顶圆角统一 24dp（有意改像素）；基线 234→211。见 `## r968`。
-- **唯一没做完的事**：**r958 / r959 / r960 / r965–r970 都没上真机人眼看过**（只有模拟器与 Robolectric golden）。
+- **唯一没做完的事**：**r958 / r959 / r960 / r965–r975 都没上真机人眼看过**（只有模拟器与 Robolectric golden）。
   r958 装机时设备锁屏（PIN 未知），r959–r961 真机不在网内。解锁并联网后一并补，清单见 `## r958`–`## r960` 各节 §五。
-- **一句话判断**：代码侧干净（门禁全绿）；P1-16 的**设置族 + 图集族 + 查看器族 + NAS 族 + 月份下钻已结项**；
-  剩余 125 处集中在玻璃族 19、统计 25、小构件 22、文档 15、重复清单 14 等，**下一批动前先出选择题**。
+- **一句话判断**：代码侧干净（门禁全绿）；P1-16 的**设置族 + 图集族 + 查看器族 + NAS 族 + 月份下钻 + 玻璃族已结项**；
+  剩余 83 处集中在小构件 26、文档 15、屏幕 15、重复清单 14 等，**下一批动前先出选择题**。
   风险仍是「几轮结构改动没上过真机」。
 
 ### 1. 接手第一件事（照做，别跳；约 15 分钟）
@@ -99,6 +100,7 @@
 
 | 轮次 | 一句话 | 小节 |
 |---|---|---|
+| **r975** | P1-16 统计族 25→2（999dp / 3dp 保留）+ 玻璃族 19→0；新建 `LqTrendTone` / `LqIconTint.VideoBlue` / `LqSurfaceTone.SwitchTrackOff` / `LqGlassBackdrop` 5 个配方色，基线 125→83；门禁 1781 / 0 | `## r975` |
 | **r973** | 四处内容层卡片的死分支 `isLiquidGlass -> GlassSurface` 并到实色纸面（零像素，代码路径证明），删三个零引用常量；门禁 1776 / 0 | `## r973` |
 | r974 | P1-16 月份下钻 10→1（7dp 保留）+ 液态玻璃底 8→0；新建 `LqGlassBackdrop` + `LqSurfaceTone.rangeFill`，基线 142→125；玻璃开启 A/B 浅深两档零像素 | `## r974` |
 | r973 | 内容层卡片的玻璃态死分支并到实色纸面，删三个 `GlassSurface*` 常量（零像素，代码路径证明） | `## r973` |
@@ -262,6 +264,40 @@
 
 > **阅读顺序**：`🚨 换手第一屏`（当前状态 + 未完成队列 + 接手路线）→ `## r943` → `## r942` → `## r941` → 更早的历史账。
 > 更早的逐轮明细在文末 `## 🗂 历史与明细` 之后，引用照旧可 `grep`。
+
+## r975（2026-12-13）—— P1-16 统计族 25→2 + 玻璃族 19→0（基线 125→83；出货 784）
+
+### 一、用户拍板的四条怎么落地
+
+| 拍板 | 落地 |
+|---|---|
+| **统计族全清 23 处，留 999dp 与 3dp** | 两个无档圆角保留字面量并写现场注释：`999dp` 胶囊半径会被钳到半高，为 1 个消费者新开「胶囊档」不划算；`3dp` 日柱不能并 `LqRadius.Bar`(2dp)——柱高 4~36dp，并档会改圆角像素 |
+| **新建 `LqTrendTone` + `LqIconTint.VideoBlue`** | `LqTrendTone.Up`(#FF6B6B) / `.Down`(#51CF66) 收统计页反复出现 12 处的涨跌对；`VideoBlue`(#32ADE6) 进图标色板并同步 `byHex`。涨色与 `LqViewerTone.Danger` 同值但**不合并**，理由写进 KDoc |
+| **物理玻璃 5 色并入 `LqGlassBackdrop`** | `TintNeutral`(#F0F0F2) / `Separator`(#4D3C3C43) / `HighlightBlue`(#A9DBFF) / `HighlightCyan`(#7FE3FF) / `HighlightPink`(#FF9BD1)——与 r974 的 7 色同属「一整块玻璃的绘制配方」 |
+| **玻璃族全清，开关灰轨进 `LqSurfaceTone`** | `SwitchTrackOff`(#E9E9EB) 明暗同值，分离非玻璃分支与玻璃浅色分支两处；`100dp` 默认圆角改 `CircleShape`（绝对半径本来就被钳到短边半高，逐像素相同） |
+
+### 二、改了哪 44 处
+
+| 文件 | 前 → 后 | 明细 |
+|---|---|---|
+| `StatisticsScreen.kt` | 25 → 2 | `#2C2C2E`/`#E5E5EA` 两对 → `LqColor.fillStrong`；红绿 12 处 → `LqTrendTone`；`#32ADE6` → `LqIconTint.VideoBlue`；`#34C759` → `GreenAlt`；圆角 8/6/4/2×2 → `Inset`/`Badge`/`Thumbnail`/`Bar` |
+| `GlassBottomSheet.kt` | 6 → 0 | `#1C1C1E`/`#F2F2F7` → `LqColor.card(true)` / `background(false)`；`#2C2C2E` → `cardElevated(true)`；2dp → `Bar`；16dp → `Card` |
+| `PhysicalLiquidGlass.kt` | 5 → 0 | 5 个配方色 → `LqGlassBackdrop` |
+| `GlassControls.kt` | 3 → 0 | `#E9E9EB` ×2 → `SwitchTrackOff`；`#7C8698` → `LqSurfaceTone.Stroke` |
+| `GlassIntensityMapping.kt` / `Glassmorphism.kt` / `BackdropGlassSurface.kt` / `FilterDockSheet.kt` / `FixedTagBar.kt` | 1 处各 → 0 | `#1C1C1E` → `card(true)`；16dp → `Card`；100dp → `CircleShape`；`0xFFFFFFFF` → `Color.White`；14dp → `InnerBox` |
+
+顺带更新两条源码钉子（与 r970 同款做法）：`GlassContrastGuardrailTest` 的 `GlassControls` 两枚改守令牌写法，
+`GlassShapeTokenTest` 的牌堆 chip 改守 `LqRadius.InnerBox`；14dp 的值改由 `LqSurfaceToneTest` 钉住。
+
+### 三、验证
+
+- **基线**：`python tools/lq_visual_baseline.py --write` → **83 处 / 26 文件**（125 − 42；两个「保留」的阶段账也计入）。
+- **门禁**：1781 / 0 失败 / 8 skipped（新增 5 条：`LqTrendToneTest` 3 + `LqSurfaceToneTest` 2）+ detekt 0 + lint 0 Error / 225 warning（2m08s）；dex 20 个、最高 207。
+- **出货**：`两清-r975-统计与玻璃族字面量收口-0.62.96.apk`（784 / 0.62.96，134,752,231 B，md5 `74da5d115dff00942287987152d75b1d`，红线 PASS）；**未装设备**。
+- **像素证据的边界（要看清楚）**：本轮 44 处**取值逐位未变**，唯一的语义改动是 `BackdropGlassSurface` 的默认圆角 `100dp → CircleShape`，
+  而 8 个调用点**全部显式传了 `shape`**（`GlassShape.Pill` ×4、`RectangleShape` ×2、`IconButton`、`RoundedCornerShape(cornerRadius)`），
+  所以那个默认值在任何页面上都不上像素。**统计页与玻璃弹层都没有预览/golden**，因此这一轮**没有 A/B 截图**，不声称「已肉眼验证」。
+- **没做**：真机目视（`adb devices` 空）；r958–r974 的真机复验仍欠。
 
 ## r974（2026-12-13）—— P1-16 月份下钻 9 处 + 液态玻璃底 8 处清零（基线 142→125；出货 783）
 
